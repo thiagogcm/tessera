@@ -7,6 +7,7 @@ import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.text;
 
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
@@ -21,8 +22,9 @@ import dev.nthings.tessera.css.UnderlineStyle;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.internal.components.Syntax;
 import dev.nthings.tessera.internal.components.Tints;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.NavigableMap;
 import java.util.Set;
@@ -61,9 +63,9 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
   private final int[] lineEnds;
   private final String source;
-  private final Set<Integer> highlightedLines = new LinkedHashSet<>();
-  private final Set<Integer> addedLines = new LinkedHashSet<>();
-  private final Set<Integer> deletedLines = new LinkedHashSet<>();
+  private final Set<Integer> highlightedLines = new HashSet<>();
+  private final Set<Integer> addedLines = new HashSet<>();
+  private final Set<Integer> deletedLines = new HashSet<>();
   private final NavigableMap<Integer, Annotation> annotations = new TreeMap<>();
   private @Nullable String filename;
   private @Nullable String language;
@@ -299,18 +301,18 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
   TagElement listing(@Nullable TagElement toolbar, boolean separate, @Nullable ElementRef target) {
     var wrapper = div().attr("class", "code-block-wrapper");
-    if (filename != null || (language != null && !plain) || (toolbar != null && !separate)) {
-      var header = div().attr("class", "code-header");
-      if (filename != null) {
-        header.child(span().attr("class", "code-filename").text(filename));
-      }
-      if (language != null && !plain) {
-        header.child(Badge.of(language).variant(Variant.OUTLINE).pill().size(Size.SM));
-      }
-      if (toolbar != null && !separate) {
-        header.child(toolbar);
-      }
-      wrapper.child(header);
+    var header = new ArrayList<IntoElement>();
+    if (filename != null) {
+      header.add(span().attr("class", "code-filename").text(filename));
+    }
+    if (language != null && !plain) {
+      header.add(Badge.of(language).variant(Variant.OUTLINE).pill().size(Size.SM));
+    }
+    if (toolbar != null && !separate) {
+      header.add(toolbar);
+    }
+    if (!header.isEmpty()) {
+      wrapper.child(div().attr("class", "code-header").children(header));
     }
 
     if (toolbar != null && separate) {
@@ -331,19 +333,16 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
     var painter =
         new Painter(source, language == null ? List.of() : Syntax.highlight(language, source));
     var listing = code().attr("class", "code-lines");
-    var pending = annotations.entrySet().iterator();
-    var annotation = pending.hasNext() ? pending.next() : null;
     var start = 0;
     for (int i = 0; i < lineEnds.length; i++) {
       var element = span().attr("class", lineClass(i + 1, start));
       var end = lineEnds[i];
-      while (annotation != null && annotation.getKey() < end) {
-        painter.paint(element, annotation.getKey());
+      for (var entry : annotations.subMap(start, end).entrySet()) {
+        painter.paint(element, entry.getKey());
         // The caller may still hold the element, and a block may expand more than once.
-        var annotated = annotation.getValue().element().toTagElement();
-        painter.paint(annotated, annotation.getValue().end());
+        var annotated = entry.getValue().element().toTagElement();
+        painter.paint(annotated, entry.getValue().end());
         element.child(annotated);
-        annotation = pending.hasNext() ? pending.next() : null;
       }
       painter.paint(element, end);
       painter.skipLineBreak();

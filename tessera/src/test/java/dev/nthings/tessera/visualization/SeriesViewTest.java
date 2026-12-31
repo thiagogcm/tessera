@@ -62,7 +62,7 @@ class SeriesViewTest {
     var prior = view.overview().previous(view.viewport().window()).orElseThrow();
     assertThat(prior.at(t + 4000)).isEmpty();
     assertThat(prior.at(t + 5000)).contains(new Sample<>(t + 2000, 0));
-    view.navigate(view.viewport().panTime(-1800).zoom(8, 0));
+    view.navigate(view.viewport().panBuckets(-2).zoom(8, 0));
     assertThat(view.viewport().window()).isEqualTo(new TimeWindow(t + 1000, t + 2000));
     view.follow();
     assertThatIllegalArgumentException()

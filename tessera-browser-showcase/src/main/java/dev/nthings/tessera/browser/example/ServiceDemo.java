@@ -260,8 +260,7 @@ final class ServiceDemo {
                 () -> {
                   filters.restorePin();
                   if (outside) {
-                    var latest = view.viewport();
-                    view.navigate(latest.centered(pin.time(), latest.window().duration()));
+                    view.navigate(view.viewport().centered(pin.time()));
                   }
                 }));
       }

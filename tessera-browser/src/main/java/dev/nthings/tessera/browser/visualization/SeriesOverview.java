@@ -80,6 +80,6 @@ public final class SeriesOverview<T> implements LiveComponent {
     view.navigate(
         current.window().equals(current.domain())
             ? current.centeredBuckets(time, tapBuckets)
-            : current.centered(time, current.window().duration()));
+            : current.centered(time));
   }
 }

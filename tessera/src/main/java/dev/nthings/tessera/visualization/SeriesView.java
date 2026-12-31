@@ -63,7 +63,7 @@ public final class SeriesView<T> implements TimeNavigation {
   /// already shows this range keeps following. Use [#pause] to freeze it.
   @Override
   public void navigate(TimeViewport next) {
-    if (!viewport.domain().equals(next.domain()) || next.step() != viewport.step()) {
+    if (!viewport.sameGrid(next)) {
       throw new IllegalArgumentException("Navigate within the displayed snapshot");
     }
     if (!next.equals(viewport)) {

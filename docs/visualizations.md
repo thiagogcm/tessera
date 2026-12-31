@@ -33,7 +33,7 @@ Keep `plot` for the lifetime of this snapshot. Its viewBox starts at zero. `plot
 - `TimeWindow` works in integer units. Start and end may be epoch nanoseconds if the difference fits a signed long. Projection subtracts the origin before converting to double. Use `window.ticks(4, format)` for up to five labels including both ends. Place each label at its tick's actual normalized position.
 - `LinearScale` projects continuous measurements. `fraction` and `valueAt` clamp at either end.
 - `BandScale` places ordered, unique category keys at equal intervals. Use `center` for labels and `keyAt` to pick a band. Out-of-bounds positions return empty.
-- `TimeViewport` returns new values. Assign the result of `view.panBuckets(count)`, `view.panTime(delta)`, `view.zoom(2, .5)`, `view.brush(first, last)` or `view.reset()`. Always paint the overview against `domain()` and detail bars against `window()`. Resizing a panel changes tick density, never the time domain.
+- `TimeViewport` returns new values. Assign the result of `view.panBuckets(count)`, `view.zoom(2, .5)`, `view.brush(first, last)` or `view.reset()`. Always paint the overview against `domain()` and detail bars against `window()`. Resizing a panel changes tick density, never the time domain.
 
 ### Compose the drawing
 
@@ -306,8 +306,7 @@ same time for `aria-valuetext`. Set the text and accent colors on a parent. You 
 bind an individual `TimeSlider` for a custom layout.
 
 Presets and `panBuckets` both count reporting buckets. Five one-second buckets move the
-selection five seconds on either clock. For elapsed time use `viewport.panTime(5000)` on
-a millisecond clock. Half steps round away from zero in either direction. Style `State.PRESSED` on preset buttons and `State.DISABLED`
+selection five seconds on either clock. Style `State.PRESSED` on preset buttons and `State.DISABLED`
 on pan buttons. To center on the latest report instead of the middle of the displayed range,
 use `range.preset(button("Latest 15 s"), 15, current -> current.domain().end())`. The center
 is read when the button is activated. Choosing the range already shown changes nothing.
@@ -437,7 +436,7 @@ var svg = plot.svg("Slowest request per second")
 
 Set the reporting interval once when creating the rolling history. Use `new RollingSeries<Integer>(60, 1000, Math::max)` for 60 one-second buckets in milliseconds. The first timestamp anchors the grid. Align observations and clock readings to that grid before calling `add` or `snapshot`. The example uses seconds. Here 8 has a maximum of 240, 9 has no observation and 10 has a measured zero. A 60-tick snapshot ending at 10 spans −49 through 10 inclusive. A late observation can update a retained bucket. Older observations return false. Advancing the clock with `snapshot(now)` expires data even when the source is silent.
 
-Use `history.at(t)` to inspect a retained bucket without advancing the clock or allocating a snapshot. On `snapshot.series()`, `at(t)` requires an exact sample, `nearest(t)` can cross gaps and `latest()` handles empty series. A visible slice keeps its identity until the data or navigation changes. This lets an application reuse prepared paths and tables while moving a crosshair. Cache the portable base, copy before adding dynamic layers and keep event handlers on the live wrapper.
+Use `history.at(t)` to inspect a retained bucket without advancing the clock or allocating a snapshot. On `snapshot.series()`, `at(t)` requires an exact sample and `latest()` handles empty series. A visible slice keeps its identity until the data or navigation changes. This lets an application reuse prepared paths and tables while moving a crosshair. Cache the portable base, copy before adding dynamic layers and keep event handlers on the live wrapper.
 
 The reducer combines values from the same tick. Choose immutable payloads and a pure function. Keep distributions or request samples if you need percentiles across buckets. Averaging p95 values gives a different statistic. If writers run on other threads, synchronize writes and snapshot capture together. Pass snapshots to the view on the UI thread.
 
@@ -463,7 +462,7 @@ For pushed snapshots, use [SeriesView](../tessera/src/main/java/dev/nthings/tess
 
 - For regular reports, create the view with `data.regular(1000).view()` when each second spans 1000 timestamp units. Brush, zoom, pan and native range inputs then snap to the same reporting grid as the heatmap. Missing reports still occupy their positions. Each new snapshot must follow that cadence. Use `TimeViewport.full(domain)` for an unrestricted integer timeline.
 - Share one `SeriesView` across plots and use its `visible()` slice for each axis. Call `view.navigate(view.viewport().zoom(2, .5))` to freeze and zoom. `update` continues to accept new history while paused. `follow` switches to the latest full snapshot.
-- Use `view.viewport().centered(t, 14)` for 15 integer positions around an event. The window slides inside the domain without losing positions at the edges.
+- Use `view.viewport().centered(t)` to move the visible range to an event, or `centeredBuckets(t, 15)` to also set its length. The window slides inside the domain without losing positions at the edges.
 - `SeriesPlot.line`, `step`, `area` and `band` use separate SVG subpaths for each continuous run. Supply the lower and upper bounds for a band, for instance a precomputed confidence interval. Use `nonScalingStroke()` on custom guides. A round cap makes an isolated point visible on a line. Pass the regular snapshot directly to keep the reporting interval across `map`, `filter` and `slice`. A missing report breaks the path. For an irregular `TimeSeries` in milliseconds, specify the gap explicitly. For example, `new SeriesPlot<>(data, scale, 800, 180, 1000)` connects neighbors up to one second apart. The limit affects drawing and leaves lookup and pinning exact.
 - Link both plots with one `TimeCursor` with distinct stable element references. Draw the crosshair from `cursor.preview(data)`. Pointer picking on a line snaps to an observed time. A heatmap only accepts a reported column. The preview resolves that exact timestamp in each linked series. For a readout that should default to the most recent sample, use `cursor.current(data)`. Leaving a chart restores the keyboard position. Tab carries it between plots, arrow keys resume there and Escape clears both sources. The binding exposes keyboard controls and formatted slider values. Supply a readable table for the complete data.
 - Use `services.element(ref).pollVisible` in a keyed effect on a stable panel. Return `view.update(snapshot)` to request a render only when the displayed snapshot changes. The timer polls immediately when the panel enters the viewport of a visible page. It stops offscreen, when the page is hidden and on disposal. Read elapsed time from the source clock on return. Omit the effect while paused and refresh on resume. Keep collecting observations independently of this display timer.

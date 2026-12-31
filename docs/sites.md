@@ -40,7 +40,7 @@ var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
 
 The pager skips `.withHidden()` routes and stays in the current group. A hidden page has no pager links. Search `.withExcluded()` removes a page and its headings from the index and fallback palette. An optional `category` groups fallback links and matches with the keyword weight in indexed search. Search descriptions default to the document description.
 
-`SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.lastModified(date)` supplies `<lastmod>`. These settings leave site search and navigation unchanged.
+`SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.withLastModified(date)` supplies `<lastmod>`. These settings leave site search and navigation unchanged.
 
 | Logical route | Public document URL (`documentUri()`) | Generated file     |
 | ------------- | ------------------------------------- | ------------------ |
@@ -430,7 +430,7 @@ Each `withRedirect` adds one permanent redirect. Endpoints and redirects use onl
 
 The compiler builds `search-index.json` automatically from routes and [outlined headings](documents.md#outline-headings-and-build-a-table-of-contents) (`Section` and outlined `Heading` elements), independent of `TableOfContents`.
 
-`SiteNavigation` (in `dev.nthings.tessera.compiler`) derives navigation components directly from your routes:
+`SiteNavigation` (in `dev.nthings.tessera.site`) derives navigation components directly from your routes:
 
 - `SiteNavigation.searchPalette(site.routes(), "Pages")` groups included routes by search category, using "Pages" as the default.
 - `SiteNavigation.docPager(site.routes(), current)` links adjacent visible routes in the current navigation group, in declaration order.

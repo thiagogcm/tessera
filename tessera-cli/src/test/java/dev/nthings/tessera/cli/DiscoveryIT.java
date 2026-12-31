@@ -217,6 +217,21 @@ class DiscoveryIT {
   }
 
   @Test
+  void runsThroughSymbolicLinks() throws Exception {
+    assumeTrue(Files.getFileStore(directory).supportsFileAttributeView("posix"));
+    var bin = Files.createDirectory(directory.resolve("my bin"));
+    Files.createSymbolicLink(
+        bin.resolve("installed"), Path.of("target/tessera/bin/tessera").toAbsolutePath());
+    var link = Files.createSymbolicLink(bin.resolve("tessera"), Path.of("installed"));
+    var builder = new ProcessBuilder(link.toString(), "version").redirectErrorStream(true);
+    builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
+    var process = builder.start();
+    var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    assertThat(process.waitFor()).as(output).isZero();
+    assertThat(output).startsWith("Tessera ");
+  }
+
+  @Test
   void createsAnEditableInvestigationWithoutOverwritingTheDevelopersChanges() throws Exception {
     var project = directory.resolve("Checkout chart");
     run(0, "examples", "create", project.toString());

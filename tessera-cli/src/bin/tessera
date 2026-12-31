@@ -1,4 +1,12 @@
 #!/bin/sh
 set -eu
-home=${0%/*}/..
+self=$0
+while [ -h "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=${self%/*}/$link ;;
+  esac
+done
+home=${self%/*}/..
 exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$home/lib/*:$home/examples/common/*:$home/examples/static/*" dev.nthings.tessera.cli.Tessera "$@"

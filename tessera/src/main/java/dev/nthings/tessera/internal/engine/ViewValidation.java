@@ -50,7 +50,7 @@ public final class ViewValidation {
   final Map<String, Tag<?>> elementsById = new HashMap<>();
   final Set<String> labelledControlIds = new HashSet<>();
   private final Map<String, Location> links = new LinkedHashMap<>();
-  private final boolean document;
+  final boolean document;
   private final DiagnosticSink reporter;
 
   private ViewValidation(boolean document, DiagnosticSink reporter) {
@@ -82,7 +82,7 @@ public final class ViewValidation {
     index(body, attributed);
     index(head, attributed);
     attributed.forEach(this::checkTag);
-    AccessibilityRules.check(body, this, document);
+    AccessibilityRules.check(body, this);
   }
 
   private void index(List<? extends LinkedNode<?>> nodes, List<Tag<?>> attributed) {

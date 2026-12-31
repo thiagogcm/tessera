@@ -1,13 +1,14 @@
 package dev.nthings.tessera.internal.engine;
 
 import dev.nthings.tessera.core.HtmlTag;
+import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.diagnostic.EditorialRule;
 import dev.nthings.tessera.internal.engine.LinkedNode.Tag;
 import dev.nthings.tessera.internal.engine.LinkedNode.Text;
+import dev.nthings.tessera.internal.engine.RoleRules.Naming;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -28,88 +29,13 @@ final class AccessibilityRules {
       Stream.of(Role.values())
           .collect(Collectors.toUnmodifiableMap(Role::wireValue, Function.identity()));
 
-  private static final Set<String> GLOBAL_ARIA =
-      Set.of(
-          "aria-atomic",
-          "aria-busy",
-          "aria-controls",
-          "aria-current",
-          "aria-describedby",
-          "aria-details",
-          "aria-disabled",
-          "aria-errormessage",
-          "aria-flowto",
-          "aria-haspopup",
-          "aria-hidden",
-          "aria-invalid",
-          "aria-keyshortcuts",
-          "aria-label",
-          "aria-labelledby",
-          "aria-live",
-          "aria-owns",
-          "aria-relevant",
-          "aria-roledescription");
-
-  private static final Set<Role> NAME_REQUIRED =
-      EnumSet.of(
-          Role.FORM,
-          Role.REGION,
-          Role.BUTTON,
-          Role.CHECKBOX,
-          Role.COMBOBOX,
-          Role.LINK,
-          Role.LISTBOX,
-          Role.MENUITEM,
-          Role.MENUITEMCHECKBOX,
-          Role.MENUITEMRADIO,
-          Role.OPTION,
-          Role.PROGRESSBAR,
-          Role.RADIO,
-          Role.SEARCHBOX,
-          Role.SLIDER,
-          Role.SPINBUTTON,
-          Role.SWITCH,
-          Role.TAB,
-          Role.TEXTBOX,
-          Role.TREE,
-          Role.TREEITEM,
-          Role.HEADING,
-          Role.IMG,
-          Role.ALERTDIALOG,
-          Role.DIALOG,
-          Role.DOC_BACKLINK,
-          Role.DOC_NOTEREF);
-
-  private static final Set<Role> NAMED_FROM_CONTENT =
-      EnumSet.of(
-          Role.BUTTON,
-          Role.CHECKBOX,
-          Role.LINK,
-          Role.MENUITEM,
-          Role.MENUITEMCHECKBOX,
-          Role.MENUITEMRADIO,
-          Role.OPTION,
-          Role.RADIO,
-          Role.SWITCH,
-          Role.TAB,
-          Role.TREEITEM,
-          Role.HEADING,
-          Role.TOOLTIP,
-          Role.DOC_BACKLINK,
-          Role.DOC_NOTEREF);
-
-  private static final Set<Role> NAMED_LANDMARKS =
-      Set.of(Role.NAVIGATION, Role.COMPLEMENTARY, Role.SEARCH, Role.FORM, Role.REGION);
-
   private final ViewValidation state;
   private final Map<Role, List<Landmark>> landmarks = new EnumMap<>(Role.class);
   private final List<Heading> headings = new ArrayList<>();
-  private final boolean document;
   private int mainLandmarks;
 
-  private AccessibilityRules(ViewValidation state, boolean document) {
+  private AccessibilityRules(ViewValidation state) {
     this.state = state;
-    this.document = document;
   }
 
   private record Landmark(Tag<?> tag, @Nullable String name) {}
@@ -117,11 +43,11 @@ final class AccessibilityRules {
   private record Heading(Tag<?> tag, int level) {}
 
   /// Checks the body of a document or mounted root; `<head>` content has no accessibility tree.
-  /// Only a whole `document` has a landmark and heading structure to check.
-  static void check(List<? extends LinkedNode<?>> body, ViewValidation state, boolean document) {
-    var rules = new AccessibilityRules(state, document);
+  /// Only a whole document has a landmark and heading structure to check.
+  static void check(List<? extends LinkedNode<?>> body, ViewValidation state) {
+    var rules = new AccessibilityRules(state);
     rules.visit(body, Context.ROOT);
-    if (document) {
+    if (state.document) {
       rules.checkLandmarks();
       rules.checkHeadings();
     }
@@ -186,7 +112,7 @@ final class AccessibilityRules {
     if (explicit != null) {
       checkDeclaredRole(tag, explicit);
     }
-    var role = explicit != null ? explicit : implicitRole(tag);
+    var role = role(tag);
     if (!hidden
         && !context.hidden()
         && needsName(tag, explicit, role)
@@ -197,26 +123,21 @@ final class AccessibilityRules {
           describe(tag) + " has no accessible name",
           nameFix(tag, role));
     }
-    if (role != null && document && !context.detached()) {
+    if (role != null && state.document && !context.detached()) {
       recordStructure(tag, role);
     }
   }
 
   /// Whether `tag` must have an accessible name. `role` is the `explicit` one, or else the native
-  /// one, which counts only for the elements listed here.
+  /// one. A native `<img>` has a rule of its own, and an `<option>` is named by its select.
   private static boolean needsName(Tag<?> tag, @Nullable Role explicit, @Nullable Role role) {
     if (tag.tag() == HtmlTag.IFRAME) {
       // A frame has no native role, but is announced unless it is declared presentational.
       return explicit != Role.NONE && explicit != Role.PRESENTATION;
     }
     return role != null
-        && NAME_REQUIRED.contains(role)
-        && (explicit != null
-            || tag.tag() == HtmlTag.A
-            || tag.tag() == HtmlTag.BUTTON
-            || tag.tag() == HtmlTag.DIALOG
-            || isField(tag)
-            || tag.tag().headingLevel() > 0);
+        && RoleRules.of(role).naming() != Naming.OPTIONAL
+        && (explicit != null || (tag.tag() != HtmlTag.IMG && tag.tag() != HtmlTag.OPTION));
   }
 
   private static boolean isField(Tag<?> tag) {
@@ -230,7 +151,7 @@ final class AccessibilityRules {
       return "Add .title(...) saying what the frame shows.";
     }
     if (tag.tag() == HtmlTag.INPUT && role == Role.BUTTON) {
-      return ControlSemantics.inputType(tag.attributes()).equals("image")
+      return ControlSemantics.inputType(tag.attributes()) == InputType.IMAGE
           ? "Add an alt attribute saying what the button does."
           : "Add a value attribute with the button's text.";
     }
@@ -239,19 +160,22 @@ final class AccessibilityRules {
           + " .ariaLabel(...).";
     }
     return "Add .ariaLabel(...) or .ariaLabelledBy(...)"
-        + (role != null && NAMED_FROM_CONTENT.contains(role) ? ", or readable content" : "")
+        + (isNamedByContent(role) ? ", or readable content" : "")
         + ".";
+  }
+
+  private static boolean isNamedByContent(@Nullable Role role) {
+    return role != null && RoleRules.of(role).naming() == Naming.AUTHOR_OR_CONTENT;
   }
 
   // --- Declared roles ---
 
   private void checkDeclaredRole(Tag<?> tag, Role role) {
     var attrs = tag.attributes();
+    var rules = RoleRules.of(role);
 
     for (var name : attrs.keySet()) {
-      if (name.startsWith("aria-")
-          && !GLOBAL_ARIA.contains(name)
-          && !specificAria(role).contains(name)) {
+      if (name.startsWith("aria-") && !rules.supports(name)) {
         state.report(
             tag.location(),
             "aria-attribute-not-allowed",
@@ -261,9 +185,10 @@ final class AccessibilityRules {
     }
 
     var implicit = implicitRole(tag);
-    for (var required : requiredAria(role)) {
+    for (var required : rules.requiredAria()) {
       // A native element whose own role requires the state already exposes it.
-      var exposedNatively = implicit != null && requiredAria(implicit).contains(required);
+      var exposedNatively =
+          implicit != null && RoleRules.of(implicit).requiredAria().contains(required);
       if (!attrs.containsKey(required) && !exposedNatively) {
         state.report(
             tag.location(),
@@ -293,7 +218,7 @@ final class AccessibilityRules {
       }
     }
 
-    var children = requiredChildren(role);
+    var children = rules.requiredChildren();
     if (!children.isEmpty() && !ownsAny(tag.children(), children)) {
       state.report(
           tag.location(),
@@ -320,19 +245,16 @@ final class AccessibilityRules {
       return true;
     }
     var attrs = tag.attributes();
-    return switch (tag.tag()) {
-      case HtmlTag.IMG -> ViewValidation.isNonBlank(attrs.get("alt"));
-      case HtmlTag.INPUT, HtmlTag.SELECT, HtmlTag.TEXTAREA -> {
-        var id = attrs.get("id");
-        yield context.labelled()
-            || (id != null && state.labelledControlIds.contains(id))
-            || (tag.tag() == HtmlTag.INPUT && isNamedButton(attrs));
-      }
-      default ->
-          role != null
-              && NAMED_FROM_CONTENT.contains(role)
-              && ViewValidation.containsReadableText(tag.children());
-    };
+    if (tag.tag() == HtmlTag.IMG) {
+      return ViewValidation.isNonBlank(attrs.get("alt"));
+    }
+    if (isField(tag)) {
+      var id = attrs.get("id");
+      return context.labelled()
+          || (id != null && state.labelledControlIds.contains(id))
+          || (tag.tag() == HtmlTag.INPUT && isNamedButton(attrs));
+    }
+    return isNamedByContent(role) && ViewValidation.containsReadableText(tag.children());
   }
 
   /// Whether an `<input>` is a button with text of its own. A submit or reset button without a
@@ -340,142 +262,28 @@ final class AccessibilityRules {
   private static boolean isNamedButton(Map<String, String> attrs) {
     var value = attrs.get("value");
     return switch (ControlSemantics.inputType(attrs)) {
-      case "submit", "reset" -> value == null || !value.isBlank();
-      case "button" -> ViewValidation.isNonBlank(value);
-      case "image" -> ViewValidation.isNonBlank(attrs.get("alt"));
+      case SUBMIT, RESET -> value == null || !value.isBlank();
+      case BUTTON -> ViewValidation.isNonBlank(value);
+      case IMAGE -> ViewValidation.isNonBlank(attrs.get("alt"));
       default -> false;
     };
   }
 
   private static boolean ownsAny(List<? extends LinkedNode<?>> children, Set<Role> roles) {
-    for (var child : children) {
-      var owns =
-          switch (child) {
-            case Text<?> _, LinkedNode.Special<?> _ -> false;
-            case LinkedNode.Group<?> group -> ownsAny(group.children(), roles);
-            case Tag<?> tag -> {
-              var role = explicitRole(tag);
-              if (role == null) {
-                role = implicitRole(tag);
-              }
-              yield (role != null && roles.contains(role)) || ownsAny(tag.children(), roles);
-            }
-          };
-      if (owns) {
-        return true;
-      }
-    }
-    return false;
+    return children.stream()
+        .flatMap(LinkedNode::tags)
+        .anyMatch(tag -> {
+          var role = role(tag);
+          return role != null && roles.contains(role);
+        });
   }
 
   // --- Roles, explicit and implicit ---
 
-  private static Set<Role> requiredChildren(Role role) {
-    return switch (role) {
-      case DOC_ENDNOTES -> EnumSet.of(Role.LIST);
-      case LIST -> EnumSet.of(Role.LISTITEM);
-      case TABLIST -> EnumSet.of(Role.TAB);
-      case LISTBOX -> EnumSet.of(Role.OPTION);
-      case MENU, MENUBAR -> EnumSet.of(Role.MENUITEM, Role.MENUITEMCHECKBOX, Role.MENUITEMRADIO);
-      case RADIOGROUP -> EnumSet.of(Role.RADIO);
-      case TREE -> EnumSet.of(Role.TREEITEM);
-      default -> Set.of();
-    };
-  }
-
-  private static Set<String> requiredAria(Role role) {
-    return switch (role) {
-      case CHECKBOX, SWITCH, RADIO, MENUITEMCHECKBOX, MENUITEMRADIO -> Set.of("aria-checked");
-      case HEADING -> Set.of("aria-level");
-      case SLIDER, SPINBUTTON -> Set.of("aria-valuenow");
-      case TAB, OPTION -> Set.of("aria-selected");
-      default -> Set.of();
-    };
-  }
-
-  /// The `aria-*` attributes `role` supports beyond `GLOBAL_ARIA`.
-  private static Set<String> specificAria(Role role) {
-    return switch (role) {
-      case CHECKBOX, SWITCH -> Set.of("aria-checked", "aria-readonly", "aria-required");
-      case MENUITEMCHECKBOX, MENUITEMRADIO ->
-          Set.of("aria-checked", "aria-expanded", "aria-posinset", "aria-setsize");
-      case RADIO -> Set.of("aria-checked", "aria-posinset", "aria-setsize");
-      case BUTTON -> Set.of("aria-expanded", "aria-pressed");
-      case LINK, DOC_BACKLINK, DOC_NOTEREF -> Set.of("aria-expanded");
-      case COMBOBOX ->
-          Set.of(
-              "aria-activedescendant",
-              "aria-autocomplete",
-              "aria-expanded",
-              "aria-readonly",
-              "aria-required");
-      case LISTBOX ->
-          Set.of(
-              "aria-activedescendant",
-              "aria-expanded",
-              "aria-multiselectable",
-              "aria-orientation",
-              "aria-readonly",
-              "aria-required");
-      case OPTION -> Set.of("aria-checked", "aria-posinset", "aria-selected", "aria-setsize");
-      case TAB -> Set.of("aria-expanded", "aria-posinset", "aria-selected", "aria-setsize");
-      case TABLIST ->
-          Set.of("aria-activedescendant", "aria-multiselectable", "aria-orientation", "aria-level");
-      case MENU, MENUBAR -> Set.of("aria-activedescendant", "aria-expanded", "aria-orientation");
-      case MENUITEM -> Set.of("aria-expanded", "aria-posinset", "aria-setsize");
-      case SLIDER ->
-          Set.of(
-              "aria-orientation",
-              "aria-readonly",
-              "aria-valuemax",
-              "aria-valuemin",
-              "aria-valuenow",
-              "aria-valuetext");
-      case SPINBUTTON ->
-          Set.of(
-              "aria-activedescendant",
-              "aria-readonly",
-              "aria-required",
-              "aria-valuemax",
-              "aria-valuemin",
-              "aria-valuenow",
-              "aria-valuetext");
-      case PROGRESSBAR ->
-          Set.of("aria-valuemax", "aria-valuemin", "aria-valuenow", "aria-valuetext");
-      case TEXTBOX, SEARCHBOX ->
-          Set.of(
-              "aria-activedescendant",
-              "aria-autocomplete",
-              "aria-multiline",
-              "aria-placeholder",
-              "aria-readonly",
-              "aria-required");
-      case HEADING -> Set.of("aria-level");
-      case DIALOG, ALERTDIALOG -> Set.of("aria-modal");
-      case TREE ->
-          Set.of(
-              "aria-activedescendant", "aria-multiselectable", "aria-orientation", "aria-required");
-      case TREEITEM ->
-          Set.of(
-              "aria-checked",
-              "aria-expanded",
-              "aria-level",
-              "aria-posinset",
-              "aria-selected",
-              "aria-setsize");
-      case LISTITEM -> Set.of("aria-level", "aria-posinset", "aria-setsize");
-      case ARTICLE -> Set.of("aria-posinset", "aria-setsize");
-      case GROUP, RADIOGROUP -> Set.of("aria-activedescendant", "aria-readonly", "aria-required");
-      case SEPARATOR ->
-          Set.of(
-              "aria-orientation",
-              "aria-valuemax",
-              "aria-valuemin",
-              "aria-valuenow",
-              "aria-valuetext");
-      case TABLE -> Set.of("aria-colcount", "aria-rowcount");
-      default -> Set.of();
-    };
+  /// The declared role of `tag`, or else its native one.
+  private static @Nullable Role role(Tag<?> tag) {
+    var explicit = explicitRole(tag);
+    return explicit != null ? explicit : implicitRole(tag);
   }
 
   private static @Nullable Role explicitRole(Tag<?> tag) {
@@ -485,37 +293,40 @@ final class AccessibilityRules {
 
   /// Implicit role of a native element, for elements whose semantics are unconditional.
   private static @Nullable Role implicitRole(Tag<?> tag) {
+    if (!(tag.tag() instanceof HtmlTag html)) {
+      return null;
+    }
     var attrs = tag.attributes();
-    return switch (tag.tag()) {
-      case HtmlTag.MAIN -> Role.MAIN;
-      case HtmlTag.NAV -> Role.NAVIGATION;
-      case HtmlTag.ASIDE -> Role.COMPLEMENTARY;
-      case HtmlTag.SEARCH -> Role.SEARCH;
-      case HtmlTag.DIALOG -> Role.DIALOG;
-      case HtmlTag.UL, HtmlTag.OL -> Role.LIST;
-      case HtmlTag.LI -> Role.LISTITEM;
-      case HtmlTag.H1, HtmlTag.H2, HtmlTag.H3, HtmlTag.H4, HtmlTag.H5, HtmlTag.H6 -> Role.HEADING;
-      case HtmlTag.BUTTON -> Role.BUTTON;
-      case HtmlTag.A -> attrs.containsKey("href") ? Role.LINK : null;
-      case HtmlTag.IMG -> "".equals(attrs.get("alt")) ? Role.PRESENTATION : Role.IMG;
-      case HtmlTag.TABLE -> Role.TABLE;
-      case HtmlTag.HR -> Role.SEPARATOR;
-      case HtmlTag.ARTICLE -> Role.ARTICLE;
-      case HtmlTag.OUTPUT -> Role.STATUS;
-      case HtmlTag.OPTION -> Role.OPTION;
-      case HtmlTag.TEXTAREA -> Role.TEXTBOX;
-      case HtmlTag.SELECT -> Role.COMBOBOX;
-      case HtmlTag.FORM -> ViewValidation.hasAriaName(tag) ? Role.FORM : null;
-      case HtmlTag.SECTION -> ViewValidation.hasAriaName(tag) ? Role.REGION : null;
-      case HtmlTag.INPUT ->
+    return switch (html) {
+      case MAIN -> Role.MAIN;
+      case NAV -> Role.NAVIGATION;
+      case ASIDE -> Role.COMPLEMENTARY;
+      case SEARCH -> Role.SEARCH;
+      case DIALOG -> Role.DIALOG;
+      case UL, OL -> Role.LIST;
+      case LI -> Role.LISTITEM;
+      case H1, H2, H3, H4, H5, H6 -> Role.HEADING;
+      case BUTTON -> Role.BUTTON;
+      case A -> attrs.containsKey("href") ? Role.LINK : null;
+      case IMG -> "".equals(attrs.get("alt")) ? Role.PRESENTATION : Role.IMG;
+      case TABLE -> Role.TABLE;
+      case HR -> Role.SEPARATOR;
+      case ARTICLE -> Role.ARTICLE;
+      case OUTPUT -> Role.STATUS;
+      case OPTION -> Role.OPTION;
+      case TEXTAREA -> Role.TEXTBOX;
+      case SELECT -> Role.COMBOBOX;
+      case FORM -> ViewValidation.hasAriaName(tag) ? Role.FORM : null;
+      case SECTION -> ViewValidation.hasAriaName(tag) ? Role.REGION : null;
+      case INPUT ->
           switch (ControlSemantics.inputType(attrs)) {
-            case "hidden" -> null;
-            case "checkbox" -> Role.CHECKBOX;
-            case "radio" -> Role.RADIO;
-            case "range" -> Role.SLIDER;
-            case "number" -> Role.SPINBUTTON;
-            case "search" -> Role.SEARCHBOX;
-            case "button", "submit", "reset", "image" -> Role.BUTTON;
+            case HIDDEN -> null;
+            case CHECKBOX -> Role.CHECKBOX;
+            case RADIO -> Role.RADIO;
+            case RANGE -> Role.SLIDER;
+            case NUMBER -> Role.SPINBUTTON;
+            case SEARCH -> Role.SEARCHBOX;
+            case BUTTON, SUBMIT, RESET, IMAGE -> Role.BUTTON;
             default -> Role.TEXTBOX;
           };
       default -> null;
@@ -533,7 +344,7 @@ final class AccessibilityRules {
             "A page has one main landmark; this is a second <" + tag.tag().tagName() + ">",
             "Keep a single <main> (or role=\"main\") per page.");
       }
-    } else if (NAMED_LANDMARKS.contains(role)) {
+    } else if (RoleRules.of(role).namedLandmark()) {
       landmarks.computeIfAbsent(role, _ -> new ArrayList<>()).add(new Landmark(tag, nameKey(tag)));
     } else if (role == Role.HEADING) {
       var level = tag.tag().headingLevel();
@@ -690,18 +501,15 @@ final class AccessibilityRules {
     if (attrs.containsKey("tabindex")) {
       return true;
     }
-    return switch (tag.tag()) {
-      case HtmlTag.BUTTON,
-          HtmlTag.DETAILS,
-          HtmlTag.IFRAME,
-          HtmlTag.LABEL,
-          HtmlTag.SELECT,
-          HtmlTag.TEXTAREA ->
-          true;
-      case HtmlTag.A -> attrs.containsKey("href");
-      case HtmlTag.AUDIO, HtmlTag.VIDEO -> attrs.containsKey("controls");
-      case HtmlTag.IMG -> attrs.containsKey("usemap");
-      case HtmlTag.INPUT -> !ControlSemantics.inputType(attrs).equals("hidden");
+    if (!(tag.tag() instanceof HtmlTag html)) {
+      return false;
+    }
+    return switch (html) {
+      case BUTTON, DETAILS, IFRAME, LABEL, SELECT, TEXTAREA -> true;
+      case A -> attrs.containsKey("href");
+      case AUDIO, VIDEO -> attrs.containsKey("controls");
+      case IMG -> attrs.containsKey("usemap");
+      case INPUT -> ControlSemantics.inputType(attrs) != InputType.HIDDEN;
       default -> false;
     };
   }
@@ -724,9 +532,12 @@ final class AccessibilityRules {
   }
 
   private static boolean isLabelable(Tag<?> tag) {
-    return switch (tag.tag()) {
-      case HtmlTag.BUTTON, HtmlTag.SELECT, HtmlTag.TEXTAREA, HtmlTag.OUTPUT -> true;
-      case HtmlTag.INPUT -> !ControlSemantics.inputType(tag.attributes()).equals("hidden");
+    if (!(tag.tag() instanceof HtmlTag html)) {
+      return false;
+    }
+    return switch (html) {
+      case BUTTON, SELECT, TEXTAREA, OUTPUT -> true;
+      case INPUT -> ControlSemantics.inputType(tag.attributes()) != InputType.HIDDEN;
       default -> false;
     };
   }
@@ -780,10 +591,13 @@ final class AccessibilityRules {
     if (declared != null) {
       return tabIndex(declared) >= 0;
     }
-    return switch (tag.tag()) {
-      case HtmlTag.A -> attrs.containsKey("href");
-      case HtmlTag.BUTTON, HtmlTag.SELECT, HtmlTag.TEXTAREA, HtmlTag.SUMMARY -> true;
-      case HtmlTag.INPUT -> !ControlSemantics.inputType(attrs).equals("hidden");
+    if (!(tag.tag() instanceof HtmlTag html)) {
+      return false;
+    }
+    return switch (html) {
+      case A -> attrs.containsKey("href");
+      case BUTTON, SELECT, TEXTAREA, SUMMARY -> true;
+      case INPUT -> ControlSemantics.inputType(attrs) != InputType.HIDDEN;
       default -> false;
     };
   }

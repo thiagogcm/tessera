@@ -1,6 +1,7 @@
 package dev.nthings.tessera.internal.engine;
 
 import dev.nthings.tessera.core.HtmlTag;
+import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.internal.authoring.InitialControl;
 import dev.nthings.tessera.internal.engine.LinkedNode.Defaults;
 import dev.nthings.tessera.internal.engine.LinkedNode.Group;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.owasp.encoder.Encode;
 
 /// Lowers initial state after linking so option discovery sees expanded groups and late content.
@@ -51,7 +53,7 @@ final class ControlLowerer {
       }
     }
     if (value != null && !conflict(tag, attributes, "value", reporter)) {
-      if (tag.tag() == HtmlTag.INPUT && !"file".equals(ControlSemantics.inputType(attributes))) {
+      if (tag.tag() == HtmlTag.INPUT && ControlSemantics.inputType(attributes) != InputType.FILE) {
         attributes.put("value", htmlText(value));
       } else if (tag.tag() == HtmlTag.TEXTAREA) {
         if (hasContent(children)) {
@@ -64,8 +66,7 @@ final class ControlLowerer {
           children = List.of(new Text<>(htmlText(value).replace("\r\n", "\n").replace('\r', '\n')));
         }
       } else if (tag.tag() == HtmlTag.SELECT && !attributes.containsKey("multiple")) {
-        children =
-            new Options<M>(tag, Set.of(htmlText(value)), false, reporter).lower(children, false);
+        children = new Options<M>(tag, Set.of(htmlText(value)), reporter).lower(children, false);
       } else {
         reporter.report(
             tag.location(),
@@ -84,7 +85,7 @@ final class ControlLowerer {
       } else if (value == null && !conflict(tag, attributes, "value", reporter)) {
         var values = new HashSet<String>();
         selected.forEach(valueToSelect -> values.add(htmlText(valueToSelect)));
-        children = new Options<M>(tag, values, true, reporter).lower(children, false);
+        children = new Options<M>(tag, values, reporter).lower(children, false);
       }
     }
     // A declaration that does not fit the control was reported, which rejects the whole tree.
@@ -128,10 +129,10 @@ final class ControlLowerer {
     private boolean matched;
     private boolean opaque;
 
-    Options(Tag<M> select, Set<String> values, boolean multiple, DiagnosticSink reporter) {
+    Options(Tag<M> select, Set<String> values, DiagnosticSink reporter) {
       this.select = select;
       this.values = values;
-      this.multiple = multiple;
+      this.multiple = select.attributes().containsKey("multiple");
       this.reporter = reporter;
     }
 
@@ -168,7 +169,11 @@ final class ControlLowerer {
           appendOptionText(tag.children(), text);
           var raw = text.toString();
           var normalized = htmlText(raw);
-          value = stripSpace(ASCII_WHITESPACE.matcher(normalized).replaceAll(" "));
+          value =
+              ASCII_WHITESPACE
+                  .splitAsStream(normalized)
+                  .filter(word -> !word.isEmpty())
+                  .collect(Collectors.joining(" "));
           normalizeValue = !raw.equals(normalized);
         } else {
           value = htmlText(authored);
@@ -191,22 +196,18 @@ final class ControlLowerer {
             tag.children(),
             selectOption ? new Defaults(false, false, false, true) : tag.defaults());
       }
-      if (!ControlSemantics.mayContainOptions(tag.tag())
+      if (tag.tag() == HtmlTag.SELECT
+          || tag.tag() == HtmlTag.DATALIST
+          || tag.tag() == HtmlTag.TEMPLATE
           || (tag.tag() == HtmlTag.OPTGROUP && inOptgroup)
           || tag.children().isEmpty()) {
+        // Options below belong to another list, or to none.
         return tag;
       }
       return tag.withControlMarkup(
           tag.attributes(),
           lower(tag.children(), inOptgroup || tag.tag() == HtmlTag.OPTGROUP),
           tag.defaults());
-    }
-
-    /// Removes the single leading and trailing space left by collapsing whitespace runs.
-    private static String stripSpace(String collapsed) {
-      var start = collapsed.startsWith(" ") ? 1 : 0;
-      var end = collapsed.endsWith(" ") ? collapsed.length() - 1 : collapsed.length();
-      return start >= end ? "" : collapsed.substring(start, end);
     }
 
     private void appendOptionText(List<LinkedNode<M>> children, StringBuilder text) {

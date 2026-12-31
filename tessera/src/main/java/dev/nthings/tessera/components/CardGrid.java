@@ -52,7 +52,7 @@ public final class CardGrid extends BuiltinScope<CardGrid> implements ParentElem
   @Override
   void configureScope(ComponentStyle<CardGrid> scope) {
     scope
-        .root(s -> s.gridAutoFit(minCardWidth).colGap(gap).rowGap(gap))
+        .root(s -> s.gridAutoFit(minCardWidth).gap(gap))
         .select(
             ":scope > article, :scope > label",
             s ->

@@ -18,6 +18,7 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Typography;
 import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -152,8 +153,8 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
         .part(
             CONTENT,
             s -> s.fontSize(Tokens.FONT_SIZE_MD).lineHeight(1.6).textColor(Tokens.CONTROL_FG))
-        .select(":scope > .callout-content > :first-child", s -> s.mt(CssLength.px(0)))
-        .select(":scope > .callout-content > :last-child", s -> s.mb(CssLength.px(0)));
+        .select(CONTENT.selector() + " > :first-child", s -> s.mt(CssLength.px(0)))
+        .select(CONTENT.selector() + " > :last-child", s -> s.mb(CssLength.px(0)));
   }
 
   @Override
@@ -170,7 +171,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
 
     return aside()
         .role(Role.NOTE)
-        .attr("class", "callout callout--" + CssNames.of(kind))
+        .attr("class", "callout callout--" + Identifiers.fromConstant(kind.name()))
         .token(TONE, kind.tone.color())
         .token(FILL, Tints.CALLOUT.fill(kind.tone))
         .children(header, content);

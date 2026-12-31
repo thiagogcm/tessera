@@ -2,20 +2,11 @@ package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
 
+import module dev.nthings.tessera.compiler;
+import module java.base;
+
 import dev.nthings.site.content.Post;
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.Animatable;
-import dev.nthings.tessera.css.CssDuration;
-import dev.nthings.tessera.css.Easing;
-import dev.nthings.tessera.css.ScopeStyle;
-import dev.nthings.tessera.css.Transition;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
-import dev.nthings.tessera.document.PageScript;
-import java.util.List;
 
 /// A front door to the live tools. Only their own pages need the browser images.
 public record Home(String traces, String documents, String search, List<Post> posts, Pulse activity)
@@ -44,10 +35,11 @@ public record Home(String traces, String documents, String search, List<Post> po
   }
 
   @Override
-  public DocumentElement expand(DocumentContext context) {
+  public TagElement expand(DocumentContext context) {
     context.contributeScript(HISTORY);
     context.contributeScript(SKY);
-    return DocumentElement.of(div().attr("class", "home"))
+    return div()
+        .attr("class", "home")
         .children(
             new Aurora(),
             introduction(),

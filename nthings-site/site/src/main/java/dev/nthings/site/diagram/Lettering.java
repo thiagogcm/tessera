@@ -1,11 +1,6 @@
 package dev.nthings.site.diagram;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.util.Collection;
-import java.util.Objects;
-import java.util.stream.Stream;
+import module java.base;
 
 /// Measures text in the site's font, so that boxes fit their labels without a browser. The widths
 /// were read from the font at the weight diagrams use.

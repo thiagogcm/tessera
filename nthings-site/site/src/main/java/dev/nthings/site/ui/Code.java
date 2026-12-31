@@ -1,17 +1,12 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.components.CodeBlock;
-import dev.nthings.tessera.components.Link;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
-import dev.nthings.tessera.document.components.CodeControls;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// A code sample with wrap and copy controls. A `compiled` one describes its names.
@@ -56,7 +51,7 @@ public record Code(String language, String code, @Nullable Compiled compiled)
                     .inlineSize(rem(0.4375))
                     .blockSize(rem(0.4375))
                     .bg(Look.SIGNAL_LINE)
-                    .rounded(CssLength.pct(50)))
+                    .rounded(pct(50)))
         .select(
             ":scope .api",
             s ->
@@ -80,7 +75,7 @@ public record Code(String language, String code, @Nullable Compiled compiled)
   }
 
   @Override
-  public DocumentElement expand(DocumentContext context) {
+  public TagElement expand(DocumentContext context) {
     var block =
         CodeBlock.of(code)
             .plain()
@@ -88,7 +83,7 @@ public record Code(String language, String code, @Nullable Compiled compiled)
             .onlyIf(!language.isEmpty(), b -> b.language(language))
             .scopeStyles(scope ->
                 scope
-                    .root(s -> s.my(CssLength.zero()).rounded(CssLength.zero()))
+                    .root(s -> s.my(zero()).rounded(zero()))
                     .part(
                         CodeBlock.HEADER,
                         s ->
@@ -107,7 +102,7 @@ public record Code(String language, String code, @Nullable Compiled compiled)
         block.annotate(name.start(), name.end(), name.symbol().name(name.first()));
       }
     }
-    var element = DocumentElement.of(host, CodeControls.of(block).wrapButton().copyButton());
+    var element = host.child(CodeControls.of(block).wrapButton().copyButton());
     if (compiled != null) {
       element.child(
           p(span(

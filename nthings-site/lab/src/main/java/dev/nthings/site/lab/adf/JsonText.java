@@ -1,9 +1,7 @@
 package dev.nthings.site.lab.adf;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import module java.base;
+
 import org.jspecify.annotations.Nullable;
 
 /// JSON source with the place of every value in it, by JSON Pointer.

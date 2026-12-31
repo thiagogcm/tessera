@@ -1,28 +1,17 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.components.Link;
-import dev.nthings.tessera.components.ScrollProgressBar;
-import dev.nthings.tessera.core.AriaCurrent;
-import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
-import dev.nthings.tessera.document.PageScript;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// A page to read: the pages around it on one side, the text, and its contents on the other side.
 /// In a narrow window the two lists fold above the text.
-public record Reading(
-    IntoElement title, @Nullable Index index, DocumentContent text, @Nullable IntoElement after)
+public record Reading(Content title, @Nullable Index index, Content text, @Nullable Content after)
     implements DocumentScope {
 
   /// The pages of one project, in reading order.
@@ -96,8 +85,8 @@ public record Reading(
                 s.content(CssContent.decorative("+"))
                     .absolute()
                     .insetInlineEnd(rem(0.75))
-                    .insetBlockStart(CssLength.pct(50))
-                    .translate(Translation.of(zero(), CssLength.pct(-50)))
+                    .insetBlockStart(pct(50))
+                    .translate(Translation.of(zero(), pct(-50)))
                     .inlineSize(rem(1.25))
                     .lineHeight(1.25)
                     .textAlign(TextAlign.CENTER)
@@ -114,19 +103,14 @@ public record Reading(
     document.on(
         FRAME.atLeast(width),
         wide ->
-            wide.select(
-                    selector + "::details-content",
-                    s -> s.contentVisible().blockSize(CssLength.auto()))
+            wide.select(selector + "::details-content", s -> s.contentVisible().blockSize(auto()))
                 .select(selector + " > summary", s -> s.hidden()));
   }
 
   @Override
   public void configureScope(ScopeStyle scope) {
     scope
-        .root(s ->
-            s.container(FRAME)
-                .styles(Look.gutter())
-                .pt(CssLength.fluid(rem(1.5), CssLength.dvw(4), rem(3))))
+        .root(s -> s.container(FRAME).styles(Look.gutter()).pt(fluid(rem(1.5), dvw(4), rem(3))))
         .select(
             ":scope > .frame",
             s ->
@@ -151,7 +135,7 @@ public record Reading(
                     .select(":scope .index:has(+ .contents nav)", s -> s.mb(rem(0.625)))
                     .select(
                         ":scope .index > nav",
-                        s -> s.maxBlockSize(CssLength.dvh(55)).overflowY(Overflow.AUTO)))
+                        s -> s.maxBlockSize(dvh(55)).overflowY(Overflow.AUTO)))
         .select(":scope .index > nav > strong", s -> s.hidden())
         .select(":scope .index ul", s -> s.listStyleNone().typography(Look.LABEL).py(rem(0.5)))
         .select(
@@ -181,7 +165,7 @@ public record Reading(
                             s.sticky()
                                 .insetBlockStart(rem(6.75))
                                 .selfStart()
-                                .maxBlockSize(CssLength.dvh(100).minus(rem(7.75)))
+                                .maxBlockSize(dvh(100).minus(rem(7.75)))
                                 .overflowY(Overflow.AUTO))
                     .select(
                         ":scope .index > nav > strong",
@@ -215,21 +199,19 @@ public record Reading(
                             s.sticky()
                                 .insetBlockStart(rem(6.75))
                                 .selfStart()
-                                .maxBlockSize(CssLength.dvh(100).minus(rem(7.75)))
+                                .maxBlockSize(dvh(100).minus(rem(7.75)))
                                 .overflowY(Overflow.AUTO)
                                 .scrollbarWidthNone()));
   }
 
   @Override
-  public DocumentElement expand(DocumentContext context) {
+  public TagElement expand(DocumentContext context) {
     context.contributeScript(NAVIGATION);
-    var main =
-        DocumentElement.of(div().attr("class", "text"))
-            .children(div(title).attr("class", "title"), text);
+    var main = div().attr("class", "text").children(div(title).attr("class", "title"), text);
     if (after != null) {
       main.child(after);
     }
-    var frame = DocumentElement.of(div().attr("class", index == null ? "frame" : "frame indexed"));
+    var frame = div().attr("class", index == null ? "frame" : "frame indexed");
     if (index != null) {
       var links = ul();
       for (var link : index.links()) {
@@ -247,15 +229,14 @@ public record Reading(
               .boolAttr("data-search-ignore"));
     }
     var outline =
-        DocumentElement.of(
-                div()
-                    .attr("class", "contents")
-                    .boolAttr("data-follow")
-                    .boolAttr("data-search-ignore"))
+        div()
+            .attr("class", "contents")
+            .boolAttr("data-follow")
+            .boolAttr("data-search-ignore")
             .child(Contents.of());
-    return DocumentElement.of(
-        div(),
-        ScrollProgressBar.of().thickness(px(3)).color(Look.SIGNAL_LINE),
-        frame.children(outline, main));
+    return div()
+        .children(
+            ScrollProgressBar.of().thickness(px(3)).color(Look.SIGNAL_LINE),
+            frame.children(outline, main));
   }
 }

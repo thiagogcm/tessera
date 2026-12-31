@@ -1,25 +1,15 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.pct;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.ecosystem.Defect;
 import dev.nthings.site.ecosystem.Participant;
 import dev.nthings.site.ecosystem.Rehearsal;
-import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.css.Border;
-import java.util.List;
-import java.util.Locale;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 /// The recorded runs of a small ecosystem, one for each defect of its server. The reader picks the
 /// defect, and styles alone show its run, so the page needs no script for it.

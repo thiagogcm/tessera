@@ -1,23 +1,13 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.examples.Card;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.PopoverMode;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
-import dev.nthings.tessera.document.PageScript;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// The cards of the names in the code samples of one page. Each shows while a name that
@@ -107,7 +97,7 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
             ":scope > .mistake", s -> s.borderBlockStart(Border.solid(px(3), Tokens.STATUS_DANGER)))
         .select(":scope .mistake .head", s -> s.textColor(Tokens.STATUS_DANGER_TEXT))
         .select(":scope code", s -> s.fontFamily(Tokens.FONT_MONO).fontStretch(80))
-        .select(":scope .about code", s -> s.fontSize(CssLength.em(0.875)))
+        .select(":scope .about code", s -> s.fontSize(em(0.875)))
         .select(
             ":scope .signature",
             s ->
@@ -153,13 +143,13 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
                     ":scope > [popover]",
                     s ->
                         s.fixed()
-                            .inset(CssLength.auto())
+                            .inset(auto())
                             .insetInlineStart(rem(0.5))
                             .insetInlineEnd(rem(0.5))
                             .insetBlockEnd(rem(0.5))
                             .my(zero())
-                            .inlineSize(CssLength.auto())
-                            .maxInlineSize(CssLength.pct(100))))
+                            .inlineSize(auto())
+                            .maxInlineSize(pct(100))))
         .on(
             Media.MOTION_SAFE,
             motion ->
@@ -170,16 +160,15 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
   }
 
   @Override
-  public DocumentElement expand(DocumentContext context) {
+  public TagElement expand(DocumentContext context) {
     context.contributeScript(SCRIPT);
-    return DocumentElement.of(
-        div()
-            .boolAttr("data-search-ignore")
-            .children(symbols.stream().map(Symbols::card).toList()));
+    return div()
+        .boolAttr("data-search-ignore")
+        .children(symbols.stream().map(Symbols::card).toList());
   }
 
   /// What a comment says, with its code as code.
-  static IntoElement sentence(List<Card.Text> pieces) {
+  static Content sentence(List<Card.Text> pieces) {
     return fragment()
         .children(
             pieces.stream()

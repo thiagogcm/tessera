@@ -1,29 +1,14 @@
 package dev.nthings.site.content;
 
+import static dev.nthings.tessera.core.Elements.*;
+
+import module dev.nthings.tessera.compiler;
+import module dev.nthings.tessera.markdown;
+import module java.base;
+
 import dev.nthings.site.examples.Example;
 import dev.nthings.site.examples.Examples;
 import dev.nthings.site.examples.Surface;
-import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.diagnostic.ContentOrigin;
-import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.markdown.FrontMatter;
-import dev.nthings.tessera.markdown.Markdown;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.URI;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.regex.Pattern;
-import java.util.stream.Gatherers;
-import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// Everything the site publishes. Projects keep their own documentation, so a page here is changed
@@ -243,7 +228,7 @@ public record Library(
                         var compiles = !code.info().equals(MISTAKES);
                         examples.add(new Example(doc.file(), code.line(), code.code(), compiles));
                       }
-                      return Documents.fragment();
+                      return fragment();
                     })));
     try {
       return Examples.compile(

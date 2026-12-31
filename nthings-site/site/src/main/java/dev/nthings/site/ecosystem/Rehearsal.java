@@ -2,10 +2,8 @@ package dev.nthings.site.ecosystem;
 
 import static dev.nthings.site.ecosystem.Participant.*;
 
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.stream.Stream;
+import module java.base;
+
 import org.jspecify.annotations.Nullable;
 
 /// One run of a small ecosystem around an authorization server that has a [Defect]: the checks of

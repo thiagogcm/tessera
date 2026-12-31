@@ -1,12 +1,10 @@
 package dev.nthings.site.lab.otlp;
 
+import module java.base;
+
 import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.Metric;
 import dev.nthings.otlp4j.model.MetricsData;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
 /// The rate, errors and duration of what the services answer, as the backend adds them up from the
 /// metrics it receives.

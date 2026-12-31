@@ -1,9 +1,7 @@
 package dev.nthings.site.diagram;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import module java.base;
+
 import org.jspecify.annotations.Nullable;
 
 /// Nodes and the wires between them, as a flowchart, state, class or architecture diagram names

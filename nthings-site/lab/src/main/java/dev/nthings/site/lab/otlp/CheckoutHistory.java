@@ -1,14 +1,9 @@
 package dev.nthings.site.lab.otlp;
 
+import module dev.nthings.tessera;
+import module java.base;
+
 import dev.nthings.otlp4j.model.Span;
-import dev.nthings.tessera.visualization.Bands;
-import dev.nthings.tessera.visualization.Distribution;
-import dev.nthings.tessera.visualization.TimeSeries;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 
 /// One second of pre-sampling measurements. Keep identifiers and measurements here, never span
 /// payloads. An unsampled or evicted trace still contributes to the same filtered population.

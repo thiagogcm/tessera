@@ -1,16 +1,12 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import java.util.List;
 
 /// Linked summaries for the writing and project indexes.
 public record Listing(List<Entry> entries) implements Scope {
@@ -20,7 +16,7 @@ public record Listing(List<Entry> entries) implements Scope {
   private static final Container FRAME = Container.named("listing", Container.Type.INLINE_SIZE);
 
   /// The opening of a page over its content, in the page's column.
-  public record Page(IntoElement opening, IntoElement content) implements Scope {
+  public record Page(Content opening, Content content) implements Scope {
     @Override
     public String scopeName() {
       return "plain-page";
@@ -29,7 +25,7 @@ public record Listing(List<Entry> entries) implements Scope {
     @Override
     public void configureScope(ScopeStyle scope) {
       scope
-          .root(s -> s.styles(Look.gutter()).pt(CssLength.fluid(rem(2), CssLength.dvw(6), rem(5))))
+          .root(s -> s.styles(Look.gutter()).pt(fluid(rem(2), dvw(6), rem(5))))
           .select(":scope > div", s -> s.styles(Look.column()).maxInlineSize(rem(74)))
           .select(":scope > div > hgroup", s -> s.maxInlineSize(rem(46)).mb(rem(2.5)));
     }
@@ -56,7 +52,7 @@ public record Listing(List<Entry> entries) implements Scope {
                 s.relative()
                     .grid()
                     .gap(rem(1))
-                    .p(CssLength.fluid(rem(1), CssLength.dvw(2.25), rem(2)))
+                    .p(fluid(rem(1), dvw(2.25), rem(2)))
                     .rounded(Tokens.RADIUS_XL)
                     .border(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(":scope h2.name", s -> s.fontSize(rem(1.375)).pe(rem(2)))
@@ -96,7 +92,7 @@ public record Listing(List<Entry> entries) implements Scope {
                             s.gridColumns(TrackList.of(GridTrack.flexible(), rem(13), rem(1.5)))
                                 .colGap(rem(2))
                                 .itemsCenter())
-                    .select(":scope li > svg", s -> s.relative().inset(CssLength.auto()))
+                    .select(":scope li > svg", s -> s.relative().inset(auto()))
                     .select(":scope .facts", s -> s.flexCol().gap(rem(.25))));
   }
 

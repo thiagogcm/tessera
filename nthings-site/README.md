@@ -8,6 +8,8 @@ The site as a Tessera consumer. It has its own Maven parent and resolves Tessera
 | `site` | The pages, the diagrams, the model for the post about verification and the content |
 | `worker` | The Cloudflare Worker that serves the files and fetches public Confluence pages for the bench |
 
+`lab` and `site` are Java modules, so their sources import the Tessera API with `import module`. The compiler settings in [lab/pom.xml](lab/pom.xml) open the codec and protobuf packages of otlp4j to the lab. The tests, the CLI and Web Image run both modules from the class path.
+
 ## Build
 
 From the Tessera repository root with JDK 25, install the libraries and add the matching CLI to PATH.
@@ -59,7 +61,7 @@ jq '.data.sizes.bundles[] | {page, entry, activationBytes, resources}' target/re
 
 Each launch button shows `activationBytes` in decimal MB before compression. The calculation covers the launcher and WebAssembly image. Search declares the generated index as `lucene.index`, so the same bundle publishes it and includes it in the label. Tessera counts the shared bootstrap once in the file total. The home page starts none of the lab images.
 
-The three benches implement `SharedView`. A starter occupies the status slot in the published sample. Search hands the same reference to the live field. The editor, search jobs and shop start after the view commits. The effects cancel superseded requests and release the shop subscription. The converter renders the same `CopyButton` for each format before and after activation. A new document, selection or format replaces the button, so an earlier clipboard result cannot overwrite current feedback.
+Each bench has one render method, which writes the published sample and the running view. `Live.when` marks what differs: the sample shows a starter in the status slot, and search shows a launcher where the running view has the live field, under the same ID. Handlers sit on the elements that use them, and the published sample leaves those controls disabled. The editor, search jobs and shop start after the view commits. The effects cancel superseded requests and release the shop subscription. The converter renders the same `CopyButton` for each format before and after activation. A new document, selection or format replaces the button, so an earlier clipboard result cannot overwrite current feedback.
 
 ## Verification
 

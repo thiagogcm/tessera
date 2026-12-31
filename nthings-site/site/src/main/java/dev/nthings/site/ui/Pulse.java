@@ -1,24 +1,13 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.pct;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.content.Project;
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 /// The commits of each project, week by week, as the channels of a logic analyzer.
 public record Pulse(List<Channel> channels, LocalDate today) implements Scope {

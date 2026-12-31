@@ -4,16 +4,12 @@ import static dev.nthings.tessera.components.TableGrid.Align.NUMERIC;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
+import module dev.nthings.tessera;
+import module dev.nthings.tessera.browser;
+import module java.base;
+
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.otlp.Rates.Operation;
-import dev.nthings.tessera.browser.LiveTable;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.components.*;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.css.*;
-import java.time.Duration;
-import java.util.Comparator;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// Counters are cumulative, independent of the displayed slice of the checkout timeline.
@@ -27,7 +23,7 @@ final class OperationReport {
   private List<Operation> snapshot = List.of();
   private @Nullable DataTable table;
 
-  IntoElement show(List<Operation> operations, Controls wiring) {
+  Content show(List<Operation> operations) {
     if (operations.isEmpty()) {
       return p("Waiting for the first span metrics.");
     }
@@ -36,16 +32,12 @@ final class OperationReport {
       snapshot = operations;
       table = report(operations, order);
     }
-    var report = table;
-    return wiring.bind(
-        () -> report,
-        _ ->
-            LiveTable.of(
-                report,
-                next -> {
-                  order = next;
-                  table = null;
-                }));
+    return LiveTable.of(
+        table,
+        next -> {
+          order = next;
+          table = null;
+        });
   }
 
   private static DataTable report(List<Operation> operations, TableOrder order) {
@@ -104,7 +96,7 @@ final class OperationReport {
   }
 
   /// A sparkline for scanning and a readable, keyboard-accessible list of the occupied buckets.
-  private static IntoElement histogram(Operation op, int first, int last) {
+  private static Content histogram(Operation op, int first, int last) {
     var max = op.buckets().stream().mapToLong(Long::longValue).max().orElse(0);
     if (max == 0) return text("No calls");
     var bars =

@@ -1,14 +1,13 @@
 package dev.nthings.site;
 
+import module dev.nthings.tessera.compiler;
+import module java.base;
+
 import dev.nthings.site.content.Library;
 import dev.nthings.site.content.Project;
 import dev.nthings.site.lab.adf.JsonText;
 import dev.nthings.site.lab.search.Entry;
 import dev.nthings.site.lab.search.Entry.Kind;
-import dev.nthings.tessera.site.CompiledSite;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
 
 /// What the search page finds: every section of the other pages, and every public type.
 final class Entries {

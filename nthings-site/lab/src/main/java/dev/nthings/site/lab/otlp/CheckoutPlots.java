@@ -2,15 +2,12 @@ package dev.nthings.site.lab.otlp;
 
 import static dev.nthings.tessera.css.CssLength.*;
 
+import module dev.nthings.tessera;
+import module java.base;
+
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.components.Icon;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.visualization.*;
 import dev.nthings.tessera.visualization.TimeSeries.Aligned;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
 
 /// Reuse the projected paths and the pooled distribution while the cursor moves.
 final class CheckoutPlots {

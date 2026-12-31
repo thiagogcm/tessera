@@ -1,10 +1,7 @@
 package dev.nthings.site.diagram;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import module java.base;
+
 import org.jspecify.annotations.Nullable;
 
 /// Reads the part of Mermaid's syntax the documentation uses. A line it does not know fails the

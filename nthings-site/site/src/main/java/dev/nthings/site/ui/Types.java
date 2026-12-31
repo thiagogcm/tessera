@@ -1,23 +1,13 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.examples.Card;
-import dev.nthings.tessera.components.Heading;
-import dev.nthings.tessera.components.Link;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
-import dev.nthings.tessera.document.PageScript;
-import java.util.List;
 
 /// The public types of a project, package by package. Each one opens to its declaration, what it
 /// has to do with other pages and types, and its members.
@@ -61,7 +51,7 @@ public record Types(List<Group> groups) implements DocumentScope {
             ":scope input",
             s ->
                 s.minInlineSize(px(0))
-                    .inlineSize(CssLength.pct(100))
+                    .inlineSize(pct(100))
                     .border(Border.solid(px(2), Look.RULE))
                     .fontSize(rem(1))
                     .py(rem(0.75))
@@ -71,7 +61,7 @@ public record Types(List<Group> groups) implements DocumentScope {
         .select(
             ":scope .filter button",
             s -> s.styles(Look.button()).py(rem(0.375)).px(rem(0.75)).bg(Tokens.SURFACE_CARD))
-        .select(":scope .filter [role=status]", s -> s.me(CssLength.auto()).tabularNums())
+        .select(":scope .filter [role=status]", s -> s.me(auto()).tabularNums())
         .select(":scope .permalink", s -> s.inlineBlock().mt(rem(0.75)).typography(Look.LABEL))
         .select(
             ":scope li.match",
@@ -91,7 +81,7 @@ public record Types(List<Group> groups) implements DocumentScope {
         .select(":scope section > p", s -> s.textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY))
         .select(":scope section > .from", s -> s.fontSize(Tokens.FONT_SIZE_XS).mb(rem(1)))
         .select(":scope code", s -> s.fontFamily(Tokens.FONT_MONO).overflowWrapAnywhere())
-        .select(":scope :is(p,.about) code", s -> s.fontSize(CssLength.em(0.85)))
+        .select(":scope :is(p,.about) code", s -> s.fontSize(em(0.85)))
         .select(":scope details", s -> s.borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(
             ":scope details:last-child",
@@ -120,7 +110,7 @@ public record Types(List<Group> groups) implements DocumentScope {
                     .insetInlineStart(rem(0.25))
                     .inlineSize(rem(0.625))
                     .blockSize(rem(0.625))
-                    .rounded(CssLength.pct(50))
+                    .rounded(pct(50))
                     .border(Border.solid(px(2), Look.TRACE)))
         .select(
             ":scope details[open] > summary::before",
@@ -190,7 +180,7 @@ public record Types(List<Group> groups) implements DocumentScope {
   }
 
   @Override
-  public DocumentElement expand(DocumentContext context) {
+  public TagElement expand(DocumentContext context) {
     context.contributeScript(FILTER);
     var filter =
         div(
@@ -204,8 +194,7 @@ public record Types(List<Group> groups) implements DocumentScope {
             .attr("class", "filter")
             .boolAttr("hidden")
             .boolAttr("data-search-ignore");
-    return DocumentElement.of(
-        div(filter).boolAttr("data-types").children(groups.stream().map(Types::group)));
+    return div(filter).boolAttr("data-types").children(groups.stream().map(Types::group));
   }
 
   private static TagElement group(Group group) {

@@ -1,6 +1,7 @@
 package dev.nthings.site.examples;
 
-import java.util.List;
+import module java.base;
+
 import org.jspecify.annotations.Nullable;
 
 /// What a name in an example stands for.

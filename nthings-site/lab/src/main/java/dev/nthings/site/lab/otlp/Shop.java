@@ -1,17 +1,12 @@
 package dev.nthings.site.lab.otlp;
 
+import module java.base;
+
 import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.InstrumentationScope;
 import dev.nthings.otlp4j.model.Resource;
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.otlp4j.model.TracesData;
-import java.util.ArrayList;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.LongSupplier;
-import java.util.random.RandomGenerator;
 
 /// A made-up shop. An order passes through three of its services, and a monitor probes it.
 final class Shop {

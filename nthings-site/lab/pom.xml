@@ -73,6 +73,26 @@
         <lab.images>${project.build.directory}</lab.images>
     </properties>
 
+    <build>
+        <plugins>
+            <!-- otlp4j exports its codec and protobuf types only to its own modules. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <compilerArgs>
+                        <arg>--add-exports</arg>
+                        <arg>dev.nthings.otlp4j.codec/dev.nthings.otlp4j.codec=dev.nthings.site.lab</arg>
+                        <arg>--add-exports</arg>
+                        <arg>dev.nthings.otlp4j.proto/io.opentelemetry.proto.collector.trace.v1=dev.nthings.site.lab</arg>
+                        <arg>--add-exports</arg>
+                        <arg>dev.nthings.otlp4j.proto/io.opentelemetry.proto.trace.v1=dev.nthings.site.lab</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
     <profiles>
         <profile>
             <id>inspection-images</id>

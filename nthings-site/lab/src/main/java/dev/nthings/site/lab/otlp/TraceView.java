@@ -4,24 +4,18 @@ import static dev.nthings.site.lab.BenchFrame.choice;
 import static dev.nthings.site.lab.BenchFrame.column;
 import static dev.nthings.site.lab.BenchFrame.scroller;
 import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera;
+import module dev.nthings.tessera.browser;
+import module java.base;
 
 import com.google.protobuf.InvalidProtocolBufferException;
 import dev.nthings.otlp4j.model.AttributeValue;
 import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.*;
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
-import java.time.Duration;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.TreeSet;
-import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 /// One trace: its spans as a waterfall, and the selected span as it was sent and as the backend got
@@ -29,26 +23,20 @@ import org.jspecify.annotations.Nullable;
 ///
 /// @param plot inspection state shared across deliveries of this trace
 record TraceView(
-    Journey journey,
-    TracePlot plot,
-    boolean bytes,
-    Controls wiring,
-    Consumer<Boolean> showBytes,
-    boolean expired) {
+    Journey journey, TracePlot plot, boolean bytes, Consumer<Boolean> showBytes, boolean expired) {
 
-  IntoElement markup() {
+  Content markup() {
     var item = plot.selected();
     var selected = item.value().span();
     var heading = div(h3(journey.root().name()), p(story())).attr("class", "story");
     heading.child(
-        wiring.bind(
+        Live.when(
             () ->
                 p("Recorded checkout. Start Java to inspect a new run, including this page load."),
             _ ->
-                LiveContent.of(
-                    expired
-                        ? p("This trace left recent history. The inspector keeps following it.")
-                        : empty())));
+                expired
+                    ? p("This trace left recent history. The inspector keeps following it.")
+                    : empty()));
     var received = journey.received();
     var count = received == null ? 0 : received.spanCount();
     var fraction = Math.round(1000 * plot.index.full.fraction(item.duration())) / 10.0;
@@ -78,19 +66,20 @@ record TraceView(
         small(count + " of " + journey.sent().spanCount() + " spans delivered")
             .role(Role.STATUS)
             .tabularNums(),
-        plot.chart(wiring, pending),
+        plot.chart(pending),
         div(
                 details,
                 div(
-                        wiring.button(
-                            choice("Attributes").ariaPressed(!bytes),
-                            () -> showBytes.accept(false)),
-                        wiring.button(
-                            choice("OTLP bytes").ariaPressed(bytes), () -> showBytes.accept(true)))
+                        choice("Attributes")
+                            .ariaPressed(!bytes)
+                            .onClick(() -> showBytes.accept(false)),
+                        choice("OTLP bytes")
+                            .ariaPressed(bytes)
+                            .onClick(() -> showBytes.accept(true)))
                     .attr("class", "tabs"))
             .attr("class", "head"),
         bytes && received != null && arrived(selected) != null
-            ? plot.size(received).summary(wiring, journey.id())
+            ? plot.size(received).summary(journey.id())
             : empty(),
         plot.inspect(journey, bytes, () -> bytes ? wire(selected) : attributes(selected)));
   }
@@ -160,7 +149,7 @@ record TraceView(
             .orElse(null);
   }
 
-  private IntoElement attributes(Span sent) {
+  private Content attributes(Span sent) {
     var arrived = arrived(sent);
     var before = plot.selected().value().resource().attributes();
     var received = journey.received();
@@ -212,7 +201,7 @@ record TraceView(
   }
 
   /// The fields of the request that led to `selected`, which other spans leave out.
-  private IntoElement wire(Span selected) {
+  private Content wire(Span selected) {
     var received = journey.received();
     if (received == null) {
       return p("No request has carried this trace, so there are no bytes to show.")
@@ -249,7 +238,7 @@ record TraceView(
                 .attr("class", "read-position")
                 .ariaHidden(true)
                 .bg(Look.TRACE)
-                .blockSize(CssLength.px(3))
+                .blockSize(px(3))
                 .transformOrigin(TransformOrigin.LEFT)
                 .transform(Transform.scaleX(0))
                 .animation(

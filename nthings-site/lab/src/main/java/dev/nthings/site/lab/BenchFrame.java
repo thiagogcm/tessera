@@ -1,20 +1,11 @@
 package dev.nthings.site.lab;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.components.CodeBlock;
-import dev.nthings.tessera.components.ComponentStyle;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.css.Border;
-import java.util.function.Supplier;
 
 /// The parts every bench has: its bar, its status and its buttons.
 public final class BenchFrame {
@@ -35,13 +26,8 @@ public final class BenchFrame {
     return button(label).attr("type", "button");
   }
 
-  /// Controls that only make sense once the bench runs, such as a brush or a filter.
-  public static IntoElement interactive(Controls wiring, Supplier<? extends IntoElement> content) {
-    return wiring.bind(() -> empty(), _ -> LiveContent.of(content.get()));
-  }
-
   /// A table that may be wider than its place. The keyboard reaches it, so it can scroll.
-  public static TagElement scroller(String label, IntoElement table) {
+  public static TagElement scroller(String label, Content table) {
     return div(table).role(Role.REGION).ariaLabel(label).tabIndex(0).attr("class", "sideways");
   }
 
@@ -52,8 +38,7 @@ public final class BenchFrame {
 
   /// The size of code blocks beside other things: small, and without the space around the code.
   public static ComponentStyle.Block<CodeBlock> compactCode() {
-    return scope ->
-        scope.root(s -> s.my(CssLength.zero())).part(CodeBlock.PRE, s -> s.fontSize(rem(0.8125)));
+    return scope -> scope.root(s -> s.my(zero())).part(CodeBlock.PRE, s -> s.fontSize(rem(0.8125)));
   }
 
   /// The look of the parts above, in the scope of a bench.

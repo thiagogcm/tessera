@@ -2,10 +2,11 @@ package dev.nthings.site.lab.adf;
 
 import static dev.nthings.site.lab.BenchFrame.choice;
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.pct;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera;
+import module dev.nthings.tessera.browser;
+import module java.base;
 
 import dev.nthings.adf4j.AdfJson;
 import dev.nthings.adf4j.ast.AdfBlock;
@@ -18,38 +19,15 @@ import dev.nthings.adf4j.result.Diagnostic;
 import dev.nthings.adf4j.result.ParseResult;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
-import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.BrowserStorage;
-import dev.nthings.tessera.browser.Effect;
-import dev.nthings.tessera.browser.FetchResult;
-import dev.nthings.tessera.browser.LiveComponent;
-import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.SharedView;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.components.CodeBlock;
-import dev.nthings.tessera.components.CopyButton;
-import dev.nthings.tessera.core.AriaCurrent;
-import dev.nthings.tessera.core.AriaLive;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.css.Border;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// A document on the bench. Pressing a block shows its node in three forms: the ADF JSON it came
 /// from, the Java that builds it and the Markdown it becomes. The page publishes the bench as plain
 /// markup, and the same class takes over when it runs in the browser.
-public final class AdfBench implements SharedView {
+public final class AdfBench {
+  /// The launcher that the published page shows where the running bench reports its status.
+  private Content starter = empty();
+
   /// The view mounted by the browser image.
   public static final String VIEW = "adf";
 
@@ -81,12 +59,14 @@ public final class AdfBench implements SharedView {
 
   /// The bench as plain markup, for the page as published. `start`, the control that brings it to
   /// life, sits where the running bench shows its status.
-  public static IntoElement still(IntoElement start) {
-    return new AdfBench().fallback(start);
+  public static Content still(Content start) {
+    var bench = new AdfBench();
+    bench.starter = start;
+    return bench.render();
   }
 
   LiveComponent view() {
-    return live("editor", editor);
+    return _ -> fragment(render(), Live.effect("editor", editor));
   }
 
   private Editor start(BrowserServices services) {
@@ -196,35 +176,32 @@ public final class AdfBench implements SharedView {
 
   // --- Markup -------------------------------------------------------------------------------
 
-  @Override
-  public IntoElement render(Controls wiring) {
-    var state = wiring.status(() -> BenchFrame.status(status()));
+  private Content render() {
+    var state = Live.when(() -> starter, _ -> BenchFrame.status(status()));
     var document = parsed.document();
     var bar =
         div(
                 div(
-                        wiring.button(
-                            choice("Document").ariaPressed(!editing), () -> editing = false),
-                        wiring.button(
-                            choice("ADF JSON").ariaPressed(editing), () -> editing = true))
+                        choice("Document").ariaPressed(!editing).onClick(() -> editing = false),
+                        choice("ADF JSON").ariaPressed(editing).onClick(() -> editing = true))
                     .attr("class", "modes"),
                 state)
             .attr("class", "bar");
     var wired = document != null && !editing && !selected.isEmpty();
     var content =
         div(
-                section(sheet(document, wiring)).attr("class", "sheet").ariaLabel("Document"),
+                section(sheet(document)).attr("class", "sheet").ariaLabel("Document"),
                 wired ? wire() : empty(),
-                section(forms(document, wiring)).attr("class", "forms").ariaLabel("Selected node"))
+                section(forms(document)).attr("class", "forms").ariaLabel("Selected node"))
             .attr("class", "surface");
-    return wiring.bind(
+    return Live.when(
         () -> new Bench(div(bar, content).attr("class", "still")),
-        _ -> LiveContent.of(new Bench(div(bar, content, opener(wiring)).attr("class", "live"))));
+        _ -> new Bench(div(bar, content, opener()).attr("class", "live")));
   }
 
   /// The wire from the selected block to its forms. It climbs or falls, whichever has room. Another
   /// selection has its own wire, which lights up as it appears.
-  private IntoElement wire() {
+  private Content wire() {
     return fragment()
         .children(
             Stream.of("lead climbing", "lead falling", "pad from", "pad to")
@@ -232,28 +209,26 @@ public final class AdfBench implements SharedView {
                     div().attr("class", "wire " + part).ariaHidden(true).key(part + selected)));
   }
 
-  private IntoElement sheet(@Nullable AdfDocument document, Controls wiring) {
+  private Content sheet(@Nullable AdfDocument document) {
     if (editing) {
       var editor =
-          wiring.input(
-              textarea()
-                  .ariaLabel("ADF JSON")
-                  .attr("spellcheck", "false")
-                  .ariaInvalid(document == null)
-                  .onlyIf(document == null, field -> field.ariaErrorMessage(PROBLEMS)),
-              source,
-              json -> {
-                cancelOpen();
-                read(json);
-              });
+          textarea()
+              .ariaLabel("ADF JSON")
+              .attr("spellcheck", "false")
+              .ariaInvalid(document == null)
+              .onlyIf(document == null, field -> field.ariaErrorMessage(PROBLEMS))
+              .bindValue(
+                  source,
+                  json -> {
+                    cancelOpen();
+                    read(json);
+                  });
       return fragment(editor, problems());
     }
-    return document == null
-        ? problems()
-        : new AdfSheet(selected, wiring, this::select).sheet(document);
+    return document == null ? problems() : new AdfSheet(selected, this::select).sheet(document);
   }
 
-  private IntoElement problems() {
+  private Content problems() {
     var list = ul().id(PROBLEMS).attr("class", "problems").ariaLive(AriaLive.POLITE);
     for (var found : parsed.diagnostics()) {
       if (found.severity() != Diagnostic.Severity.INFO) {
@@ -263,7 +238,7 @@ public final class AdfBench implements SharedView {
     return list;
   }
 
-  private IntoElement forms(@Nullable AdfDocument document, Controls wiring) {
+  private Content forms(@Nullable AdfDocument document) {
     if (document == null) {
       return p("This is not an ADF document yet. The problems are listed below the JSON.");
     }
@@ -271,29 +246,28 @@ public final class AdfBench implements SharedView {
     var node = found == null ? document : found;
     return fragment(
         div(
-                path(document, wiring),
+                path(document),
                 div(
-                        wiring.button(choice("Previous"), () -> step(-1)),
-                        wiring.button(choice("Next"), () -> step(1)))
+                        choice("Previous").onClick(() -> step(-1)),
+                        choice("Next").onClick(() -> step(1)))
                     .attr("class", "steps"))
             .attr("class", "node"),
-        div(tab("Markdown", wiring), tab("Java", wiring), tab("ADF JSON", wiring))
-            .attr("class", "tabs"),
+        div(tab("Markdown"), tab("Java"), tab("ADF JSON")).attr("class", "tabs"),
         form("Markdown", "markdown", markdown(node)),
         form("Java", "java", JavaText.of(node)),
         form("ADF JSON", "json", json(node)));
   }
 
-  private IntoElement tab(String title, Controls wiring) {
-    return wiring.button(
-        choice(title).ariaPressed(form.equals(title)),
-        () -> {
+  private Content tab(String title) {
+    return choice(title)
+        .ariaPressed(form.equals(title))
+        .onClick(() -> {
           form = title;
           editor.get().services().localStorage().write(FORMAT, title);
         });
   }
 
-  private IntoElement form(String title, String language, String code) {
+  private Content form(String title, String language, String code) {
     var block =
         CodeBlock.of(code)
             .language(language)
@@ -318,9 +292,9 @@ public final class AdfBench implements SharedView {
   }
 
   /// The nodes from the document down to the selected one, each of which can be selected.
-  private TagElement path(AdfDocument document, Controls wiring) {
-    var steps = new ArrayList<IntoElement>();
-    steps.add(step("doc", "", wiring));
+  private TagElement path(AdfDocument document) {
+    var steps = new ArrayList<Content>();
+    steps.add(step("doc", ""));
     // A pointer is a run of `/content/<index>`.
     var parts = selected.split("(?=/content/)");
     var pointer = "";
@@ -329,35 +303,35 @@ public final class AdfBench implements SharedView {
         pointer += part;
         var node = document.nodeAt(pointer);
         if (node != null) {
-          steps.add(step(node.type(), pointer, wiring));
+          steps.add(step(node.type(), pointer));
         }
       }
     }
     return ol().ariaLabel("Path to the selected node").children(steps);
   }
 
-  private TagElement step(String type, String pointer, Controls wiring) {
+  private TagElement step(String type, String pointer) {
     var control = choice(type);
     if (pointer.equals(selected)) {
       control.ariaCurrent(AriaCurrent.TRUE);
     }
-    return li(wiring.button(control, () -> select(pointer)));
+    return li(control.onClick(() -> select(pointer)));
   }
 
-  private IntoElement opener(Controls wiring) {
+  private Content opener() {
     return div(
             div(
                 label("Public Confluence page").attr("for", "bench-address"),
-                wiring.input(
-                    input(InputType.URL)
-                        .id(ElementRef.page("bench-address"))
-                        .attr("placeholder", "https://example.atlassian.net/wiki/spaces/\u2026"),
-                    address,
-                    value -> {
-                      cancelOpen();
-                      address = value;
-                    }),
-                wiring.button(choice("Open"), this::open)),
+                input(InputType.URL)
+                    .id(ElementRef.page("bench-address"))
+                    .attr("placeholder", "https://example.atlassian.net/wiki/spaces/\u2026")
+                    .bindValue(
+                        address,
+                        value -> {
+                          cancelOpen();
+                          address = value;
+                        }),
+                choice("Open").onClick(this::open)),
             p(notice).attr("class", "notice").ariaLive(AriaLive.POLITE))
         .attr("class", "opener");
   }
@@ -441,7 +415,7 @@ public final class AdfBench implements SharedView {
                   s.minInlineSize(zero())
                       .bg(Look.PACKAGE)
                       .border(line)
-                      .p(CssLength.fluid(rem(1), CssLength.cqi(3), rem(2.25))))
+                      .p(fluid(rem(1), cqi(3), rem(2.25))))
           .select(
               ":scope textarea",
               s ->
@@ -490,7 +464,7 @@ public final class AdfBench implements SharedView {
                       .textColor(Tokens.TEXT_PRIMARY)
                       .bg(Look.PACKAGE)
                       .border(Border.hairline(Tokens.TEXT_MUTED)))
-          .select(":scope .notice", s -> s.mt(rem(0.5)).minBlockSize(CssLength.lh(1)))
+          .select(":scope .notice", s -> s.mt(rem(0.5)).minBlockSize(lh(1)))
           .on(FRAME.atLeast(rem(58)), Bench::wide)
           .on(FRAME.below(rem(58)), Bench::narrow);
     }
@@ -506,7 +480,7 @@ public final class AdfBench implements SharedView {
                   s.sticky()
                       .insetBlockEnd(zero())
                       .zIndex(2)
-                      .maxBlockSize(CssLength.dvh(45))
+                      .maxBlockSize(dvh(45))
                       .overflowY(Overflow.AUTO)
                       .py(rem(0.75))
                       .gap(rem(0.75))
@@ -527,16 +501,16 @@ public final class AdfBench implements SharedView {
                                   .insetBlockStart(rem(-3.5))
                                   .insetInlineEnd(zero())
                                   .mb(zero())))
-          .select(":scope.live .status", s -> s.scrollMarginBlockEnd(CssLength.dvh(70)))
-          .select(":scope [data-selected]", s -> s.scrollMarginBlockEnd(CssLength.dvh(48)));
+          .select(":scope.live .status", s -> s.scrollMarginBlockEnd(dvh(70)))
+          .select(":scope [data-selected]", s -> s.scrollMarginBlockEnd(dvh(48)));
     }
 
     /// Side by side, a wire runs from the selected block to its forms.
     private static void wide(ScopeStyle scope) {
       // How far below its top the panel takes the wire, at the height of the path buttons.
       var pin = rem(1.0625);
-      var top = CssLength.anchor(AdfSheet.FORMS, CssLength.AnchorSide.TOP);
-      var picked = CssLength.anchor(AdfSheet.PICKED, CssLength.AnchorSide.CENTER);
+      var top = anchor(AdfSheet.FORMS, CssLength.AnchorSide.TOP);
+      var picked = anchor(AdfSheet.PICKED, CssLength.AnchorSide.CENTER);
       scope
           .select(
               ":scope .surface",
@@ -555,20 +529,20 @@ public final class AdfBench implements SharedView {
               ":scope .pad.from",
               s ->
                   s.insetInlineStart(
-                          CssLength.anchor(AdfSheet.PICKED, CssLength.AnchorSide.RIGHT).plus(px(6)))
+                          anchor(AdfSheet.PICKED, CssLength.AnchorSide.RIGHT).plus(px(6)))
                       .insetBlockStart(picked.minus(px(3))))
           .select(
               ":scope .pad.to",
               s ->
-                  s.insetInlineEnd(CssLength.anchor(AdfSheet.FORMS, CssLength.AnchorSide.LEFT))
+                  s.insetInlineEnd(anchor(AdfSheet.FORMS, CssLength.AnchorSide.LEFT))
                       .insetBlockStart(top.plus(pin).minus(px(2.5))))
           .select(
               ":scope .lead",
               s ->
                   s.absolute()
                       .insetInlineStart(
-                          CssLength.anchor(AdfSheet.PICKED, CssLength.AnchorSide.RIGHT).plus(px(6)))
-                      .insetInlineEnd(CssLength.anchor(AdfSheet.FORMS, CssLength.AnchorSide.LEFT))
+                          anchor(AdfSheet.PICKED, CssLength.AnchorSide.RIGHT).plus(px(6)))
+                      .insetInlineEnd(anchor(AdfSheet.FORMS, CssLength.AnchorSide.LEFT))
                       .bg(Look.TRACE)
                       .pointerEventsNone()
                       .animation(Animation.of(LIT, CssDuration.ms(900), Easing.easeOut())))

@@ -1,14 +1,11 @@
 package dev.nthings.site.lab.otlp;
 
+import module java.base;
+
 import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.InstrumentationScope;
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.otlp4j.model.TracesData;
-import java.util.ArrayList;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
-import java.util.random.RandomGenerator;
 import org.graalvm.webimage.api.JS;
 
 /// The visitor's own page as traces, from the times the browser keeps about it. They stay in the

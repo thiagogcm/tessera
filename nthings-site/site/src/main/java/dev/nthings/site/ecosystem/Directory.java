@@ -3,8 +3,7 @@ package dev.nthings.site.ecosystem;
 import static dev.nthings.site.ecosystem.Participant.DIRECTORY;
 import static dev.nthings.site.ecosystem.Participant.SERVER;
 
-import java.util.EnumSet;
-import java.util.Set;
+import module java.base;
 
 /// The official list of the apps that may take part.
 final class Directory {

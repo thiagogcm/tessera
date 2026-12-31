@@ -1,12 +1,11 @@
 package dev.nthings.site.lab.otlp;
 
+import module dev.nthings.tessera;
+import module java.base;
+
 import dev.nthings.otlp4j.model.Resource;
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.otlp4j.model.TracesData;
-import dev.nthings.tessera.visualization.Interval;
-import dev.nthings.tessera.visualization.IntervalSeries;
-import dev.nthings.tessera.visualization.TimeWindow;
-import java.util.*;
 
 /// One immutable sent snapshot. Gateway state changes never alter this clock or reorder its rows.
 final class TraceIndex {

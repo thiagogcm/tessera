@@ -1,14 +1,11 @@
 package dev.nthings.site.content;
 
+import module dev.nthings.tessera.compiler;
+import module java.base;
+
 import dev.nthings.site.examples.Card;
 import dev.nthings.site.examples.Examples;
 import dev.nthings.site.examples.Surface;
-import dev.nthings.tessera.components.Link;
-import java.net.URI;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// A project with its own page, the pages of its documentation in reading order, the days of its

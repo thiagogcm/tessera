@@ -1,6 +1,6 @@
 package dev.nthings.site.ecosystem;
 
-import java.util.function.Function;
+import module java.base;
 
 /// What one participant answers to another.
 sealed interface Answer<T> {

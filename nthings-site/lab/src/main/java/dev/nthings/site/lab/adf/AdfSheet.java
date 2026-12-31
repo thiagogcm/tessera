@@ -1,29 +1,16 @@
 package dev.nthings.site.lab.adf;
 
 import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera;
+import module dev.nthings.tessera.browser;
+import module java.base;
 
 import dev.nthings.adf4j.ast.*;
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.browser.event.Events;
-import dev.nthings.tessera.components.Callout;
-import dev.nthings.tessera.components.Icon;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.TextAlign;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 /// An ADF document as Tessera elements, with no HTML in between: a sealed node type becomes an
@@ -37,12 +24,10 @@ final class AdfSheet {
   static final Anchor FORMS = Anchor.named("adf-forms");
 
   private final String selected;
-  private final Controls wiring;
   private final Consumer<String> select;
 
-  AdfSheet(String selected, Controls wiring, Consumer<String> select) {
+  AdfSheet(String selected, Consumer<String> select) {
     this.selected = selected;
-    this.wiring = wiring;
     this.select = select;
   }
 
@@ -51,8 +36,8 @@ final class AdfSheet {
     return new Sheet(article().children(blocks(document.content(), "")));
   }
 
-  private List<IntoElement> blocks(List<? extends AdfNode> nodes, String parent) {
-    var elements = new ArrayList<IntoElement>(nodes.size());
+  private List<Content> blocks(List<? extends AdfNode> nodes, String parent) {
+    var elements = new ArrayList<Content>(nodes.size());
     for (var i = 0; i < nodes.size(); i++) {
       elements.add(block(nodes.get(i), parent + "/content/" + i));
     }
@@ -60,12 +45,12 @@ final class AdfSheet {
   }
 
   /// `tag` as the element of the node at `pointer`.
-  private IntoElement node(AdfNode node, String pointer, TagElement tag) {
+  private Content node(AdfNode node, String pointer, TagElement tag) {
     tag.attr("data-node", node.type());
     if (pointer.equals(selected)) {
       tag.id(SELECTED).attr("data-selected", "");
     }
-    return wiring.bind(
+    return Live.when(
         () -> tag,
         root ->
             LiveElement.of(tag)
@@ -77,7 +62,7 @@ final class AdfSheet {
                     }));
   }
 
-  private IntoElement block(AdfNode node, String at) {
+  private Content block(AdfNode node, String at) {
     var content = node.content();
     return switch (node) {
       case Paragraph _ -> node(node, at, p().children(inlines(content)));
@@ -146,8 +131,7 @@ final class AdfSheet {
     };
   }
 
-  private IntoElement expand(
-      AdfNode node, String at, String title, List<? extends AdfNode> content) {
+  private Content expand(AdfNode node, String at, String title, List<? extends AdfNode> content) {
     return node(
         node,
         at,
@@ -157,8 +141,7 @@ final class AdfSheet {
                 .children(blocks(content, at))));
   }
 
-  private IntoElement mark(
-      AdfNode node, String at, boolean done, List<? extends IntoElement> content) {
+  private Content mark(AdfNode node, String at, boolean done, List<? extends Content> content) {
     return node(
         node,
         at,
@@ -187,11 +170,11 @@ final class AdfSheet {
     return "Media: " + (name != null ? name : media.url() != null ? media.url() : media.id());
   }
 
-  private static List<IntoElement> inlines(List<? extends AdfNode> nodes) {
+  private static List<Content> inlines(List<? extends AdfNode> nodes) {
     return nodes.stream().map(node -> inline((AdfInline) node)).toList();
   }
 
-  private static IntoElement inline(AdfInline node) {
+  private static Content inline(AdfInline node) {
     return switch (node) {
       case Text text -> marked(text(text.text()), text.marks());
       case HardBreak _ -> br();
@@ -224,7 +207,7 @@ final class AdfSheet {
     }
   }
 
-  private static IntoElement card(AdfCard card) {
+  private static Content card(AdfCard card) {
     var url = card.url();
     return url != null && isWeb(url)
         ? a(url, card.title() != null ? card.title() : url).attr("rel", "noreferrer")
@@ -236,7 +219,7 @@ final class AdfSheet {
     return url.startsWith("https://") || url.startsWith("http://");
   }
 
-  private static IntoElement marked(IntoElement content, List<AdfMark> marks) {
+  private static Content marked(Content content, List<AdfMark> marks) {
     var element = content;
     for (var mark : marks) {
       element =
@@ -278,19 +261,17 @@ final class AdfSheet {
           .select(":scope [data-node]:is(.live *)", s -> s.cursor(Cursor.POINTER))
           .select(
               ":scope [data-node]:is(.live *):hover:not(:has([data-node]:hover))",
-              s ->
-                  s.outline(Border.solid(CssLength.px(1), Look.TRACE))
-                      .outlineOffset(CssLength.px(4)))
+              s -> s.outline(Border.solid(px(1), Look.TRACE)).outlineOffset(px(4)))
           .select(
               ":scope [data-selected]",
               s ->
                   s.anchorName(PICKED)
                       .bg(Look.SIGNAL.mixTransparent(22))
-                      .outline(Border.solid(CssLength.px(2), Look.SIGNAL_LINE))
-                      .outlineOffset(CssLength.px(4)))
+                      .outline(Border.solid(px(2), Look.SIGNAL_LINE))
+                      .outlineOffset(px(4)))
           // A table scrolls, which would cut an outline outside its cells.
-          .select(":scope :is(tr, td, th)[data-node]", s -> s.outlineOffset(CssLength.px(-2)))
-          .select(":scope [data-node] > [data-scope]", s -> s.my(CssLength.zero()))
+          .select(":scope :is(tr, td, th)[data-node]", s -> s.outlineOffset(px(-2)))
+          .select(":scope [data-node] > [data-scope]", s -> s.my(zero()))
           .select(":scope h2", s -> s.fontSize(Tokens.FONT_SIZE_2XL))
           .select(":scope h3", s -> s.fontSize(Tokens.FONT_SIZE_XL).mt(Tokens.SPACE_3))
           .select(":scope :is(ul, ol):not(.marks)", s -> s.ps(Tokens.SPACE_6))
@@ -303,10 +284,10 @@ final class AdfSheet {
                       .itemsCenter()
                       .justifyCenter()
                       .flexShrink(0)
-                      .inlineSize(CssLength.rem(1.125))
-                      .blockSize(CssLength.rem(1.125))
-                      .mt(CssLength.rem(0.25))
-                      .border(Border.solid(CssLength.px(1), Tokens.TEXT_MUTED))
+                      .inlineSize(rem(1.125))
+                      .blockSize(rem(1.125))
+                      .mt(rem(0.25))
+                      .border(Border.solid(px(1), Tokens.TEXT_MUTED))
                       .rounded(Tokens.RADIUS_SM))
           .select(
               ":scope .box.done",
@@ -315,9 +296,7 @@ final class AdfSheet {
                       .borderColor(Tokens.ACCENT_PRIMARY)
                       .textColor(Tokens.SURFACE_CANVAS))
           .select(":scope .table", s -> s.overflowX(Overflow.AUTO))
-          .select(
-              ":scope table",
-              s -> s.inlineSize(CssLength.pct(100)).tabularNums().borderSeparateZero())
+          .select(":scope table", s -> s.inlineSize(pct(100)).tabularNums().borderSeparateZero())
           .select(
               ":scope :is(td, th)",
               s ->
@@ -334,8 +313,8 @@ final class AdfSheet {
                       .rounded(Tokens.RADIUS_MD)
                       .overflowX(Overflow.AUTO)
                       .fontSize(Tokens.FONT_SIZE_SM))
-          .select(":scope :not(pre) > code", s -> s.fontSize(CssLength.em(0.875)))
-          .select(":scope .columns", s -> s.gridAutoFit(CssLength.rem(14)).gap(Tokens.SPACE_6))
+          .select(":scope :not(pre) > code", s -> s.fontSize(em(0.875)))
+          .select(":scope .columns", s -> s.gridAutoFit(rem(14)).gap(Tokens.SPACE_6))
           .select(
               ":scope :is(.chip, .status)",
               s ->
@@ -353,7 +332,7 @@ final class AdfSheet {
               ":scope .stand-in",
               s ->
                   s.p(Tokens.SPACE_4)
-                      .border(Border.dashed(CssLength.px(1), Tokens.TEXT_MUTED))
+                      .border(Border.dashed(px(1), Tokens.TEXT_MUTED))
                       .textColor(Tokens.TEXT_MUTED));
     }
 

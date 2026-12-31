@@ -1,9 +1,8 @@
 package dev.nthings.site.ui;
 
-import static dev.nthings.tessera.core.Elements.el;
+import static dev.nthings.tessera.core.Elements.*;
 
-import dev.nthings.tessera.core.SvgTag;
-import dev.nthings.tessera.core.TagElement;
+import module dev.nthings.tessera.compiler;
 
 /// Decorative marks next to text or on named controls.
 enum Glyph {

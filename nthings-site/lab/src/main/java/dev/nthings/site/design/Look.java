@@ -2,33 +2,12 @@ package dev.nthings.site.design;
 
 import static dev.nthings.tessera.css.CssColor.lightDark;
 import static dev.nthings.tessera.css.CssColor.oklch;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
 
-import dev.nthings.tessera.css.Animation;
-import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.css.CssImage;
+import module dev.nthings.tessera;
+import module java.base;
+
 import dev.nthings.tessera.css.CssImage.Stop;
-import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.CssNumber;
-import dev.nthings.tessera.css.Cursor;
-import dev.nthings.tessera.css.DesignToken;
-import dev.nthings.tessera.css.FontStack;
-import dev.nthings.tessera.css.Keyframes;
-import dev.nthings.tessera.css.Media;
-import dev.nthings.tessera.css.Overflow;
-import dev.nthings.tessera.css.ScopeStyle;
-import dev.nthings.tessera.css.Shadow;
-import dev.nthings.tessera.css.State;
-import dev.nthings.tessera.css.StyleBlock;
-import dev.nthings.tessera.css.TextWrap;
-import dev.nthings.tessera.css.Theme;
-import dev.nthings.tessera.css.TimelineAxis;
-import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.css.Typography;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 
 /// The night sky and its daylight counterpart, shared by the site and the Java tools. The brightest
 /// mint is reserved for actions and active selections.
@@ -130,7 +109,7 @@ public final class Look {
             s.scrollPaddingBlockStart(rem(6))
                 .scrollbarColor(TRACE, Tokens.SURFACE_CANVAS)
                 .on(Media.MOTION_SAFE, m -> m.scrollBehaviorSmooth()))
-        .select("body", s -> s.minBlockSize(CssLength.dvh(100)).flex().flexCol())
+        .select("body", s -> s.minBlockSize(dvh(100)).flex().flexCol())
         .select("::selection", s -> s.bg(SIGNAL).textColor(SIGNAL_INK))
         .select(":where(a)", s -> s.textColor(Tokens.ACCENT_TEXT))
         .select(
@@ -144,7 +123,7 @@ public final class Look {
       Typography.empty()
           .weight(620)
           .stretch(102)
-          .tracking(CssLength.em(-0.035))
+          .tracking(em(-0.035))
           .lineHeight(1.15)
           .wrap(TextWrap.BALANCE);
 
@@ -170,12 +149,12 @@ public final class Look {
 
   /// The space beside the content of a page, in a wide part of it.
   public static StyleBlock gutter() {
-    return s -> s.px(CssLength.fluid(rem(1), CssLength.dvw(4), rem(3)));
+    return s -> s.px(fluid(rem(1), dvw(4), rem(3)));
   }
 
   /// The column of a page's content, between two gutters.
   public static StyleBlock column() {
-    return s -> s.maxInlineSize(PAGE).mx(CssLength.auto());
+    return s -> s.maxInlineSize(PAGE).mx(auto());
   }
 
   /// A wide table or drawing that scrolls sideways, with an edge that shows while there is more.
@@ -186,11 +165,9 @@ public final class Look {
 
   private static final Keyframes MORE =
       Keyframes.named("more-sideways")
-          .start(s -> s.shadow(Shadow.inset(CssLength.zero(), px(0), px(0), TRACE).offsetX(px(-5))))
-          .at(
-              92,
-              s -> s.shadow(Shadow.inset(CssLength.zero(), px(0), px(0), TRACE).offsetX(px(-5))))
-          .end(s -> s.shadow(Shadow.inset(CssLength.zero(), px(0), px(0), TRACE).offsetX(px(0))));
+          .start(s -> s.shadow(Shadow.inset(zero(), px(0), px(0), TRACE).offsetX(px(-5))))
+          .at(92, s -> s.shadow(Shadow.inset(zero(), px(0), px(0), TRACE).offsetX(px(-5))))
+          .end(s -> s.shadow(Shadow.inset(zero(), px(0), px(0), TRACE).offsetX(px(0))));
 
   /// The points of the drawing grid, [#STEP] apart.
   public static StyleBlock grid() {

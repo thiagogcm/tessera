@@ -1,19 +1,14 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.em;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
 
 /// Long text written in Markdown, set like a datasheet: a heavy rule opens each section.
-public record Article(DocumentContent text) implements DocumentScope {
+public record Article(Content text) implements DocumentScope {
   @Override
   public String scopeName() {
     return "article";
@@ -68,7 +63,7 @@ public record Article(DocumentContent text) implements DocumentScope {
         .select(
             ":scope table",
             s ->
-                s.inlineSize(CssLength.pct(100))
+                s.inlineSize(pct(100))
                     .borderSeparateZero()
                     .fontSize(Tokens.FONT_SIZE_SM)
                     .lineHeight(1.45)
@@ -93,7 +88,7 @@ public record Article(DocumentContent text) implements DocumentScope {
   }
 
   @Override
-  public DocumentElement expand(DocumentContext context) {
-    return DocumentElement.of(div(), text);
+  public TagElement expand(DocumentContext context) {
+    return div().child(text);
   }
 }

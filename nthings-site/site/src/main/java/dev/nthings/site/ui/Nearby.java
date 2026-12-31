@@ -1,17 +1,13 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.search.Related;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import java.util.List;
 
 /// Sections of other pages that a reader of this one may want, with the words both are about.
 public record Nearby(List<Related> sections) implements Scope {
@@ -54,10 +50,7 @@ public record Nearby(List<Related> sections) implements Scope {
         .select(":scope .place", s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
         .select(
             ":scope .why",
-            s ->
-                s.typography(Look.LABEL)
-                    .inlineSize(CssLength.pct(100))
-                    .textColor(Tokens.TEXT_MUTED));
+            s -> s.typography(Look.LABEL).inlineSize(pct(100)).textColor(Tokens.TEXT_MUTED));
   }
 
   @Override

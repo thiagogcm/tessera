@@ -1,5 +1,8 @@
 package dev.nthings.site.lab.otlp;
 
+import module dev.nthings.tessera;
+import module java.base;
+
 import dev.nthings.otlp4j.components.connector.SpanMetrics;
 import dev.nthings.otlp4j.components.routing.Match;
 import dev.nthings.otlp4j.components.routing.ResourceFilter;
@@ -11,18 +14,6 @@ import dev.nthings.otlp4j.model.MetricsData;
 import dev.nthings.otlp4j.model.SignalData;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.otlp4j.service.Gateway;
-import dev.nthings.tessera.visualization.RegularSeries;
-import dev.nthings.tessera.visualization.RollingSeries;
-import dev.nthings.tessera.visualization.TimeSeries;
-import java.time.Duration;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.SequencedMap;
-import java.util.concurrent.TimeUnit;
-import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 /// A running gateway, and what happened to every trace sent to it.

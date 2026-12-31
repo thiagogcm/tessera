@@ -1,9 +1,10 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
@@ -11,21 +12,6 @@ import dev.nthings.site.lab.adf.AdfBench;
 import dev.nthings.site.lab.otlp.OtlpBench;
 import dev.nthings.site.lab.search.SearchBench;
 import dev.nthings.site.lab.search.SearchIndex;
-import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
-import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.ScriptModule;
-import dev.nthings.tessera.document.WasmActivation;
-import dev.nthings.tessera.document.WasmBundle;
-import java.util.function.UnaryOperator;
 
 /// A library at work on a bench. The page carries the bench as markup, and the visitor decides
 /// whether to download the library that brings it to life.
@@ -36,7 +22,7 @@ import java.util.function.UnaryOperator;
 /// @param lab the resources needed to start the bench
 /// @param still the bench as markup, around that button
 public record Trial(
-    String host, String view, String library, WasmBundle lab, UnaryOperator<IntoElement> still)
+    String host, String view, String library, WasmBundle lab, UnaryOperator<Content> still)
     implements DocumentScope {
 
   /// The image of each library.
@@ -74,14 +60,16 @@ public record Trial(
   }
 
   @Override
-  public DocumentElement expand(DocumentContext context) {
+  public TagElement expand(DocumentContext context) {
     if (view.equals(OtlpBench.VIEW)) {
       context.contributeWorker(
           ScriptModule.fromResource(
               "otlp-size", Trial.class, "/dev/nthings/site/scripts/otlp-size.js"));
     }
     // What is on a bench is a sample, and not what a page is about.
-    return DocumentElement.of(div().attr("class", "experiment").boolAttr("data-search-ignore"))
+    return div()
+        .attr("class", "experiment")
+        .boolAttr("data-search-ignore")
         .child(
             Documents.wasmMount(
                 host,

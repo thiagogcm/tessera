@@ -1,17 +1,14 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
 
 /// The heading of a wide part of a page, beside what it is about.
-public record Section(IntoElement heading, IntoElement about) implements Scope {
+public record Section(Content heading, Content about) implements Scope {
   private static final Container FRAME = Container.named("section", Container.Type.INLINE_SIZE);
 
   @Override
@@ -23,15 +20,12 @@ public record Section(IntoElement heading, IntoElement about) implements Scope {
   public void configureScope(ScopeStyle scope) {
     scope
         .root(s ->
-            s.container(FRAME)
-                .styles(Look.gutter())
-                .pt(CssLength.fluid(rem(3), CssLength.dvw(6), rem(5)))
-                .pb(rem(2)))
+            s.container(FRAME).styles(Look.gutter()).pt(fluid(rem(3), dvw(6), rem(5))).pb(rem(2)))
         .select(":scope > div", s -> s.styles(Look.column()).grid().gap(rem(1)))
         .select(
             ":scope h2",
             s ->
-                s.fontSize(CssLength.fluid(rem(1.75), CssLength.dvw(3), rem(2.375)))
+                s.fontSize(fluid(rem(1.75), dvw(3), rem(2.375)))
                     // The text beside it starts higher.
                     .scrollMarginBlockStart(rem(5)))
         .select(

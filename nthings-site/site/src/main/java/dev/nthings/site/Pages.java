@@ -1,7 +1,11 @@
 package dev.nthings.site;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module dev.nthings.tessera.markdown;
+import module java.base;
 
 import dev.nthings.site.content.Library;
 import dev.nthings.site.content.MarkdownSource;
@@ -27,29 +31,6 @@ import dev.nthings.site.ui.Section;
 import dev.nthings.site.ui.Shell;
 import dev.nthings.site.ui.Symbols;
 import dev.nthings.site.ui.Trial;
-import dev.nthings.tessera.components.DocPager;
-import dev.nthings.tessera.components.Heading;
-import dev.nthings.tessera.components.Link;
-import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.TextWrap;
-import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.markdown.Fence;
-import dev.nthings.tessera.markdown.Markdown;
-import dev.nthings.tessera.site.SearchMetadata;
-import dev.nthings.tessera.site.SiteRoute;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.function.Function;
-import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 /// Every page of the site.
@@ -88,8 +69,6 @@ final class Pages {
 
   private final Library library;
   private final Map<String, PublicTypes> surfaces = new LinkedHashMap<>();
-  private final Shell shell;
-
   private final Trial.Labs labs;
   private final @Nullable Findings findings;
 
@@ -103,11 +82,10 @@ final class Pages {
   record Findings(byte[] index, Map<String, List<Related>> related) {}
 
   /// Without `findings`, the search page has only its heading, and no page has related sections.
-  Pages(Library library, Shell shell, Trial.Labs labs, @Nullable Findings findings) {
+  Pages(Library library, Trial.Labs labs, @Nullable Findings findings) {
     this.findings = findings;
     this.library = library;
     library.projects().forEach(p -> surfaces.put(p.slug(), new PublicTypes(p)));
-    this.shell = shell;
     this.labs = labs;
     benches =
         Map.of(
@@ -136,14 +114,14 @@ final class Pages {
     }
     routes.add(blog());
     library.posts().forEach(post -> routes.add(post(post)));
-    routes.add(About.route(shell, library.about()));
+    routes.add(About.route(library.about()));
     routes.add(search());
     routes.add(notFound());
     return routes;
   }
 
   /// The Markdown of a page of `project`, with the names in its compiled examples.
-  private DocumentContent markdown(Project project, Project.Doc doc) {
+  private Content markdown(Project project, Project.Doc doc) {
     var symbols = new LinkedHashMap<Card, Symbols.Symbol>();
     var text =
         markdown(
@@ -156,9 +134,7 @@ final class Pages {
                   code.code(),
                   marks == null ? null : compiled(project, doc, marks, symbols));
             });
-    return symbols.isEmpty()
-        ? text
-        : Documents.fragment(text, new Symbols(List.copyOf(symbols.values())));
+    return symbols.isEmpty() ? text : fragment(text, new Symbols(List.copyOf(symbols.values())));
   }
 
   /// Adds to `symbols` what `marks` stand for.
@@ -192,10 +168,10 @@ final class Pages {
 
   /// The Markdown of a page. `resolver` maps the destinations of its links, and `code` renders its
   /// code samples.
-  private static DocumentContent markdown(
+  private static Content markdown(
       MarkdownSource source,
       UnaryOperator<String> resolver,
-      Function<Fence, ? extends DocumentContent> code) {
+      Function<Fence, ? extends Content> code) {
     return new Article(
         source.render(
             Markdown.of()
@@ -206,18 +182,9 @@ final class Pages {
                 .withFence("mermaid", fence -> Diagram.of(source.file(), fence.code()))));
   }
 
-  private static SearchMetadata search(
-      String title, String category, @Nullable String description) {
-    var search = SearchMetadata.of(title).withCategory(category);
-    return description == null ? search : search.withDescription(description);
-  }
-
   private static TagElement opening(String title, @Nullable String lead) {
     var opening =
-        hgroup(
-            h1(title)
-                .fontSize(CssLength.fluid(rem(2.125), CssLength.dvw(4.5), rem(3.25)))
-                .fontWeight(620));
+        hgroup(h1(title).fontSize(fluid(rem(2.125), dvw(4.5), rem(3.25))).fontWeight(620));
     return lead == null
         ? opening
         : opening.child(
@@ -237,8 +204,10 @@ final class Pages {
             SEARCH + "/",
             library.posts(),
             Pulse.of(library.projects(), LocalDate.now()));
-    return SiteRoute.of("/", shell.page("/", "", TAGLINE, body))
-        .withSearch(search("Home", "Pages", TAGLINE));
+    return SiteRoute.of("/", "Home", body)
+        .withDocumentTitle(Shell.NAME)
+        .withDescription(TAGLINE)
+        .withGroup("Pages");
   }
 
   private static Section labHeader(
@@ -262,9 +231,13 @@ final class Pages {
     var title = project.slug().equals(ADF4J) ? "Document converter" : "Trace explorer";
     // The bench is excluded from search. Generate its sample and image only for publication.
     var header = labHeader(path, title, bench.about(), project);
-    var body = findings == null ? header : Documents.fragment(header, bench.trial());
-    return SiteRoute.of(path, shell.page(path, title, bench.about(), body))
-        .withSearch(search(title, "Projects", "Try the library in the browser"));
+    var body = findings == null ? header : fragment(header, bench.trial());
+    return SiteRoute.of(path, title, body)
+        .withDescription(bench.about())
+        .withSearch(
+            SearchMetadata.of(title)
+                .withCategory("Projects")
+                .withDescription("Try the library in the browser"));
   }
 
   private static Listing.Entry entry(Post post) {
@@ -291,12 +264,10 @@ final class Pages {
         "Libraries and tools I build in the open. Their documentation lives in their repositories.";
     return SiteRoute.of(
             "/projects/",
-            shell.page(
-                "/projects/",
-                "Projects",
-                lead,
-                new Listing.Page(opening("Projects", lead), new Listing(entries))))
-        .withSearch(search("Projects", "Pages", lead));
+            "Projects",
+            new Listing.Page(opening("Projects", lead), new Listing(entries)))
+        .withDescription(lead)
+        .withGroup("Pages");
   }
 
   private Reading.@Nullable Index index(Project project, String current) {
@@ -321,15 +292,13 @@ final class Pages {
             actions(project),
             Facts.of(project));
     var reading = reading(project, project.overview(), title);
-    return SiteRoute.of(
-            project.path(),
-            shell.page(
-                project.path(), project.title(), project.description(), source(project), reading))
-        .withSearch(search(project.title(), "Projects", project.description()));
+    return SiteRoute.of(project.path(), project.title(), reading)
+        .withDescription(project.description())
+        .withGroup("Projects");
   }
 
   /// Where to go first from the page of `project`.
-  private IntoElement actions(Project project) {
+  private Content actions(Project project) {
     var links = new ArrayList<TagElement>();
     if (benches.containsKey(project.slug())) {
       links.add(a(project.path() + DEMO, "Try it in your browser").attr("class", "first"));
@@ -351,16 +320,21 @@ final class Pages {
     return new Shell.Revision(revision.commit(), Look.DAY.format(revision.date()), url);
   }
 
-  /// What the pages of `project` were made from: its own commit, when it has one.
-  private Shell.Revision source(Project project) {
-    var revision = project.revision();
-    return revision == null
-        ? revision(library.revision(), null)
-        : revision(revision, project.commitUrl());
+  /// The chrome around `page`. The pages of a project name its own commit, when it has one.
+  Content chrome(SiteRoute page, List<SiteRoute> pages) {
+    var path = page.path();
+    var source =
+        library.projects().stream()
+            .filter(project -> project.revision() != null)
+            .filter(project -> path.startsWith(project.path()) && !path.endsWith(DEMO))
+            .findFirst()
+            .map(project -> revision(project.revision(), project.commitUrl()))
+            .orElseGet(() -> revision(library.revision(), null));
+    return Shell.wrap(page, source);
   }
 
   /// A page of the documentation of `project` between the others.
-  private Reading reading(Project project, Project.Doc page, IntoElement title) {
+  private Reading reading(Project project, Project.Doc page, Content title) {
     return new Reading(
         title,
         index(project, project.path(page)),
@@ -371,15 +345,9 @@ final class Pages {
   private SiteRoute doc(Project project, Project.Doc doc) {
     var path = project.path(doc);
     var reading = reading(project, doc, opening(doc.title(), null));
-    return SiteRoute.of(
-            path,
-            shell.page(
-                path,
-                doc.title() + " | " + project.title(),
-                doc.title() + ", from the documentation of " + project.title() + ".",
-                source(project),
-                reading))
-        .withSearch(search(doc.title(), project.title(), null));
+    return SiteRoute.of(path, doc.title() + " | " + project.title(), reading)
+        .withDescription(doc.title() + ", from the documentation of " + project.title() + ".")
+        .withSearch(SearchMetadata.of(doc.title()).withCategory(project.title()));
   }
 
   private SiteRoute types(Project project) {
@@ -396,20 +364,19 @@ final class Pages {
     var path = PublicTypes.path(project);
     var reading =
         new Reading(opening("Public types", lead), index(project, path), types.content(), null);
-    return SiteRoute.of(
-            path,
-            shell.page(path, "Public types | " + project.title(), lead, source(project), reading))
-        .withSearch(search("Public types", project.title(), lead));
+    return SiteRoute.of(path, "Public types | " + project.title(), reading)
+        .withDescription(lead)
+        .withSearch(SearchMetadata.of("Public types").withCategory(project.title()));
   }
 
-  private IntoElement nearby(String path) {
+  private Content nearby(String path) {
     var related =
         findings == null ? List.<Related>of() : findings.related().getOrDefault(path, List.of());
     return related.isEmpty() ? empty() : new Nearby(related);
   }
 
   /// Links to the pages before and after `page` of `project`.
-  private static IntoElement pager(Project project, Project.Doc page) {
+  private static Content pager(Project project, Project.Doc page) {
     if (project.docs().isEmpty()) {
       return empty();
     }
@@ -418,8 +385,7 @@ final class Pages {
     var pager =
         DocPager.of()
             .label(project.title() + " documentation navigation")
-            .scopeStyles(
-                scope -> scope.part(DocPager.CARD, card -> card.minInlineSize(CssLength.zero())))
+            .scopeStyles(scope -> scope.part(DocPager.CARD, card -> card.minInlineSize(zero())))
             .linkContent(destination -> {
               var number = at + (destination.next() ? 2 : 0);
               var direction = destination.next() ? "Next →" : "← Previous";
@@ -445,14 +411,12 @@ final class Pages {
     var lead = "What I build, and what breaks along the way.";
     return SiteRoute.of(
             "/blog/",
-            shell.page(
-                "/blog/",
-                "Writing",
-                lead,
-                new Listing.Page(
-                    opening("Writing", lead),
-                    new Listing(library.posts().stream().map(Pages::entry).toList()))))
-        .withSearch(search("Writing", "Pages", lead));
+            "Writing",
+            new Listing.Page(
+                opening("Writing", lead),
+                new Listing(library.posts().stream().map(Pages::entry).toList())))
+        .withDescription(lead)
+        .withGroup("Pages");
   }
 
   private SiteRoute post(Post post) {
@@ -474,29 +438,26 @@ final class Pages {
             null);
     var body =
         post.slug().equals(VERIFICATION)
-            ? Documents.fragment(
+            ? fragment(
                 reading,
                 new Section(Heading.of(2, "Try the loop").id(LOOP).outline(LOOP), text(REHEARSAL)),
                 new Loop(Rehearsal.all()))
             : reading;
-    return SiteRoute.of(
-            post.path(), shell.page(post.path(), post.title(), post.description(), body))
-        .withSearch(search(post.title(), "Writing", post.description()));
+    return SiteRoute.of(post.path(), post.title(), body)
+        .withDescription(post.description())
+        .withGroup("Writing");
   }
 
   private SiteRoute search() {
     var path = SEARCH + "/";
     var heading = labHeader(path, SEARCH_TITLE, LUCENE, null);
-    return SiteRoute.of(
-            path,
-            shell.page(
-                path,
-                SEARCH_TITLE,
-                LUCENE,
-                findings == null
-                    ? heading
-                    : Documents.fragment(heading, Trial.lucene(labs, findings.index()))))
-        .withSearch(search(SEARCH_TITLE, "Pages", "See why each result is there"));
+    var body = findings == null ? heading : fragment(heading, Trial.lucene(labs, findings.index()));
+    return SiteRoute.of(path, SEARCH_TITLE, body)
+        .withDescription(LUCENE)
+        .withSearch(
+            SearchMetadata.of(SEARCH_TITLE)
+                .withCategory("Pages")
+                .withDescription("See why each result is there"));
   }
 
   private SiteRoute notFound() {
@@ -509,7 +470,7 @@ final class Pages {
                     a(SEARCH + "/", "search this site"),
                     text("."))
                 .mt(rem(1)));
-    return SiteRoute.notFound(
-        shell.page("/404", "Page not found", "No page is wired to this address.", body));
+    return SiteRoute.notFound("Page not found", body)
+        .withDescription("No page is wired to this address.");
   }
 }

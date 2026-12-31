@@ -1,12 +1,9 @@
 package dev.nthings.site.lab.otlp;
 
+import module java.base;
+
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.function.Predicate;
 
 /// The fields of an encoded protobuf message in the order of its bytes, named by its descriptor.
 final class WireFields {

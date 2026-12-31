@@ -3,18 +3,13 @@ package dev.nthings.site.lab.otlp;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
+import module dev.nthings.tessera;
+import module dev.nthings.tessera.browser;
+
 import dev.nthings.otlp4j.codec.ExportRequests;
 import dev.nthings.otlp4j.core.signal.Payload;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.browser.WorkerEvent;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.css.Tokens;
 
 /// One snapshot for the entire delivery. The wire table and the worker read the same bytes.
 /// Changing span keeps the snapshot. A further delivery replaces it, including any running job.
@@ -28,7 +23,7 @@ final class WireSize {
     request = ExportRequests.bytes(Payload.of(delivery)).toByteArray();
   }
 
-  IntoElement summary(Controls wiring, String trace) {
+  Content summary(String trace) {
     var card =
         div()
             .attr("class", "transport")
@@ -63,7 +58,7 @@ final class WireSize {
                 + " encoded as one request. Headers excluded.")
             .attr("class", "nothing"));
     if (gzip != 0) return card;
-    return wiring.bind(
+    return Live.when(
         () -> card,
         _ ->
             LiveElement.of(card)

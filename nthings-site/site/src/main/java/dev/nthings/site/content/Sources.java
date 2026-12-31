@@ -1,19 +1,8 @@
 package dev.nthings.site.content;
 
+import module java.base;
+
 import dev.nthings.site.examples.Codebase;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-import java.util.zip.ZipInputStream;
 import org.jspecify.annotations.Nullable;
 
 /// Reads the documentation directory of each project from Git, without a checkout.

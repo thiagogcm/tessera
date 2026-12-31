@@ -5,28 +5,15 @@ import static dev.nthings.site.lab.otlp.CheckoutPlots.*;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
+import module dev.nthings.tessera;
+import module dev.nthings.tessera.browser;
+import module java.base;
+
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.otlp.CheckoutHistory.Filter;
 import dev.nthings.site.lab.otlp.CheckoutHistory.Order;
-import dev.nthings.tessera.browser.*;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.browser.visualization.LiveSeries;
-import dev.nthings.tessera.browser.visualization.SeriesOverview;
-import dev.nthings.tessera.browser.visualization.TimeCursor;
-import dev.nthings.tessera.components.TableColumn;
-import dev.nthings.tessera.components.TableColumns;
-import dev.nthings.tessera.components.TableGrid;
-import dev.nthings.tessera.core.*;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.visualization.*;
 import dev.nthings.tessera.visualization.TimeSeries.Aligned;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Consumer;
-import java.util.function.LongSupplier;
 import org.jspecify.annotations.Nullable;
 
 /// One clock, time window and selection for both the shop's latency and traffic.
@@ -52,7 +39,7 @@ final class CheckoutChart {
   private boolean tableOpen;
   private @Nullable SampleTable cachedTable;
 
-  private record SampleTable(CheckoutPlots plots, Optional<Long> position, LiveContent content) {}
+  private record SampleTable(CheckoutPlots plots, Optional<Long> position, Content content) {}
 
   CheckoutChart(Station station, LongSupplier clock, Consumer<Journey> inspect) {
     this.station = station;
@@ -109,29 +96,25 @@ final class CheckoutChart {
     inspect.accept(trace);
   }
 
-  IntoElement returnLink(Controls wiring) {
+  Content returnLink() {
     if (pinned.isEmpty()) return fragment();
-    return wiring.bind(
-        () -> fragment(),
-        root ->
-            LiveElement.of(choice("Back to checkout history"))
-                .onClick(() -> {
-                  var target =
-                      root.services()
-                          .element(
-                              view.following() || plots.readings.samples().isEmpty()
-                                  ? panel
-                                  : origin);
-                  target.focus();
-                  target.scrollIntoView();
-                }));
+    return Live.when(root ->
+        LiveElement.of(choice("Back to checkout history"))
+            .onClick(() -> {
+              var target =
+                  root.services()
+                      .element(
+                          view.following() || plots.readings.samples().isEmpty() ? panel : origin);
+              target.focus();
+              target.scrollIntoView();
+            }));
   }
 
   private static TagElement row() {
     return div().flex().flexWrap().itemsCenter().gap(rem(.5)).justifyBetween();
   }
 
-  IntoElement markup(Controls wiring, String selected) {
+  Content markup(String selected) {
     var data = view.visible().series();
     if (plots.source != data || !plots.filter.equals(filter)) {
       if (!plots.data.window().equals(data.window()) && !view.following()) cursor.clear();
@@ -141,15 +124,14 @@ final class CheckoutChart {
     pinned = pinned.filter(p -> p.value().id().equals(selected));
     if (!view.following()) freeze();
     var title = row().child(h3("Checkout history"));
-    title.child(interactive(wiring, () -> actions(wiring)));
+    title.child(Live.when(_ -> actions()));
     var current = cursor.current(plots.readings);
     var chart =
         section(
                 title,
-                interactive(wiring, () -> filters(wiring)),
-                wiring.bind(
-                    () -> totals("Recorded"),
-                    _ -> LiveContent.of(totals(view.following() ? "Live" : "Paused"))))
+                Live.when(_ -> filters()),
+                Live.when(
+                    () -> totals("Recorded"), _ -> totals(view.following() ? "Live" : "Paused")))
             .id(panel)
             .tabIndex(-1)
             .ariaLabel("Checkout history")
@@ -157,15 +139,13 @@ final class CheckoutChart {
             .mt(rem(2))
             .minInlineSize(zero());
     chart.child(
-        interactive(
-            wiring,
-            () -> small(plots.comparison).block().tabularNums().textColor(Tokens.TEXT_MUTED)));
+        Live.when(_ -> small(plots.comparison).block().tabularNums().textColor(Tokens.TEXT_MUTED)));
     chart.child(
         small(current.map(plots::describe).orElse("No matching checkouts in this interval"))
             .block()
             .tabularNums()
             .mt(rem(.5)));
-    chart.child(wiring.bind(() -> charts(null), root -> liveCharts(root, div())));
+    chart.child(Live.when(() -> charts(null), this::liveCharts));
     chart.child(
         small(
                 "UTC · Dashed rule at 1 s · Red ticks mark errors"
@@ -174,38 +154,32 @@ final class CheckoutChart {
                         : ""))
             .textColor(Tokens.TEXT_MUTED));
     chart.child(
-        wiring.bind(
-            () -> details(summary("Checkout samples"), samples(null)),
-            _ -> LiveContent.of(explore(wiring))));
+        Live.when(() -> details(summary("Checkout samples"), samples(null)), _ -> explore()));
     return chart;
   }
 
-  private IntoElement actions(Controls wiring) {
+  private Content actions() {
     var peak = plots.peak;
     var open = choice("Open slowest checkout");
     if (peak.isEmpty()) open.boolAttr("disabled");
     return row()
+        .child(choice(view.following() ? "Pause history" : "Follow latest").onClick(this::toggle))
         .child(
-            wiring.button(
-                choice(view.following() ? "Pause history" : "Follow latest"), this::toggle))
-        .child(
-            wiring.button(
-                open,
-                () ->
-                    peak.ifPresent(sample -> {
-                      origin = latency;
-                      open(sample.time(), new Sample<>(sample.time(), sample.value().slowest()));
-                    })));
+            open.onClick(() ->
+                peak.ifPresent(sample -> {
+                  origin = latency;
+                  open(sample.time(), new Sample<>(sample.time(), sample.value().slowest()));
+                })));
   }
 
-  private IntoElement totals(String mode) {
+  private Content totals(String mode) {
     return small(mode + " · " + plots.totals + " · before sampling")
         .block()
         .mt(rem(.75))
         .tabularNums();
   }
 
-  private IntoElement explore(Controls wiring) {
+  private Content explore() {
     var controls = fragment();
     controls.child(
         row()
@@ -216,15 +190,15 @@ final class CheckoutChart {
                     .id(keys)
                     .textColor(Tokens.TEXT_MUTED))
             .child(
-                wiring.button(
-                    choice(tableOpen ? "Hide samples" : "Show samples").ariaExpanded(tableOpen),
-                    () -> {
+                choice(tableOpen ? "Hide samples" : "Show samples")
+                    .ariaExpanded(tableOpen)
+                    .onClick(() -> {
                       tableOpen = !tableOpen;
                       if (tableOpen) view.pause();
                       else cachedTable = null;
                     })));
     if (!view.following()) {
-      cursor.position(plots.readings).ifPresent(sample -> controls.child(matches(wiring, sample)));
+      cursor.position(plots.readings).ifPresent(sample -> controls.child(matches(sample)));
     }
     if (pinned.isPresent() && pinned.flatMap(plots::position).isEmpty()) {
       controls.child(
@@ -240,66 +214,55 @@ final class CheckoutChart {
           small(
                   "Use Up and Down to move between rows, Home and End to jump and Enter to open a trace.")
               .textColor(Tokens.TEXT_MUTED));
-      controls.child(wiring.bind(() -> fragment(), root -> sampleTable(root, div())));
+      controls.child(Live.when(this::sampleTable));
     }
     return controls;
   }
 
-  private LiveContent liveCharts(BrowserRoot root, TagElement host) {
-    var controls = overview.controls(root);
-    var content =
-        LiveElement.of(host)
-            .child(
-                Live.compose(at -> {
-                  var binding =
-                      cursor
-                          .link(
-                              root,
-                              at,
-                              plots.readings,
-                              sample -> {
-                                origin =
-                                    root.services().element(traffic).focused() ? traffic : latency;
-                                open(sample);
-                              })
-                          .tooltip((hint, sample) ->
-                              hint.text(plots.describe(sample))
-                                  .tabularNums()
-                                  .maxInlineSize(CssLength.min(dvw(85), rem(23))));
-                  return div(
-                      div(at.place(overview)).fontSize(px(11)).mt(rem(.75)),
-                      div(at.place(controls.endpoints("From UTC", "To UTC")))
-                          .fontSize(rem(.875))
-                          .accentColor(Look.SIGNAL_LINE),
-                      row()
-                          .mt(rem(.5))
-                          .role(Role.GROUP)
-                          .ariaLabel("Checkout range controls")
-                          .children(
-                              row()
-                                  .children(
-                                      at.place(
-                                          controls.preset(
-                                              choice("15 seconds"),
-                                              15,
-                                              range ->
-                                                  pinned
-                                                      .flatMap(plots::position)
-                                                      .orElse(range.window().end()))),
-                                      at.place(controls.preset(choice("Full minute"), 60))),
-                              row()
-                                  .children(
-                                      at.place(controls.panBuckets(choice("Earlier 5 s"), -5)),
-                                      at.place(controls.panBuckets(choice("Later 5 s"), 5)))),
-                      small("Drag to compare a range, or tap to center it.")
-                          .textColor(Tokens.TEXT_MUTED),
-                      charts(binding));
-                }));
-    return content.child(
+  private Content liveCharts(BrowserRoot root) {
+    var controls = overview.controls();
+    var binding =
+        cursor
+            .link(
+                root,
+                plots.readings,
+                sample -> {
+                  origin = root.services().element(traffic).focused() ? traffic : latency;
+                  open(sample);
+                })
+            .tooltip((hint, sample) ->
+                hint.text(plots.describe(sample))
+                    .tabularNums()
+                    .maxInlineSize(min(dvw(85), rem(23))));
+    return div(
+        div(
+            div(overview).fontSize(px(11)).mt(rem(.75)),
+            div(controls.endpoints("From UTC", "To UTC"))
+                .fontSize(rem(.875))
+                .accentColor(Look.SIGNAL_LINE),
+            row()
+                .mt(rem(.5))
+                .role(Role.GROUP)
+                .ariaLabel("Checkout range controls")
+                .children(
+                    row()
+                        .children(
+                            controls.preset(
+                                choice("15 seconds"),
+                                15,
+                                range ->
+                                    pinned.flatMap(plots::position).orElse(range.window().end())),
+                            controls.preset(choice("Full minute"), 60)),
+                    row()
+                        .children(
+                            controls.panBuckets(choice("Earlier 5 s"), -5),
+                            controls.panBuckets(choice("Later 5 s"), 5))),
+            small("Drag to compare a range, or tap to center it.").textColor(Tokens.TEXT_MUTED),
+            charts(binding)),
         live.watch("checkout-clock", panel, Duration.ofSeconds(1), overview::dragging));
   }
 
-  private IntoElement charts(TimeCursor.@Nullable Binding<Aligned<CheckoutHistory>> binding) {
+  private Content charts(TimeCursor.@Nullable Binding<Aligned<CheckoutHistory>> binding) {
     return PlotFrame.stack(
         surface(plots.latency, latency, binding), surface(plots.traffic, traffic, binding));
   }
@@ -333,7 +296,7 @@ final class CheckoutChart {
     return PlotFrame.panel(header, frame.fontSize(px(11)).tabularNums().mt(rem(.25)));
   }
 
-  private IntoElement filters(Controls wiring) {
+  private Content filters() {
     var dependencies =
         select(option("", "All services"), option("stock", "Stock"), option("payment", "Payment"));
     var results =
@@ -351,43 +314,47 @@ final class CheckoutChart {
         .child(
             field(
                 "Slowest downstream service",
-                wiring.input(
-                    dependencies.ariaLabel("Slowest downstream service"),
-                    filter.service(),
-                    value -> filter(new Filter(value, filter.outcome(), filter.band())))))
+                dependencies
+                    .ariaLabel("Slowest downstream service")
+                    .bindValue(
+                        filter.service(),
+                        value -> filter(new Filter(value, filter.outcome(), filter.band())))))
         .child(
             field(
                 "Outcome",
-                wiring.input(
-                    results.ariaLabel("Outcome"),
-                    filter.outcome(),
-                    value -> filter(new Filter(filter.service(), value, filter.band())))))
+                results
+                    .ariaLabel("Outcome")
+                    .bindValue(
+                        filter.outcome(),
+                        value -> filter(new Filter(filter.service(), value, filter.band())))))
         .child(
             field(
                 "Latency",
-                wiring.input(
-                    bands.ariaLabel("Latency"),
-                    filter.band().map(b -> Long.toString(b.first())).orElse(""),
-                    value ->
-                        filter(
-                            new Filter(
-                                filter.service(),
-                                filter.outcome(),
-                                value.isEmpty()
-                                    ? Optional.empty()
-                                    : Optional.of(
-                                        CheckoutHistory.BANDS.bandOf(Long.parseLong(value))))))))
-        .child(wiring.button(reset, () -> filter(Filter.ALL)));
+                bands
+                    .ariaLabel("Latency")
+                    .bindValue(
+                        filter.band().map(b -> Long.toString(b.first())).orElse(""),
+                        value ->
+                            filter(
+                                new Filter(
+                                    filter.service(),
+                                    filter.outcome(),
+                                    value.isEmpty()
+                                        ? Optional.empty()
+                                        : Optional.of(
+                                            CheckoutHistory.BANDS.bandOf(
+                                                Long.parseLong(value))))))))
+        .child(reset.onClick(() -> filter(Filter.ALL)));
   }
 
-  private static TagElement field(String title, IntoElement control) {
+  private static TagElement field(String title, Content control) {
     return label(small(title).textColor(Tokens.TEXT_MUTED), control)
         .grid()
         .gap(rem(.25))
         .minInlineSize(zero());
   }
 
-  private IntoElement matches(Controls wiring, Sample<Aligned<CheckoutHistory>> sample) {
+  private Content matches(Sample<Aligned<CheckoutHistory>> sample) {
     var orders = new ArrayList<Sample<Order>>();
     var options = select().id(picker).ariaLabel("Matching checkout");
     var pair = sample.value();
@@ -409,8 +376,7 @@ final class CheckoutChart {
         .child(
             field(
                 "Matching checkout",
-                wiring.input(
-                    options,
+                options.bindValue(
                     order.id(),
                     value -> {
                       chosen = value;
@@ -418,12 +384,10 @@ final class CheckoutChart {
                     })))
         .child(small(trace == null ? "Trace unavailable" : trace.state().label))
         .child(
-            wiring.button(
-                open,
-                () -> {
-                  origin = picker;
-                  open(sample.time(), match);
-                }));
+            open.onClick(() -> {
+              origin = picker;
+              open(sample.time(), match);
+            }));
   }
 
   private void addMatches(
@@ -447,7 +411,7 @@ final class CheckoutChart {
     }
   }
 
-  private LiveContent sampleTable(BrowserRoot root, TagElement host) {
+  private Content sampleTable(BrowserRoot root) {
     var position = cursor.position(plots.readings).map(Sample::time);
     if (cachedTable != null
         && cachedTable.plots == plots
@@ -456,28 +420,25 @@ final class CheckoutChart {
     }
     var buttons = cursor.rows(root);
     var content =
-        LiveElement.of(host)
-            .child(
-                Live.compose(at ->
-                    samples(sample -> {
-                      long time = sample.time();
-                      var button =
-                          choice(clock(time))
-                              .ariaLabel(
-                                  (sample.value().current().isPresent()
-                                          ? "Open slowest checkout at "
-                                          : "Open previous checkout for ")
-                                      + plots.describe(sample));
-                      if (position.orElseThrow() == time) button.ariaCurrent(AriaCurrent.TRUE);
-                      return at.place(
-                          buttons.button(
-                              time,
-                              button,
-                              () -> {
-                                origin = latency;
-                                open(sample);
-                              }));
-                    })));
+        div(
+            samples(sample -> {
+              long time = sample.time();
+              var button =
+                  choice(clock(time))
+                      .ariaLabel(
+                          (sample.value().current().isPresent()
+                                  ? "Open slowest checkout at "
+                                  : "Open previous checkout for ")
+                              + plots.describe(sample));
+              if (position.orElseThrow() == time) button.ariaCurrent(AriaCurrent.TRUE);
+              return buttons.button(
+                  time,
+                  button,
+                  () -> {
+                    origin = latency;
+                    open(sample);
+                  });
+            }));
     cachedTable = new SampleTable(plots, position, content);
     return content;
   }
@@ -502,9 +463,8 @@ final class CheckoutChart {
     }
   }
 
-  private IntoElement samples(
-      java.util.function.@Nullable Function<Sample<Aligned<CheckoutHistory>>, IntoElement>
-          control) {
+  private Content samples(
+      java.util.function.@Nullable Function<Sample<Aligned<CheckoutHistory>>, Content> control) {
     var utc =
         TableColumn.of("UTC", Second::sample)
             .width(rem(7))

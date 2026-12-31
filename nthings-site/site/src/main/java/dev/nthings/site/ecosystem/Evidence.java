@@ -1,10 +1,6 @@
 package dev.nthings.site.ecosystem;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.function.Function;
-import java.util.function.Supplier;
+import module java.base;
 
 /// Records every call between the participants of a run, with its answer.
 final class Evidence {

@@ -1,9 +1,7 @@
 package dev.nthings.site.examples;
 
-import java.lang.module.ModuleFinder;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.BiConsumer;
+import module java.base;
+
 import org.jspecify.annotations.Nullable;
 
 /// Reads an example that is a part of a `module-info.java`, such as `requires org.example;`. The

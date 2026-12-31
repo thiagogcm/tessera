@@ -1,30 +1,13 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
-import dev.nthings.tessera.components.SearchPalette;
-import dev.nthings.tessera.core.AriaCurrent;
-import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.css.TransitionKey;
-import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.components.SocialMeta;
-import dev.nthings.tessera.page.PageDocument;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Navigation, search and provenance shared by every page.
@@ -45,20 +28,12 @@ public final class Shell {
   /// The commit a page was made from. `url` shows it, when it is published.
   public record Revision(String commit, String date, @Nullable String url) {}
 
-  private final Revision revision;
+  private Shell() {}
 
-  public Shell(Revision revision) {
-    this.revision = revision;
-  }
-
-  /// A page at `path` whose main content is `body`. The front page has an empty `title`.
-  public PageDocument page(String path, String title, String description, DocumentContent body) {
-    return page(path, title, description, revision, body);
-  }
-
-  /// A page made from `source`, such as the documentation of a project.
-  public PageDocument page(
-      String path, String title, String description, Revision source, DocumentContent body) {
+  /// The chrome around `page`, which was made from `source`.
+  public static Content wrap(SiteRoute page, Revision source) {
+    var path = page.path();
+    var document = page.document();
     var search =
         SearchPalette.of()
             .scopeId("search")
@@ -84,12 +59,11 @@ public final class Shell {
     NAV.forEach(entry -> search.item("Pages", entry.path(), entry.label()));
     search.item("Pages", "/search/", "Search with Lucene");
     var root =
-        DocumentElement.of(
-                div()
-                    .attr("class", path.equals("/") ? "sheet landing" : "sheet")
-                    .flex()
-                    .flexCol()
-                    .flexGrow(1))
+        div()
+            .attr("class", path.equals("/") ? "sheet landing" : "sheet")
+            .flex()
+            .flexCol()
+            .flexGrow(1)
             .children(
                 a(CONTENT, "Skip to content")
                     .boolAttr("data-search-ignore")
@@ -101,20 +75,22 @@ public final class Shell {
                     .py(rem(0.75))
                     .bg(Look.SIGNAL)
                     .textColor(Look.SIGNAL_INK)
-                    .translate(Translation.y(CssLength.pct(-110)))
+                    .translate(Translation.y(pct(-110)))
                     .on(State.FOCUS_VISIBLE, s -> s.translate(Translation.none())),
                 new Bar(path, search),
-                DocumentElement.of(main().id(CONTENT).tabIndex(-1).flexGrow(1).minInlineSize(px(0)))
-                    .child(body),
+                main()
+                    .id(CONTENT)
+                    .tabIndex(-1)
+                    .flexGrow(1)
+                    .minInlineSize(px(0))
+                    .child(document.body()),
                 credits(source),
                 Documents.deferred(search, 10));
     var social =
-        SocialMeta.of(title.isEmpty() ? NAME : title)
+        SocialMeta.of(document.title())
             .withSiteName(NAME)
-            .withDescription(description);
-    return PageDocument.of(
-            title.isEmpty() ? NAME : title + " | " + NAME, Documents.fragment(social, root))
-        .withDescription(description);
+            .withDescription(Objects.requireNonNull(document.description()));
+    return fragment(social, root);
   }
 
   public static final String LINKEDIN = "https://linkedin.com/in/thiago-moura-77a30030";
@@ -139,7 +115,7 @@ public final class Shell {
 
   private record Bar(String path, SearchPalette search) implements DocumentComponent {
     @Override
-    public DocumentContent expand(DocumentContext context) {
+    public Content expand(DocumentContext context) {
       var links = nav().ariaLabel("Main");
       var lab = path.endsWith("/demo/") || path.equals("/search/");
       for (var entry : NAV) {

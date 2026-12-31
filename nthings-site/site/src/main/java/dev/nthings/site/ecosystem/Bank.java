@@ -3,7 +3,7 @@ package dev.nthings.site.ecosystem;
 import static dev.nthings.site.ecosystem.Participant.BANK;
 import static dev.nthings.site.ecosystem.Participant.SERVER;
 
-import java.util.Set;
+import module java.base;
 
 /// The holder of the accounts. It knows about a token only what the [Server] tells.
 final class Bank {

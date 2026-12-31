@@ -2,49 +2,25 @@ package dev.nthings.site.lab.otlp;
 
 import static dev.nthings.site.lab.BenchFrame.choice;
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.pct;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera;
+import module dev.nthings.tessera.browser;
+import module java.base;
 
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
 import dev.nthings.site.lab.otlp.Station.Wire;
-import dev.nthings.tessera.browser.BlockingTask;
-import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.BrowserStorage;
-import dev.nthings.tessera.browser.Effect;
-import dev.nthings.tessera.browser.LiveComponent;
-import dev.nthings.tessera.browser.SharedView;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.components.CodeBlock;
-import dev.nthings.tessera.core.AriaCurrent;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.css.TextAlign;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Random;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 
 /// A gateway on the bench. A shop sends traces through it to a backend, and the reader decides what
 /// happens in the shop, what the sampler keeps and whether the backend is there. The page publishes
 /// the bench with the traces of one run at build time, and the same class runs it in the browser.
-public final class OtlpBench implements SharedView {
+public final class OtlpBench {
+  /// The launcher that the published page shows where the running bench reports its status.
+  private Content starter = empty();
+
   /// The name of the view of the browser image.
   public static final String VIEW = "otlp";
 
@@ -93,7 +69,7 @@ public final class OtlpBench implements SharedView {
 
   /// The bench as plain markup, for the page as published. `start`, the control that brings it to
   /// life, sits where the running bench shows its status.
-  public static IntoElement still(IntoElement start) {
+  public static Content still(Content start) {
     // Run the shop for a minute on a fixed clock, including a lunchtime rush and a declined
     // card. This uses the same gateway and pre-sampling measurements as the live page.
     var clock = new AtomicLong(1_800_014_400_000_000_000L);
@@ -119,11 +95,12 @@ public final class OtlpBench implements SharedView {
     bench.history =
         new CheckoutChart(
             bench.station, () -> TimeUnit.NANOSECONDS.toSeconds(clock.get()), bench::inspect);
-    return bench.fallback(start);
+    bench.starter = start;
+    return bench.render();
   }
 
   LiveComponent view() {
-    return live("shop", shopServices);
+    return _ -> fragment(render(), Live.effect("shop", shopServices));
   }
 
   private BrowserServices start(BrowserServices services) {
@@ -208,9 +185,9 @@ public final class OtlpBench implements SharedView {
 
   /// Starts a signal only for new traffic. The animation itself frees the wire for the next render,
   /// whether it finishes or is cancelled by a change in layout.
-  private Map<Wire, IntoElement> pulses(Controls wiring) {
+  private Map<Wire, Content> pulses() {
     if (!motion) return Map.of();
-    var signals = new EnumMap<Wire, IntoElement>(Wire.class);
+    var signals = new EnumMap<Wire, Content>(Wire.class);
     station
         .flows()
         .forEach((wire, count) -> {
@@ -220,8 +197,7 @@ public final class OtlpBench implements SharedView {
           }
           var sequence = travelling.get(wire);
           if (sequence != null) {
-            signals.put(
-                wire, Circuit.pulse(wiring, sequence, () -> travelling.remove(wire, sequence)));
+            signals.put(wire, Circuit.pulse(sequence, () -> travelling.remove(wire, sequence)));
           }
         });
     return signals;
@@ -229,12 +205,14 @@ public final class OtlpBench implements SharedView {
 
   // --- Markup -------------------------------------------------------------------------------
 
-  @Override
-  public IntoElement render(Controls wiring) {
+  private Content render() {
     var counts = station.counts();
     var state =
-        wiring.status(() ->
-            BenchFrame.status(counts.sent() + " traces with " + counts.spans() + " spans sent"));
+        Live.when(
+            () -> starter,
+            _ ->
+                BenchFrame.status(
+                    counts.sent() + " traces with " + counts.spans() + " spans sent"));
     if (history == null) {
       history = new CheckoutChart(station, () -> System.currentTimeMillis() / 1000, this::inspect);
     }
@@ -244,14 +222,12 @@ public final class OtlpBench implements SharedView {
     return new Bench(
         div(
             div(h2("A gateway, its sender and its backend"), state).attr("class", "bar"),
-            controls(wiring),
-            new Circuit(counts, station.backend().mode(), settings, pulses(wiring)),
-            history.markup(wiring, selected),
+            controls(),
+            new Circuit(counts, station.backend().mode(), settings, pulses()),
+            history.markup(selected),
             div(
-                    section(list(latest, selected, wiring))
-                        .attr("class", "list")
-                        .ariaLabel("Traces"),
-                    section(history.returnLink(wiring), detail(shown, wiring))
+                    section(list(latest, selected)).attr("class", "list").ariaLabel("Traces"),
+                    section(history.returnLink(), detail(shown))
                         .id(inspector)
                         .tabIndex(-1)
                         .attr("class", "trace")
@@ -263,7 +239,7 @@ public final class OtlpBench implements SharedView {
                             p(
                                 "span_metrics counts every span before the sampler, so the rates stay"
                                     + " right when most traces are gone. Expand a duration chart for the bucket counts."),
-                            operations.show(station.operations(), wiring))
+                            operations.show(station.operations()))
                         .attr("class", "rates"),
                     section(
                             h3("The Java that runs here"),
@@ -281,21 +257,21 @@ public final class OtlpBench implements SharedView {
 
   // --- Controls -----------------------------------------------------------------------------
 
-  private IntoElement controls(Controls wiring) {
+  private Content controls() {
     var controls =
         div(
                 group(
                     "Send",
-                    order("An order", Shop.Event.ORDER, wiring),
-                    order("A declined card", Shop.Event.DECLINED, wiring),
-                    order("A slow one", Shop.Event.SLOW, wiring),
-                    order("A health probe", Shop.Event.PROBE, wiring)),
+                    order("An order", Shop.Event.ORDER),
+                    order("A declined card", Shop.Event.DECLINED),
+                    order("A slow one", Shop.Event.SLOW),
+                    order("A health probe", Shop.Event.PROBE)),
                 group(
                     "Traffic",
-                    rate("None", 0, wiring),
-                    rate("1 / s", 1, wiring),
-                    rate("10 / s", 10, wiring),
-                    rate("50 / s", 50, wiring)),
+                    rate("None", 0),
+                    rate("1 / s", 1),
+                    rate("10 / s", 10),
+                    rate("50 / s", 50)),
                 group(
                     "Sampler keeps",
                     toggle(
@@ -304,26 +280,20 @@ public final class OtlpBench implements SharedView {
                         () ->
                             change(
                                 new Settings(
-                                    !settings.errors(), settings.slow(), settings.share())),
-                        wiring),
+                                    !settings.errors(), settings.slow(), settings.share()))),
                     toggle(
                         "Over 1 s",
                         settings.slow(),
                         () ->
                             change(
                                 new Settings(
-                                    settings.errors(), !settings.slow(), settings.share())),
-                        wiring)),
-                group(
-                    "And of the others",
-                    share("None", 0, wiring),
-                    share("10 %", 10, wiring),
-                    share("All", 100, wiring)),
+                                    settings.errors(), !settings.slow(), settings.share())))),
+                group("And of the others", share("None", 0), share("10 %", 10), share("All", 100)),
                 group(
                     "Backend",
-                    backend("Up", Backend.Mode.UP, wiring),
-                    backend("Delay payment", Backend.Mode.DELAY_PAYMENT, wiring),
-                    backend("Down", Backend.Mode.DOWN, wiring)))
+                    backend("Up", Backend.Mode.UP),
+                    backend("Delay payment", Backend.Mode.DELAY_PAYMENT),
+                    backend("Down", Backend.Mode.DOWN)))
             .attr("class", "controls");
     if (station.backend().mode() == Backend.Mode.DELAY_PAYMENT) {
       controls.child(
@@ -333,12 +303,12 @@ public final class OtlpBench implements SharedView {
     return controls;
   }
 
-  private IntoElement backend(String label, Backend.Mode mode, Controls wiring) {
+  private Content backend(String label, Backend.Mode mode) {
     var backend = station.backend();
-    return toggle(label, backend.mode() == mode, () -> backend.set(mode), wiring);
+    return toggle(label, backend.mode() == mode, () -> backend.set(mode));
   }
 
-  private static TagElement group(String name, IntoElement... buttons) {
+  private static TagElement group(String name, Content... buttons) {
     return div(
             span(name).attr("class", "name"),
             div().children(List.of(buttons)).attr("class", "keys"))
@@ -347,35 +317,34 @@ public final class OtlpBench implements SharedView {
         .ariaLabel(name);
   }
 
-  private IntoElement order(String label, Shop.Event event, Controls wiring) {
-    return wiring.button(choice(label), () -> orders.add(() -> place(event)));
+  private Content order(String label, Shop.Event event) {
+    return choice(label).onClick(() -> orders.add(() -> place(event)));
   }
 
-  private IntoElement rate(String label, int perSecond, Controls wiring) {
-    return toggle(label, traffic == perSecond, () -> traffic(perSecond), wiring);
+  private Content rate(String label, int perSecond) {
+    return toggle(label, traffic == perSecond, () -> traffic(perSecond));
   }
 
-  private IntoElement share(String label, int share, Controls wiring) {
+  private Content share(String label, int share) {
     return toggle(
         label,
         settings.share() == share,
-        () -> change(new Settings(settings.errors(), settings.slow(), share)),
-        wiring);
+        () -> change(new Settings(settings.errors(), settings.slow(), share)));
   }
 
-  private static IntoElement toggle(String label, boolean on, Runnable action, Controls wiring) {
-    return wiring.button(choice(label).ariaPressed(on), action);
+  private static Content toggle(String label, boolean on, Runnable action) {
+    return choice(label).ariaPressed(on).onClick(action);
   }
 
   // --- Traces -------------------------------------------------------------------------------
 
-  private IntoElement list(List<Journey> latest, String selected, Controls wiring) {
+  private Content list(List<Journey> latest, String selected) {
     return fragment(
         h3("Latest traces"),
-        ol().children(latest.stream().map(journey -> entry(journey, selected, wiring)).toList()));
+        ol().children(latest.stream().map(journey -> entry(journey, selected)).toList()));
   }
 
-  private IntoElement entry(Journey journey, String selected, Controls wiring) {
+  private Content entry(Journey journey, String selected) {
     var root = journey.root();
     var control =
         choice("")
@@ -389,10 +358,10 @@ public final class OtlpBench implements SharedView {
     if (journey.id().equals(selected)) {
       control.ariaCurrent(AriaCurrent.TRUE);
     }
-    return li(wiring.button(control, () -> inspect(journey))).key(journey.id());
+    return li(control.onClick(() -> inspect(journey))).key(journey.id());
   }
 
-  private IntoElement detail(@Nullable Journey journey, Controls wiring) {
+  private Content detail(@Nullable Journey journey) {
     if (journey == null) {
       return p("The gateway starts.");
     }
@@ -400,7 +369,7 @@ public final class OtlpBench implements SharedView {
       plot = new TracePlot(new TraceIndex(journey.sent()));
     }
     var expired = station.journey(journey.id()) == null;
-    return new TraceView(journey, plot, bytes, wiring, this::showBytes, expired).markup();
+    return new TraceView(journey, plot, bytes, this::showBytes, expired).markup();
   }
 
   private void showBytes(boolean show) {
@@ -498,7 +467,7 @@ public final class OtlpBench implements SharedView {
                               s.selfStart()
                                   .sticky()
                                   .insetBlockStart(rem(7))
-                                  .maxBlockSize(CssLength.dvh(100).minus(rem(8)))
+                                  .maxBlockSize(dvh(100).minus(rem(8)))
                                   .overflowY(Overflow.AUTO))
                       .select(
                           ":scope .below",
@@ -588,7 +557,7 @@ public final class OtlpBench implements SharedView {
     private static void trace(ScopeStyle scope) {
       scope
           .select(":scope .story h3", s -> s.fontSize(rem(1.375)))
-          .select(":scope .story p", s -> s.mt(rem(0.25)).minBlockSize(CssLength.lh(1)))
+          .select(":scope .story p", s -> s.mt(rem(0.25)).minBlockSize(lh(1)))
           .select(
               ":scope .waterfall",
               s ->

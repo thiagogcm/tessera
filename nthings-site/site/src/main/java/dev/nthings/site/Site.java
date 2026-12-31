@@ -1,5 +1,8 @@
 package dev.nthings.site;
 
+import module dev.nthings.tessera.compiler;
+import module java.base;
+
 import dev.nthings.site.content.Library;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.search.Related;
@@ -8,22 +11,6 @@ import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Shell;
 import dev.nthings.site.ui.Symbols;
 import dev.nthings.site.ui.Trial;
-import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.SiteProject;
-import dev.nthings.tessera.css.ScopeBlock;
-import dev.nthings.tessera.document.WasmBundle;
-import dev.nthings.tessera.site.FontFace;
-import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.webimage.GraalWebImage;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.URI;
-import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Builds nthings.dev.
@@ -67,8 +54,10 @@ public final class Site implements SiteProject {
 
   private static SiteDefinition pages(
       Library library, Trial.Labs labs, Pages.@Nullable Findings findings) throws IOException {
-    var shell = new Shell(Pages.revision(library.revision(), null));
-    return SiteDefinition.of(new Pages(library, shell, labs, findings).routes())
+    var pages = new Pages(library, labs, findings);
+    return SiteDefinition.of(pages.routes())
+        .withLayout(pages::chrome)
+        .withTitleSuffix(" | " + Shell.NAME)
         .withAssets(library.assets())
         .withFonts(fonts())
         .withIcon(resource("favicon.svg"))

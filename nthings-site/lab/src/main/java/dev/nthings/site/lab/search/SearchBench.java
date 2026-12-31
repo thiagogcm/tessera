@@ -2,10 +2,11 @@ package dev.nthings.site.lab.search;
 
 import static dev.nthings.site.lab.BenchFrame.choice;
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.pct;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.browser;
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
@@ -14,31 +15,15 @@ import dev.nthings.site.lab.search.Answer.Hit;
 import dev.nthings.site.lab.search.Answer.Piece;
 import dev.nthings.site.lab.search.Answer.Reason;
 import dev.nthings.site.lab.search.Answer.Stem;
-import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.Effect;
-import dev.nthings.tessera.browser.FetchResult;
-import dev.nthings.tessera.browser.LiveComponent;
-import dev.nthings.tessera.browser.SharedView;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.core.AriaCurrent;
-import dev.nthings.tessera.core.AriaLive;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.document.Documents;
-import java.util.ArrayList;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// A search of the site that shows its work: what it looks for instead of the words as typed, and
 /// what each of them adds to the score of a result. The page publishes the answer to one query as
 /// plain markup, and the same class answers the others when it runs in the browser.
-public final class SearchBench implements SharedView {
+public final class SearchBench {
+  /// The launcher that the published page shows where the running bench reports its status.
+  private Content starter = empty();
+
   /// The name of the view of the browser image.
   public static final String VIEW = "search";
 
@@ -76,15 +61,16 @@ public final class SearchBench implements SharedView {
   private double maxReasonPoints = 1;
 
   /// Show the sample results without opening any browser services.
-  public static IntoElement still(SearchIndex index, IntoElement start) {
+  public static Content still(SearchIndex index, Content start) {
     var bench = new SearchBench();
     bench.index = index;
     bench.ask(bench.query);
-    return bench.fallback(start);
+    bench.starter = start;
+    return bench.render();
   }
 
   LiveComponent view() {
-    return live("search", jobs);
+    return _ -> fragment(render(), Live.effect("search", jobs));
   }
 
   private Jobs open(BrowserServices services) {
@@ -170,38 +156,35 @@ public final class SearchBench implements SharedView {
 
   // --- Markup -------------------------------------------------------------------------------
 
-  @Override
-  public IntoElement render(Controls wiring) {
-    var state = wiring.status(() -> BenchFrame.status(status()));
+  private Content render() {
+    var state = Live.when(() -> starter, _ -> BenchFrame.status(status()));
     var field =
-        wiring
-            .handoff(
-                QUERY, () -> Documents.wasmStart(query).ariaLabel("Search this site: " + query))
-            .input(
+        Live.when(
+            () -> Documents.wasmStart(query).ariaLabel("Search this site: " + query).id(QUERY),
+            _ ->
                 input(InputType.SEARCH)
                     .attr("maxlength", "100")
                     .attr("autocomplete", "off")
                     .attr("spellcheck", "false")
-                    .ariaLabel("Search this site"),
-                query,
-                this::edit);
+                    .ariaLabel("Search this site")
+                    .id(QUERY)
+                    .bindValue(query, this::edit));
     var bar =
         div(div(p("Search this site"), field).attr("class", "field"), state).attr("class", "bar");
     var samples = div(span("Try")).attr("class", "samples");
     for (var sample : SAMPLES) {
       samples.child(
-          wiring.button(
-              choice(sample).onlyIf(sample.equals(query), c -> c.ariaCurrent(AriaCurrent.TRUE)),
-              () -> {
+          choice(sample)
+              .onlyIf(sample.equals(query), c -> c.ariaCurrent(AriaCurrent.TRUE))
+              .onClick(() -> {
                 jobs.get().scoring().cancel();
                 ask(sample);
               }));
     }
     if (!problem.isEmpty()) {
       samples.child(
-          wiring.button(
-              choice("Retry search"),
-              () -> {
+          choice("Retry search")
+              .onClick(() -> {
                 var active = jobs.get();
                 active.services().element(QUERY).focus();
                 load(active.loading());
@@ -213,13 +196,12 @@ public final class SearchBench implements SharedView {
             bar,
             samples,
             answer.words().isEmpty() ? empty() : path(),
-            div(h2(count()).ariaLive(AriaLive.POLITE), kinds(wiring)).attr("class", "head"),
+            div(h2(count()).ariaLive(AriaLive.POLITE), kinds()).attr("class", "head"),
             ol().attr("class", "results").children(results.stream().map(this::result).toList()),
             chosen > limit
-                ? wiring.button(
-                    choice("Show " + Math.min(STEP, chosen - limit) + " more")
-                        .attr("class", "more"),
-                    () -> show(limit + STEP))
+                ? choice("Show " + Math.min(STEP, chosen - limit) + " more")
+                    .attr("class", "more")
+                    .onClick(() -> show(limit + STEP))
                 : empty()));
   }
 
@@ -238,8 +220,8 @@ public final class SearchBench implements SharedView {
   }
 
   /// How the words as typed became what the index has.
-  private IntoElement path() {
-    var rows = new ArrayList<IntoElement>();
+  private Content path() {
+    var rows = new ArrayList<Content>();
     var common = new ArrayList<String>();
     for (var word : answer.words()) {
       var stems = word.stems();
@@ -287,12 +269,12 @@ public final class SearchBench implements SharedView {
   }
 
   /// The end of a wire.
-  private static IntoElement run(IntoElement end) {
+  private static Content run(Content end) {
     return div(end).attr("class", "run");
   }
 
   /// How the results in view spell `stem`.
-  private IntoElement found(Stem stem, int number) {
+  private Content found(Stem stem, int number) {
     if (number < 0) {
       return span("nothing like it").attr("class", "note");
     }
@@ -330,26 +312,25 @@ public final class SearchBench implements SharedView {
   }
 
   /// A button for each kind among the results, unless there is only one.
-  private IntoElement kinds(Controls wiring) {
+  private Content kinds() {
     var kinds = answer.hits().stream().map(hit -> hit.entry().kind()).distinct().sorted().toList();
     if (kinds.size() < 2) {
       return empty();
     }
     var buttons = div().attr("class", "kinds");
-    buttons.child(kind(wiring, null, "All", answer.hits().size()));
+    buttons.child(kind(null, "All", answer.hits().size()));
     for (var each : kinds) {
       var hits = answer.hits().stream().filter(hit -> hit.entry().kind() == each).count();
-      buttons.child(kind(wiring, each, each.many(), hits));
+      buttons.child(kind(each, each.many(), hits));
     }
     return buttons;
   }
 
-  private IntoElement kind(Controls wiring, Entry.@Nullable Kind kind, String label, long hits) {
-    return wiring.button(
-        choice(label + " " + hits).ariaPressed(this.kind == kind), () -> choose(kind));
+  private Content kind(Entry.@Nullable Kind kind, String label, long hits) {
+    return choice(label + " " + hits).ariaPressed(this.kind == kind).onClick(() -> choose(kind));
   }
 
-  private IntoElement result(Result result) {
+  private Content result(Result result) {
     var entry = result.entry();
     var finding = result.finding();
     return li(
@@ -366,7 +347,7 @@ public final class SearchBench implements SharedView {
         .key(entry.url());
   }
 
-  private static IntoElement marked(List<Piece> pieces) {
+  private static Content marked(List<Piece> pieces) {
     return fragment()
         .children(
             pieces.stream()
@@ -376,7 +357,7 @@ public final class SearchBench implements SharedView {
                         : mark(piece.text()).attr("data-stem", "" + piece.stem())));
   }
 
-  private IntoElement reason(Reason reason) {
+  private Content reason(Reason reason) {
     var width = pct(100 * reason.points() / maxReasonPoints);
     var place = reason.isInTitle() ? "in the title" : "in the text";
     return li(
@@ -433,8 +414,7 @@ public final class SearchBench implements SharedView {
       scope
           .root(s -> s.container(FRAME))
           .select(":scope .bar", s -> s.itemsEnd())
-          .select(
-              ":scope .field", s -> s.flexGrow(1).minInlineSize(CssLength.min(rem(16), pct(100))))
+          .select(":scope .field", s -> s.flexGrow(1).minInlineSize(min(rem(16), pct(100))))
           .select(
               ":scope .field p",
               s -> s.block().mb(rem(0.375)).typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
@@ -447,10 +427,10 @@ public final class SearchBench implements SharedView {
                       .py(rem(0.25))
                       .textAlign(TextAlign.START)
                       .cursor(Cursor.TEXT)
-                      .fontSize(CssLength.fluid(rem(1.5), CssLength.cqi(4), rem(2.5)))
+                      .fontSize(fluid(rem(1.5), cqi(4), rem(2.5)))
                       .fontWeight(680)
                       .fontStretch(110)
-                      .letterSpacing(CssLength.em(-0.02))
+                      .letterSpacing(em(-0.02))
                       .textColor(Tokens.TEXT_PRIMARY)
                       .bg(CssColor.transparent())
                       .border(Border.none()))
@@ -577,7 +557,7 @@ public final class SearchBench implements SharedView {
               s ->
                   s.textColor(Tokens.TEXT_PRIMARY)
                       .textDecorationNone()
-                      .on(State.HOVER, h -> h.underlineOffset(CssLength.em(0.15))))
+                      .on(State.HOVER, h -> h.underlineOffset(em(0.15))))
           .select(
               ":scope .text",
               s ->

@@ -1,26 +1,15 @@
 package dev.nthings.site.diagram;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.diagram.Layout.Point;
 import dev.nthings.site.diagram.Mermaid.Step;
 import dev.nthings.site.ui.Svg;
-import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.SvgTag;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
-import dev.nthings.tessera.document.PageScript;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.Collectors;
 
 /// A Mermaid diagram drawn at build time in the site's own hand: packages, pads and wires that bend
 /// at 45 degrees. A chart too wide for the text is also laid out downward, and the page shows the
@@ -51,7 +40,7 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
   private static final double CORNER = 9;
 
   /// The drawing of `source`, found in the page `name`.
-  public static DocumentContent of(String name, String source) {
+  public static Content of(String name, String source) {
     try {
       if (Mermaid.isSequence(source)) {
         var sequence = Mermaid.sequence(source);
@@ -452,33 +441,24 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
                     .styles(Look.sideways())
                     .styles(Look.grid()))
-        .select(
-            ":scope svg",
-            s ->
-                s.block()
-                    .mx(CssLength.auto())
-                    .maxInlineSize(CssLength.pct(100))
-                    .blockSize(CssLength.auto()))
+        .select(":scope svg", s -> s.block().mx(auto()).maxInlineSize(pct(100)).blockSize(auto()))
         .select(
             ":scope > button",
             s ->
                 s.block()
-                    .ms(CssLength.auto())
+                    .ms(auto())
                     .mt(rem(0.5))
                     .styles(Look.button())
                     .px(rem(0.625))
                     .py(rem(0.3125))
                     .bg(Tokens.SURFACE_CARD))
-        .select(":scope:fullscreen", s -> s.bg(Tokens.SURFACE_CANVAS).m(CssLength.zero()))
+        .select(":scope:fullscreen", s -> s.bg(Tokens.SURFACE_CANVAS).m(zero()))
         .select(
-            ":scope:fullscreen > div",
-            s -> s.blockSize(CssLength.dvh(100)).p(rem(3)).border(Border.none()))
+            ":scope:fullscreen > div", s -> s.blockSize(dvh(100)).p(rem(3)).border(Border.none()))
         .select(
             ":scope:fullscreen > button",
-            s -> s.absolute().insetBlockStart(rem(1)).insetInlineEnd(rem(1)).m(CssLength.zero()))
-        .select(
-            ":scope:fullscreen svg",
-            s -> s.inlineSize(CssLength.pct(100)).blockSize(CssLength.pct(100)))
+            s -> s.absolute().insetBlockStart(rem(1)).insetInlineEnd(rem(1)).m(zero()))
+        .select(":scope:fullscreen svg", s -> s.inlineSize(pct(100)).blockSize(pct(100)))
         .select(":scope:fullscreen .enter, :scope:not(:fullscreen) .leave", s -> s.hidden())
         .select(
             ":scope text",
@@ -535,7 +515,7 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
   }
 
   @Override
-  public DocumentElement expand(DocumentContext context) {
+  public TagElement expand(DocumentContext context) {
     context.contributeScript(EXPAND);
     // Wider than its column, a drawing scrolls here, where the browser takes the keyboard to it.
     var frame = div().tabIndex(0);
@@ -561,11 +541,10 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
                               ? li(step.text())
                               : li(strong(step.between()), text(step.text())))));
     }
-    return DocumentElement.of(
-        figure(
-            frame,
-            button(span("Enlarge").attr("class", "enter"), span("Close").attr("class", "leave"))
-                .attr("type", "button")
-                .attr("data-expand", "")));
+    return figure(
+        frame,
+        button(span("Enlarge").attr("class", "enter"), span("Close").attr("class", "leave"))
+            .attr("type", "button")
+            .attr("data-expand", ""));
   }
 }

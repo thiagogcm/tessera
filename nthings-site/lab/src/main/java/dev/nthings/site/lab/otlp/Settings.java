@@ -1,12 +1,11 @@
 package dev.nthings.site.lab.otlp;
 
+import module java.base;
+
 import dev.nthings.otlp4j.components.sampling.TailSampler;
 import dev.nthings.otlp4j.components.sampling.TraceMatch;
 import dev.nthings.otlp4j.components.sampling.TraceRule;
 import dev.nthings.otlp4j.model.TracesData;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.function.Predicate;
 
 /// What the reader chooses about the sampler of the gateway.
 ///

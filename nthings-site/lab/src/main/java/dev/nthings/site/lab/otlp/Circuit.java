@@ -1,32 +1,21 @@
 package dev.nthings.site.lab.otlp;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.pct;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera;
+import module dev.nthings.tessera.browser;
+import module java.base;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.otlp.Station.Wire;
-import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.browser.event.AnimationEvent;
-import dev.nthings.tessera.browser.event.Events;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.css.Border;
-import java.util.Map;
-import java.util.function.Consumer;
 
 /// The gateway as a circuit: its parts with the numbers they report, and the wires between them. A
 /// wire carries a signal whenever telemetry moves along it.
 ///
 /// @param pulses the signals currently travelling along the wires
 record Circuit(
-    Station.Counts counts, Backend.Mode mode, Settings settings, Map<Wire, IntoElement> pulses)
+    Station.Counts counts, Backend.Mode mode, Settings settings, Map<Wire, Content> pulses)
     implements Scope {
 
   private static final Container FRAME = Container.named("circuit", Container.Type.INLINE_SIZE);
@@ -121,7 +110,7 @@ record Circuit(
     return Math.round(bytes / 102.4) / 10.0 + "";
   }
 
-  private static TagElement part(String name, Object count, String about, IntoElement extra) {
+  private static TagElement part(String name, Object count, String about, Content extra) {
     return div(h3(name), p(strong(String.valueOf(count)), text(" " + about)), extra)
         .attr("class", "part");
   }
@@ -142,12 +131,12 @@ record Circuit(
     return div(signal(wire)).attr("class", "elbow " + way).ariaHidden(true);
   }
 
-  private IntoElement signal(Wire wire) {
+  private Content signal(Wire wire) {
     return pulses.getOrDefault(wire, empty());
   }
 
-  static IntoElement pulse(Controls wiring, int sequence, Runnable finish) {
-    return wiring.bind(
+  static Content pulse(int sequence, Runnable finish) {
+    return Live.when(
         () -> div(),
         _ -> {
           Consumer<AnimationEvent> done =
@@ -237,7 +226,7 @@ record Circuit(
                     .rowGap(rem(1.5)))
         .select(":scope .part", s -> s.flex().flexCol().minBlockSize(rem(7.5)))
         .select(":scope .part strong", s -> s.block().mt(rem(0.375)).lineHeight(1.1))
-        .select(":scope .part > :nth-child(3)", s -> s.mt(CssLength.auto()))
+        .select(":scope .part > :nth-child(3)", s -> s.mt(auto()))
         .select(
             ":scope .wire",
             s ->
@@ -346,7 +335,7 @@ record Circuit(
             s ->
                 s.insetInlineStart(px(-21))
                     .insetBlockStart(rem(1))
-                    .insetBlockEnd(CssLength.auto())
+                    .insetBlockEnd(auto())
                     .inlineSize(px(4))
                     .blockSize(rem(1))
                     .on(

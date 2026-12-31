@@ -1,22 +1,17 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.content.Project;
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import java.net.URI;
-import java.util.ArrayList;
-import java.util.List;
 
 /// The characteristics table on the first page of a project's datasheet.
 public record Facts(List<Fact> facts) implements Scope {
-  public record Fact(String label, IntoElement value) {}
+  public record Fact(String label, Content value) {}
 
   public static Facts of(Project project) {
     var facts = new ArrayList<Fact>();

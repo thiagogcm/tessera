@@ -1,26 +1,18 @@
 package dev.nthings.site.lab.otlp;
 
 import static dev.nthings.site.lab.BenchFrame.choice;
-import static dev.nthings.site.lab.BenchFrame.interactive;
 import static dev.nthings.site.lab.otlp.TraceView.time;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera;
+import module dev.nthings.tessera.browser;
+import module java.base;
 
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.otlp.TraceIndex.Row;
-import dev.nthings.tessera.browser.*;
-import dev.nthings.tessera.browser.SharedView.Controls;
-import dev.nthings.tessera.browser.visualization.LinkedMarks;
-import dev.nthings.tessera.browser.visualization.TimeBrush;
-import dev.nthings.tessera.browser.visualization.TimeControls;
-import dev.nthings.tessera.core.*;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.visualization.*;
-import java.time.Duration;
-import java.util.Set;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// One inspection session. The ruler always shows the whole trace. The rows show the selected time
@@ -44,10 +36,10 @@ final class TracePlot {
   }
 
   private record Inspection(
-      @Nullable TracesData received, String id, boolean bytes, IntoElement content) {}
+      @Nullable TracesData received, String id, boolean bytes, Content content) {}
 
   /// Holding the byte view open must not re-encode protobuf on every traffic update.
-  IntoElement inspect(Journey journey, boolean bytes, Supplier<IntoElement> render) {
+  Content inspect(Journey journey, boolean bytes, Supplier<Content> render) {
     if (inspection == null
         || inspection.received() != journey.received()
         || !inspection.id().equals(selected().key())
@@ -69,33 +61,33 @@ final class TracePlot {
     return selection.selected();
   }
 
-  IntoElement chart(Controls wiring, Set<String> pending) {
+  Content chart(Set<String> pending) {
     var active = selection.highlighted();
     var panel = div().attr("class", "plot").mt(rem(1));
-    panel.child(interactive(wiring, () -> calls(wiring, active)));
-    panel.child(overview(wiring, active).key(Journey.id(index.sent)));
-    panel.child(interactive(wiring, () -> controls(wiring)));
+    panel.child(Live.when(_ -> calls(active)));
+    panel.child(overview(active).key(Journey.id(index.sent)));
+    panel.child(Live.when(_ -> controls()));
     var list = ol().attr("class", "waterfall").ariaLabel("Spans");
     for (var item : index.series.rows()) {
-      list.child(li(bar(wiring, item, active, pending.contains(item.key()))).key(item.key()));
+      list.child(li(bar(item, active, pending.contains(item.key()))).key(item.key()));
     }
     panel.child(list);
     if (index.duplicates > 0) {
       panel.child(p("Repeated span IDs omitted · " + index.duplicates));
     }
-    panel.child(interactive(wiring, () -> context(wiring)));
+    panel.child(Live.when(_ -> context()));
     return panel;
   }
 
-  private IntoElement context(Controls wiring) {
+  private Content context() {
     var parent = index.parent(selected());
     var outside = range.viewport().window().clip(selected()).isEmpty();
     if (parent.isPresent() || outside) {
       var context = div().flex().flexWrap().itemsCenter().gap(rem(.5)).mt(rem(.75));
       parent.ifPresent(row ->
           context.child(
-              wiring.button(
-                  choice("Parent · " + row.value().span().name()), () -> selection.select(row))));
+              choice("Parent · " + row.value().span().name())
+                  .onClick(() -> selection.select(row))));
       if (outside) {
         context.child(strong("Outside the visible range"));
       }
@@ -104,8 +96,8 @@ final class TracePlot {
     return empty();
   }
 
-  private IntoElement linked(Controls wiring, TagElement button, Interval<Row> row) {
-    return wiring.bind(
+  private Content linked(TagElement button, Interval<Row> row) {
+    return Live.when(
         () -> button.boolAttr("disabled"),
         root ->
             new LinkedMarks<>(root, selection)
@@ -113,7 +105,7 @@ final class TracePlot {
                 .onClick(root.update(() -> selection.select(row))));
   }
 
-  private IntoElement calls(Controls wiring, Interval<Row> active) {
+  private Content calls(Interval<Row> active) {
     var calls =
         div()
             .role(Role.GROUP)
@@ -145,12 +137,12 @@ final class TracePlot {
       } else if (active.value().service().equals(edge.service())) {
         link.attr("data-preview", "");
       }
-      calls.child(linked(wiring, link, first));
+      calls.child(linked(link, first));
     }
     return calls;
   }
 
-  private IntoElement overview(Controls wiring, Interval<Row> active) {
+  private Content overview(Interval<Row> active) {
     var svg =
         plot.svg("Full trace overview")
             .block()
@@ -186,7 +178,7 @@ final class TracePlot {
       svg.child(mark);
     }
     var surface =
-        wiring.bind(
+        Live.when(
             () -> svg,
             root -> {
               svg.ariaDescribedBy(instructions)
@@ -195,30 +187,26 @@ final class TracePlot {
               return brush.bind(root, svg, range);
             });
     var frame = div(surface).relative().border(Border.hairline(Look.PACKAGE_EDGE));
-    frame.child(interactive(wiring, () -> brush.overlay().bg(Look.SIGNAL).opacity(.65)));
+    frame.child(Live.when(_ -> brush.overlay().bg(Look.SIGNAL).opacity(.65)));
     return div(axis, frame).mt(rem(.75));
   }
 
-  private IntoElement controls(Controls wiring) {
+  private Content controls() {
     var zoom = choice("Zoom to span");
     var item = selected();
     if (item.duration() == 0) {
       zoom.boolAttr("disabled");
     }
     return div(
-            wiring.bind(
-                () -> fragment(),
-                root ->
-                    LiveElement.of(div().fontSize(rem(.875)).accentColor(Look.TRACE))
-                        .child(
-                            new TimeControls(root, range, TracePlot::at)
-                                .endpoints("Start of visible range", "End of visible range"))),
+            Live.when(root ->
+                LiveElement.of(div().fontSize(rem(.875)).accentColor(Look.TRACE))
+                    .child(
+                        new TimeControls(range, TracePlot::at)
+                            .endpoints("Start of visible range", "End of visible range"))),
             div(
-                    wiring.button(
-                        zoom,
+                    zoom.onClick(
                         () -> range.navigate(range.viewport().brush(item.start(), item.end()))),
-                    wiring.button(
-                        choice("Reset range"), () -> range.navigate(range.viewport().reset())),
+                    choice("Reset range").onClick(() -> range.navigate(range.viewport().reset())),
                     small("Tap a span · Drag to zoom · Escape cancels")
                         .textColor(Tokens.TEXT_MUTED))
                 .flex()
@@ -238,8 +226,7 @@ final class TracePlot {
     return time(Duration.ofNanos(nanos));
   }
 
-  private IntoElement bar(
-      Controls wiring, Interval<Row> item, Interval<Row> active, boolean pending) {
+  private Content bar(Interval<Row> item, Interval<Row> active, boolean pending) {
     var row = item.value();
     var span = row.span();
     var failed = span.status().code() == Span.Status.Code.ERROR;
@@ -256,8 +243,7 @@ final class TracePlot {
                         Media.FORCED_COLORS,
                         s -> s.borderBlockStart(Border.solid(px(4), Look.RULE)))
                     .live(s ->
-                        s.insetInlineStart(
-                                CssLength.min(pct(mark.offset() * 100), pct(100).minus(px(3))))
+                        s.insetInlineStart(min(pct(mark.offset() * 100), pct(100).minus(px(3))))
                             .inlineSize(pct(mark.length() * 100)))));
     var control =
         choice("")
@@ -278,6 +264,6 @@ final class TracePlot {
     if (item == active && active != selected()) {
       control.attr("data-preview", "");
     }
-    return linked(wiring, control, item);
+    return linked(control, item);
   }
 }

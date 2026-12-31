@@ -1,5 +1,7 @@
 package dev.nthings.site.lab.search;
 
+import module java.base;
+
 import dev.nthings.site.lab.search.Answer.Finding;
 import dev.nthings.site.lab.search.Answer.Hit;
 import dev.nthings.site.lab.search.Answer.Match;
@@ -8,15 +10,6 @@ import dev.nthings.site.lab.search.Answer.Reason;
 import dev.nthings.site.lab.search.Answer.Stem;
 import dev.nthings.site.lab.search.Answer.Word;
 import dev.nthings.site.lab.search.Terms.Token;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.stream.Stream;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.document.Field;
 import org.apache.lucene.document.StoredField;

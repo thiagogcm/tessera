@@ -1,12 +1,7 @@
 package dev.nthings.site.ecosystem;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.Base64;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
+import module java.base;
+
 import org.jspecify.annotations.Nullable;
 
 /// An authorization server with the consents it manages, small enough to read. An app pushes a

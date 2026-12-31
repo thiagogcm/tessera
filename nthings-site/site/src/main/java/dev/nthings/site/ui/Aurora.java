@@ -4,10 +4,8 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssColor.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
+import module dev.nthings.tessera.compiler;
+
 import dev.nthings.tessera.css.CssImage.Stop;
 
 /// Translucent folds of the same colors as the mark. Only transforms and opacity move.

@@ -2,12 +2,13 @@ package dev.nthings.site.lab.adf;
 
 import static dev.nthings.adf4j.ast.Adf.*;
 
+import module java.base;
+
 import dev.nthings.adf4j.AdfJson;
 import dev.nthings.adf4j.ast.AdfDocument;
 import dev.nthings.adf4j.ast.PanelType;
 import dev.nthings.adf4j.ast.StatusColor;
 import dev.nthings.adf4j.ast.TaskState;
-import java.time.LocalDate;
 
 /// Documents to open on the bench, made with the library's own builder.
 public final class Samples {

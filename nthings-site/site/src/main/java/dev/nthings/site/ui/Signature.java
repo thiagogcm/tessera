@@ -2,13 +2,8 @@ package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
 
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import java.util.regex.Pattern;
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 /// A Java declaration in the colors of code.
 record Signature(String text) implements Scope {
@@ -53,7 +48,7 @@ record Signature(String text) implements Scope {
     return code.child(plain(at, text.length()));
   }
 
-  private IntoElement plain(int start, int end) {
+  private Content plain(int start, int end) {
     return Elements.text(text.substring(start, end));
   }
 }

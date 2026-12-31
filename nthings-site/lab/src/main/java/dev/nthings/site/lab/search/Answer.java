@@ -1,6 +1,6 @@
 package dev.nthings.site.lab.search;
 
-import java.util.List;
+import module java.base;
 
 /// What the index has for a query.
 ///

@@ -1,9 +1,8 @@
 package dev.nthings.site.ui;
 
-import static dev.nthings.tessera.core.Elements.el;
+import static dev.nthings.tessera.core.Elements.*;
 
-import dev.nthings.tessera.core.SvgTag;
-import dev.nthings.tessera.core.TagElement;
+import module dev.nthings.tessera.compiler;
 
 /// Shapes of the site's line drawings, in pixels.
 public final class Svg {

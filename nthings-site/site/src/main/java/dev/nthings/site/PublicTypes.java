@@ -1,20 +1,14 @@
 package dev.nthings.site;
 
+import module dev.nthings.tessera.compiler;
+import module java.base;
+
 import dev.nthings.site.content.Project;
 import dev.nthings.site.examples.Card;
 import dev.nthings.site.examples.Mark;
 import dev.nthings.site.examples.Surface;
 import dev.nthings.site.lab.search.Entry;
 import dev.nthings.site.ui.Types;
-import dev.nthings.tessera.components.Link;
-import dev.nthings.tessera.core.ElementRef;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /// The page with the public types of a project.
 final class PublicTypes {

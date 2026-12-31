@@ -1,9 +1,9 @@
 package dev.nthings.site.lab.adf;
 
+import module dev.nthings.tessera.browser;
+import module java.base;
+
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.browser.BrowserEntry;
-import dev.nthings.tessera.browser.BrowserRoot;
-import java.util.Map;
 
 /// The entry point of the browser image with adf4j.
 public final class AdfLab {

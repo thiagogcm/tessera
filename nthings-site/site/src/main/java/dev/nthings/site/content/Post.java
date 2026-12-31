@@ -1,6 +1,6 @@
 package dev.nthings.site.content;
 
-import java.time.LocalDate;
+import module java.base;
 
 /// A blog post.
 public record Post(

@@ -1,5 +1,7 @@
 package dev.nthings.site.lab.otlp;
 
+import module java.base;
+
 import com.google.protobuf.InvalidProtocolBufferException;
 import dev.nthings.otlp4j.codec.ExportRequests;
 import dev.nthings.otlp4j.codec.WireEncoding;
@@ -17,9 +19,6 @@ import dev.nthings.otlp4j.core.signal.Signal;
 import dev.nthings.otlp4j.model.Resource;
 import dev.nthings.otlp4j.model.SignalData;
 import dev.nthings.otlp4j.model.TracesData;
-import java.time.Duration;
-import java.util.concurrent.locks.Condition;
-import java.util.concurrent.locks.ReentrantLock;
 
 /// The destination of the gateway, behind a queue as it would be behind a network. Every request
 /// reaches it as the bytes of OTLP, which it decodes itself. While it is down it refuses them, and

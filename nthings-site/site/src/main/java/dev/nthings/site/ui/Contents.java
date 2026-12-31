@@ -1,18 +1,12 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.OutlineHeading;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.document.Documents;
-import java.util.List;
 
 /// The headings of a page along a trace that steps aside at 45 degrees for the nested ones. A lime
 /// via sits on the section being read.
@@ -21,7 +15,7 @@ public final class Contents {
 
   /// The contents of the page it is placed in, or nothing when the page has fewer than two
   /// headings.
-  public static DocumentContent of() {
+  public static Content of() {
     return Documents.late(context -> {
       var headings =
           context.headings().stream()
@@ -85,9 +79,9 @@ public final class Contents {
               s ->
                   s.absolute()
                       .positionAnchor(CURRENT)
-                      .insetBlockStart(CssLength.anchor(CssLength.AnchorSide.CENTER))
-                      .insetInlineStart(CssLength.anchor(CssLength.AnchorSide.LEFT))
-                      .translate(Translation.of(rem(-1.6875), CssLength.pct(-50)))
+                      .insetBlockStart(anchor(CssLength.AnchorSide.CENTER))
+                      .insetInlineStart(anchor(CssLength.AnchorSide.LEFT))
+                      .translate(Translation.of(rem(-1.6875), pct(-50)))
                       .inlineSize(px(16))
                       .blockSize(px(16))
                       .rounded(Tokens.RADIUS_FULL)

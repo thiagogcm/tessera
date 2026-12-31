@@ -1,12 +1,8 @@
 package dev.nthings.site.lab.otlp;
 
+import module java.base;
+
 import dev.nthings.otlp4j.core.telemetry.GatewayMetrics;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.LongSupplier;
 
 /// The instruments of the gateway, whose values the bench shows. An instrument keeps its value when
 /// another gateway takes over and creates it again.

@@ -69,6 +69,7 @@ public final class Markdown {
     Function<Fence, ? extends Content> code = Markdown::codeBlock;
     UnaryOperator<String> urlResolver = UnaryOperator.identity();
     boolean permalinks;
+    String headingIdPrefix = "";
     boolean smartPunctuation;
     @Nullable ContentOrigin origin;
 
@@ -79,6 +80,7 @@ public final class Markdown {
       this.code = other.code;
       this.urlResolver = other.urlResolver;
       this.permalinks = other.permalinks;
+      this.headingIdPrefix = other.headingIdPrefix;
       this.smartPunctuation = other.smartPunctuation;
       this.origin = other.origin;
     }
@@ -149,6 +151,20 @@ public final class Markdown {
   @CheckReturnValue
   public Markdown withHeadingPermalinks() {
     return with(s -> s.permalinks = true);
+  }
+
+  /// Returns a copy that starts every heading id with `prefix`, such as `guide-`, so several texts
+  /// with the same headings can share a page. A link such as `[Setup](#setup)` to a heading of its
+  /// own text follows it, before [#withUrlResolver(UnaryOperator)] sees the URL. Throws
+  /// IllegalArgumentException if `prefix` holds anything but ASCII letters, digits, `.`, `_` and
+  /// `-`.
+  @CheckReturnValue
+  public Markdown withHeadingIdPrefix(String prefix) {
+    if (!prefix.matches("[A-Za-z0-9._-]*")) {
+      throw new IllegalArgumentException(
+          "A heading id prefix holds only letters, digits, '.', '_' and '-': " + prefix);
+    }
+    return with(s -> s.headingIdPrefix = prefix);
   }
 
   /// Returns a copy that turns straight quotes into curly ones, `--` into an en dash, `---` into an

@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.Documents;
@@ -725,6 +726,23 @@ class MarkdownTest {
     void facesQuotes(String source, String expected) {
       assertThat(render(MARKDOWN.withSmartPunctuation(), source).select("main > p").text())
           .isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("a prefix lets texts with the same headings share a page, with their own links")
+    void prefixesHeadingIds() {
+      var source = "## Início\n\nVer [início](#in%C3%ADcio) ou [o índice](#index).\n\n## Início";
+      var dom =
+          render(
+              Elements.fragment(
+                  Elements.div().id(ElementRef.page("index")).text("Índice"),
+                  MARKDOWN.withHeadingIdPrefix("java-").parse(source).body(),
+                  MARKDOWN.withHeadingIdPrefix("kotlin-").parse(source).body()));
+
+      assertThat(dom.select("h2").eachAttr("id"))
+          .containsExactly("java-início", "java-início-1", "kotlin-início", "kotlin-início-1");
+      assertThat(dom.select("main > p a").eachAttr("href"))
+          .containsExactly("#java-in%C3%ADcio", "#index", "#kotlin-in%C3%ADcio", "#index");
     }
 
     @Test

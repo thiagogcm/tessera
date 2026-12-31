@@ -39,13 +39,15 @@ import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.Footnote;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.commonmark.ext.footnotes.FootnoteDefinition;
@@ -92,8 +94,10 @@ final class MarkdownConverter {
 
   private final Markdown.Settings options;
   private final String name;
-  private final IdGenerator headingIds = IdGenerator.builder().defaultId("section").build();
-  private final Set<String> usedHeadingIds = new HashSet<>();
+
+  /// The id of each heading, without the prefix of the options.
+  private final Map<org.commonmark.node.Heading, String> headingIds = new HashMap<>();
+
   private final DefinitionMap<Footnote> footnotes = new DefinitionMap<>(Footnote.class);
 
   MarkdownConverter(Markdown.Settings options, String name) {
@@ -102,6 +106,8 @@ final class MarkdownConverter {
   }
 
   Content body(Document document) {
+    // Links can lead to a later heading.
+    nameHeadings(document);
     var content = content(document);
     document.accept(
         new AbstractVisitor() {
@@ -206,7 +212,8 @@ final class MarkdownConverter {
   }
 
   private Content heading(org.commonmark.node.Heading heading) {
-    var ref = ElementRef.page(headingId(plainText(heading, Text::getLiteral)));
+    var ref =
+        ElementRef.page(options.headingIdPrefix + Objects.requireNonNull(headingIds.get(heading)));
     return Heading.of(heading.getLevel(), plainText(heading, this::smart), new Content[0])
         .children(children(heading))
         .id(ref)
@@ -214,14 +221,23 @@ final class MarkdownConverter {
         .onlyIf(options.permalinks && heading.getLevel() > 1, Heading::permalink);
   }
 
-  /// The generator numbers repeats of one title, so `A`, `A`, `A-1` gives `a-1` twice.
-  private String headingId(String title) {
-    while (true) {
-      var id = headingIds.generateId(title);
-      if (usedHeadingIds.add(id)) {
-        return id;
-      }
-    }
+  /// Gives each heading an id from its title. The generator numbers repeats of one title, so `A`,
+  /// `A`, `A-1` gives `a-1` twice.
+  private void nameHeadings(Document document) {
+    var generator = IdGenerator.builder().defaultId("section").build();
+    var used = new HashSet<String>();
+    document.accept(
+        new AbstractVisitor() {
+          @Override
+          public void visit(org.commonmark.node.Heading heading) {
+            var title = plainText(heading, Text::getLiteral);
+            var id = generator.generateId(title);
+            while (!used.add(id)) {
+              id = generator.generateId(title);
+            }
+            headingIds.put(heading, id);
+          }
+        });
   }
 
   private static TagElement orderedList(OrderedList list) {
@@ -264,8 +280,27 @@ final class MarkdownConverter {
   }
 
   private TagElement link(org.commonmark.node.Link link) {
-    return a(options.urlResolver.apply(link.getDestination()))
+    return a(options.urlResolver.apply(prefixed(link.getDestination())))
         .ifPresent(link.getTitle(), TagElement::title);
+  }
+
+  /// `url`, with the prefix of the heading ids if it leads to a heading of this text.
+  private String prefixed(String url) {
+    if (options.headingIdPrefix.isEmpty()
+        || !url.startsWith("#")
+        || !headingIds.containsValue(decoded(url.substring(1)))) {
+      return url;
+    }
+    return "#" + options.headingIdPrefix + url.substring(1);
+  }
+
+  /// The percent-encoded `fragment` as text, or as it is if its encoding is broken.
+  private static String decoded(String fragment) {
+    try {
+      return URLDecoder.decode(fragment.replace("+", "%2B"), StandardCharsets.UTF_8);
+    } catch (IllegalArgumentException malformed) {
+      return fragment;
+    }
   }
 
   private Content image(org.commonmark.node.Image node) {

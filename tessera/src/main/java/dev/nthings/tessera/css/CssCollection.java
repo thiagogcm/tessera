@@ -1,8 +1,6 @@
 package dev.nthings.tessera.css;
 
-import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleRule;
-import dev.nthings.tessera.internal.css.ContrastPair;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.List;
@@ -57,11 +55,6 @@ final class CssCollection extends CssAccess {
         () -> text(styles),
         inspection == null ? List.of() : inspection.snapshot(),
         hash.hasVerbatimRules());
-  }
-
-  @Override
-  public List<Diagnostic> contrast(Theme theme, List<ContrastPair> pairs) {
-    return theme.contrast(pairs);
   }
 
   @Override

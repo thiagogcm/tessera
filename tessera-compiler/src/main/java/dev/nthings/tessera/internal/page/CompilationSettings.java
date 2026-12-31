@@ -1,7 +1,6 @@
 package dev.nthings.tessera.internal.page;
 
 import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
@@ -27,7 +26,7 @@ public record CompilationSettings(
     Objects.requireNonNull(output);
     Objects.requireNonNull(documentStyles);
     Objects.requireNonNull(warnings);
-    var failures = ThemeContrast.check(theme);
+    var failures = theme.contrastFailures();
     if (!failures.isEmpty()) {
       throw new CompilationException(failures);
     }
@@ -36,7 +35,7 @@ public record CompilationSettings(
   /// Adds the document styles to `styles` and reports the contrast failures of their themes.
   public void addDocumentStyles(StyleSheet styles, List<Diagnostic> diagnostics) {
     styles.registerDocument(
-        documentStyles, nested -> diagnostics.addAll(ThemeContrast.check(nested)));
+        documentStyles, nested -> diagnostics.addAll(nested.contrastFailures()));
   }
 
   /// The default theme and no document styles, without sources or warnings.

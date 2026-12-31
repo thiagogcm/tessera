@@ -2,7 +2,6 @@ package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
@@ -26,7 +25,7 @@ import dev.nthings.tessera.site.SiteDefinition;
 /// `/assets`), refine with [#withTheme(Theme)] and [#withOutputMode(OutputMode)], and compile pages
 /// or sites.
 ///
-/// A compiler accepts only a theme that passes [ThemeContrast#check(Theme)]: creating one with any
+/// A compiler accepts only a theme that passes [Theme#contrastFailures()]: creating one with any
 /// other theme, as [#withTheme(Theme)] does, throws [CompilationException] with the theme's
 /// `theme-contrast` diagnostics, before any page is compiled.
 ///

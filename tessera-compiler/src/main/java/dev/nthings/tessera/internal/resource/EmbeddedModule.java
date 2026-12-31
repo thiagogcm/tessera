@@ -2,7 +2,7 @@ package dev.nthings.tessera.internal.resource;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.document.ScriptModule;
-import dev.nthings.tessera.internal.engine.DiagnosticSink;
+import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.resource.ModuleFiles.Source;
 import dev.nthings.tessera.internal.resource.ModuleReferences.Kind;
 import dev.nthings.tessera.internal.resource.ModuleReferences.Reference;

@@ -1,18 +1,16 @@
-package dev.nthings.tessera.internal.components;
+package dev.nthings.tessera.internal.css;
 
 import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
-import dev.nthings.tessera.internal.css.Tint;
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /// The tinted surfaces of the built-in components. Each constant is the only definition of its
-/// recipe: a component paints with it, and `components.ThemeContrast` measures every tint in
-/// [#ALL].
+/// recipe: a component paints with it, and [ContrastPairs] holds every tint in [#ALL].
 public final class Tints {
   /// Tinted badges, labelled in the tone's text color.
   public static final Tint BADGE =
@@ -121,13 +119,21 @@ public final class Tints {
 
   private Tints() {}
 
+  /// Body text and every color of `internal.components.Syntax`.
   private static List<Function<Tone, DesignToken.Color>> codeTexts() {
-    var texts = new ArrayList<Function<Tone, DesignToken.Color>>();
-    texts.add(tone -> Tokens.TEXT_PRIMARY);
-    for (var kind : Syntax.Kind.values()) {
-      texts.add(tone -> kind.color());
-    }
-    return texts;
+    return Stream.of(
+            Tokens.TEXT_PRIMARY,
+            Tokens.SYNTAX_COMMENT,
+            Tokens.SYNTAX_KEYWORD,
+            Tokens.SYNTAX_STRING,
+            Tokens.SYNTAX_CONSTANT,
+            Tokens.SYNTAX_TYPE,
+            Tokens.SYNTAX_FUNCTION,
+            Tokens.SYNTAX_PROPERTY,
+            Tokens.SYNTAX_TAG,
+            Tokens.SYNTAX_META)
+        .<Function<Tone, DesignToken.Color>>map(color -> _ -> color)
+        .toList();
   }
 
   /// Every tone but [Tone#NEUTRAL], whose components paint [Tokens#SURFACE_SUBTLE] instead.

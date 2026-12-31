@@ -7,15 +7,16 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
 import static dev.nthings.tessera.support.HtmlAssertions.within;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ContrastCheck.Scheme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.components.Syntax;
+import dev.nthings.tessera.internal.css.Tints;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.Diagnostics;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -56,7 +57,7 @@ class ThemeContrastTest {
   }
 
   private static List<String> messages(Theme theme) {
-    return ThemeContrast.check(theme).stream().map(Diagnostic::message).toList();
+    return theme.contrastFailures().stream().map(Diagnostic::message).toList();
   }
 
   /// A scheme-aware color keeping the default dark value of `token`.
@@ -184,7 +185,7 @@ class ThemeContrastTest {
               .with(Tokens.TEXT_MUTED, Tokens.TEXT_PRIMARY);
       assertThat(measure(theme, Scheme.LIGHT, Tokens.CONTROL_FG)).isNull();
       assertThat(measure(theme, Scheme.LIGHT, Tokens.TEXT_MUTED)).isNull();
-      assertThat(ThemeContrast.check(theme)).isEmpty();
+      assertThat(theme.contrastFailures()).isEmpty();
     }
   }
 
@@ -195,7 +196,7 @@ class ThemeContrastTest {
     @Test
     @DisplayName("the default theme passes in both schemes")
     void defaultsPass() {
-      assertThat(ThemeContrast.check(Theme.defaults())).isEmpty();
+      assertThat(Theme.defaults().contrastFailures()).isEmpty();
     }
 
     @Test
@@ -207,7 +208,7 @@ class ThemeContrastTest {
                   Tokens.ACCENT_PRIMARY,
                   CssColor.lightDark(CssColor.oklch(50, 0.16, 150), CssColor.oklch(72, 0.16, 150)))
               .with(Tokens.CONTROL_FG, Tokens.ACCENT_TEXT);
-      assertThat(ThemeContrast.check(theme)).isEmpty();
+      assertThat(theme.contrastFailures()).isEmpty();
     }
 
     @Test
@@ -226,7 +227,7 @@ class ThemeContrastTest {
               "--text-muted (#979fab) on --surface-subtle (#ebeff5) has a contrast ratio of 2.30:1"
                   + " in the light scheme, below the WCAG AA minimum of 4.5:1 for text in table"
                   + " headers and code captions");
-      assertThat(ThemeContrast.check(theme))
+      assertThat(theme.contrastFailures())
           .allSatisfy(diagnostic -> {
             assertThat(diagnostic.rule()).isEqualTo("theme-contrast");
             assertThat(diagnostic.location()).isEqualTo(Location.ROOT);
@@ -261,7 +262,7 @@ class ThemeContrastTest {
                   .startsWith("--control-fg = --brand-ink (")
                   .contains(" on --surface-canvas (")
                   .contains(" in the light scheme, "));
-      assertThat(ThemeContrast.check(theme))
+      assertThat(theme.contrastFailures())
           .allSatisfy(diagnostic ->
               assertThat(diagnostic.fix()).contains("CssColor.lightDark(light, dark)"));
     }
@@ -310,7 +311,7 @@ class ThemeContrastTest {
               .with(Tokens.SURFACE_SUBTLE, CssColor.hex("#141b25"))
               .with(Tokens.ACCENT_PRIMARY, CssColor.hex("#544dff"))
               .with(Tokens.ACCENT_TEXT, CssColor.hex("#7b88ff"));
-      assertThat(ThemeContrast.check(qdrantDark)).isEmpty();
+      assertThat(qdrantDark.contrastFailures()).isEmpty();
       assertThat(hex(qdrantDark, Scheme.DARK, Tone.ACCENT.onSolid())).isEqualTo("#ffffff");
 
       var bright =
@@ -318,7 +319,7 @@ class ThemeContrastTest {
               .with(
                   Tokens.STATUS_SUCCESS,
                   CssColor.lightDark(CssColor.oklch(60, 0.17, 152), CssColor.oklch(72, 0.16, 152)));
-      assertThat(ThemeContrast.check(bright)).isEmpty();
+      assertThat(bright.contrastFailures()).isEmpty();
       assertThat(hex(bright, Scheme.LIGHT, Tone.SUCCESS.onSolid())).isEqualTo("#000000");
     }
 
@@ -329,13 +330,13 @@ class ThemeContrastTest {
           Theme.defaults()
               .withColorScheme(ColorScheme.DARK)
               .with(Tokens.TEXT_MUTED, CssColor.hex("#94a3b8"));
-      assertThat(ThemeContrast.check(darkOnly)).isEmpty();
+      assertThat(darkOnly.contrastFailures()).isEmpty();
 
       var lightOnlyFailing =
           Theme.defaults()
               .withColorScheme(ColorScheme.LIGHT)
               .with(Tokens.TEXT_MUTED, CssColor.hex("#cccccc"));
-      assertThat(ThemeContrast.check(lightOnlyFailing))
+      assertThat(lightOnlyFailing.contrastFailures())
           .isNotEmpty()
           .allSatisfy(diagnostic -> {
             assertThat(diagnostic.message()).contains(" in the light scheme, ");
@@ -374,6 +375,13 @@ class ThemeContrastTest {
     }
 
     @Test
+    @DisplayName("every syntax color is measured on highlighted code lines")
+    void syntaxColors() {
+      assertThat(Tints.CODE_HIGHLIGHT.texts(Tone.ACCENT))
+          .containsAll(EnumSet.allOf(Syntax.Kind.class).stream().map(Syntax.Kind::color).toList());
+    }
+
+    @Test
     @DisplayName("a tint paints only the tones it declares, so nothing paints unmeasured")
     void undeclaredTone() {
       assertThatThrownBy(() -> Tints.CODE_CHANGE.fill(Tone.INFO))
@@ -388,7 +396,7 @@ class ThemeContrastTest {
     @DisplayName("the reported ratio truncates, so a near miss never prints as 4.50:1")
     void boundary() {
       var passing = Theme.defaults().with(Tokens.CONTROL_FG, withLight(Tokens.TEXT_PRIMARY, BLACK));
-      assertThat(ThemeContrast.check(passing)).isEmpty();
+      assertThat(passing.contrastFailures()).isEmpty();
 
       // #777777 reaches 4.48:1 on white, the light card; the canvas is darker still.
       var failing =
@@ -410,7 +418,7 @@ class ThemeContrastTest {
           Theme.defaults()
               .with(Tokens.TEXT_MUTED, CssColor.currentColor())
               .with(Tokens.CONTROL_FG, new DesignToken.Color("missing", BLACK));
-      assertThat(ThemeContrast.check(theme)).isEmpty();
+      assertThat(theme.contrastFailures()).isEmpty();
     }
   }
 

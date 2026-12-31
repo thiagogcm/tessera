@@ -1,6 +1,5 @@
 package dev.nthings.tessera.webimage;
 
-import dev.nthings.tessera.inspect.SourceOverlay;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;

@@ -17,7 +17,7 @@ import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Typography;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.css.Tints;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.List;

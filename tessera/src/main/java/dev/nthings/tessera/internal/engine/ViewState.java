@@ -6,6 +6,7 @@ import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.Collections;

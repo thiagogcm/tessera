@@ -3,7 +3,6 @@ package dev.nthings.tessera.internal.css;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
-import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleRule;
 import dev.nthings.tessera.internal.foundation.Registration;
 import java.util.List;
@@ -51,9 +50,6 @@ public abstract class CssAccess {
 
   /// The rules `configure` writes for a whole document, or null when it writes none.
   public abstract @Nullable Body document(ScopeBlock configure, Uses uses);
-
-  /// The WCAG AA failures of `theme` over `pairs`, computed once for one theme and list.
-  public abstract List<Diagnostic> contrast(Theme theme, List<ContrastPair> pairs);
 
   /// The rules [#themeTokens(Theme)] serializes, for inspection.
   public abstract List<StyleRule> themeRules(Theme theme);

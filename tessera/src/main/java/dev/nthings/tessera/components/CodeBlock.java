@@ -21,7 +21,7 @@ import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.UnderlineStyle;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.internal.components.Syntax;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.css.Tints;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;

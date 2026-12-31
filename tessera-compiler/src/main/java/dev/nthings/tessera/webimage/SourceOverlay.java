@@ -1,9 +1,10 @@
-package dev.nthings.tessera.inspect;
+package dev.nthings.tessera.webimage;
 
 import static java.lang.constant.ConstantDescs.*;
 
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.diagnostic.WebImageCapture;
 import java.io.File;
 import java.io.IOException;
@@ -100,7 +101,7 @@ public final class SourceOverlay {
           continue;
         }
         var descriptor = model.thisClass().asSymbol();
-        boolean renderer = library && SourceTracking.renderer(descriptor.packageName());
+        boolean renderer = library && SourceProvenance.renderer(descriptor.packageName());
         ClassTransform transform = ClassTransform.ACCEPT_ALL;
         if (descriptor.equals(CAPTURE)) {
           transform =

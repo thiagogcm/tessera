@@ -2,7 +2,7 @@ package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.diagnostic.Location;
-import dev.nthings.tessera.internal.engine.DiagnosticSink;
+import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import java.util.Collections;
 import java.util.LinkedHashMap;

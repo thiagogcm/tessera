@@ -1,38 +1,21 @@
-package dev.nthings.tessera.components;
+package dev.nthings.tessera.internal.css;
 
-import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
-import dev.nthings.tessera.diagnostic.Diagnostic;
-import dev.nthings.tessera.internal.components.Tints;
-import dev.nthings.tessera.internal.css.ContrastPair;
 import dev.nthings.tessera.internal.css.ContrastPair.Ink;
 import dev.nthings.tessera.internal.css.ContrastPair.Surface;
-import dev.nthings.tessera.internal.css.CssAccess;
-import dev.nthings.tessera.internal.css.Tint;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/// The WCAG AA contrast check of a [Theme], over the text and surface pairs the built-in components
-/// draw from its tokens. Each backend rejects a theme that fails it.
-public final class ThemeContrast {
+/// Every pair of text and surface colors the library draws from the tokens of a theme, which
+/// `Theme.contrastFailures` measures.
+public final class ContrastPairs {
 
-  private static final List<ContrastPair> PAIRS = catalog();
+  public static final List<ContrastPair> ALL = catalog();
 
-  private ThemeContrast() {}
-
-  /// The contrast failures of `theme` as `theme-contrast` diagnostics, empty when it passes. Checks
-  /// every text and surface pair that built-in components draw from color tokens, such as
-  /// [Tokens#TEXT_MUTED] on [Tokens#SURFACE_SUBTLE] or a [Tone]'s label on its solid fill, against
-  /// 4.5:1 in both the light and the dark color scheme. Token aliases, `light-dark()`, `sameHue`,
-  /// `color-mix()` and `contrast-color()` resolve statically; a pair is skipped when a color
-  /// depends on the page, such as `currentColor`, a token the theme does not define, or a cycle of
-  /// token aliases. Checking the same theme again returns the same list.
-  public static List<Diagnostic> check(Theme theme) {
-    return CssAccess.get().contrast(theme, PAIRS);
-  }
+  private ContrastPairs() {}
 
   /// Token text on token surfaces, each tone's label on its solid fill, and every text of every
   /// tint.

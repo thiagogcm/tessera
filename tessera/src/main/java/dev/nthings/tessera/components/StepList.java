@@ -11,7 +11,7 @@ import dev.nthings.tessera.css.CssNumber;
 import dev.nthings.tessera.css.CustomProperty;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.css.Tints;
 import java.util.List;
 
 /// Ordered list drawn as numbered steps. The step badges shade toward the accent color as the steps

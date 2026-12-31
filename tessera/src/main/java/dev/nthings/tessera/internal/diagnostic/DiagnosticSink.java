@@ -1,4 +1,4 @@
-package dev.nthings.tessera.internal.engine;
+package dev.nthings.tessera.internal.diagnostic;
 
 import dev.nthings.tessera.diagnostic.Location;
 

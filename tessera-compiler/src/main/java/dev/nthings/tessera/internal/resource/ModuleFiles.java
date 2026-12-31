@@ -4,7 +4,7 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.ScriptModule;
-import dev.nthings.tessera.internal.engine.DiagnosticSink;
+import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.resource.ModuleReferences.Reference;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;

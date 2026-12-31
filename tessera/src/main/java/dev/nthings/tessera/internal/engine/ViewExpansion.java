@@ -247,10 +247,10 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   /// always give distinct scopes.
   private ViewNode<M> keyed(
       String key, ExpansionContext context, Function<ExpansionContext, ViewNode<M>> expand) {
-    var owner = context.keyOwner();
-    var slug =
-        Identifiers.sanitizeLocalId((owner == null ? "" : owner + "-") + "key-" + encodeKey(key));
-    var child = context.withIdScope(slug, false).withComponent("[key=" + key + "]", null);
+    var child =
+        context
+            .withIdScope(keyPrefix(context.keyOwner()) + encodeKey(key), false)
+            .withComponent("[key=" + key + "]", null);
     var content = expand.apply(child);
     var group =
         content instanceof ViewNode.Group<M> unkeyed && unkeyed.key() == null
@@ -275,6 +275,21 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var hex = HexFormat.of();
     var encoded = new StringBuilder(key.length() * 4);
     for (var index = 0; index < key.length(); index++) {
+  /// The start of the id scopes keyed under `owner`. An owner that sanitizing changes adds its
+  /// hash, so page names that differ only in replaced characters keep their keyed content apart.
+  private static String keyPrefix(@Nullable String owner) {
+    if (owner == null) {
+      return "key-";
+    }
+    var prefix = owner + "-key-";
+    var sanitized = Identifiers.sanitizeLocalId(prefix);
+    return sanitized.equals(prefix) ? prefix : sanitized + hash(owner) + "-";
+  }
+
+  private static String hash(String text) {
+    return Fnv1a64.toBase36Hash(Fnv1a64.updateChars(Fnv1a64.OFFSET_BASIS, text));
+  }
+
       var unit = key.charAt(index);
       hex.toHexDigits(encoded, (byte) (unit >>> 8));
       hex.toHexDigits(encoded, (byte) unit);
@@ -508,8 +523,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     if (sanitized.equals(domId)) {
       return Anchor.named("anchor-" + domId);
     }
-    var hash = Fnv1a64.toBase36Hash(Fnv1a64.updateChars(Fnv1a64.OFFSET_BASIS, domId));
-    return Anchor.named("anchor-" + sanitized + "-" + hash);
+    return Anchor.named("anchor-" + sanitized + "-" + hash(domId));
   }
 
   /// The first named ref of an element, which names the id scopes of the keyed content below it.

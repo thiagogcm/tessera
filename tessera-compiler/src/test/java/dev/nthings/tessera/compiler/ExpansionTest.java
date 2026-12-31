@@ -267,6 +267,37 @@ class ExpansionTest {
   }
 
   @Test
+  @DisplayName("keyed lists under parents whose page ids differ only in punctuation stay apart")
+  void similarParentNamesKeepKeyedIdsApart() {
+    var page =
+        RenderedPage.renderMain(
+            list(List.of("a"), ElementRef.page("café")),
+            list(List.of("a"), ElementRef.page("cafè")),
+            list(List.of("a"), ElementRef.page("caf-")),
+            list(List.of("a"), ElementRef.page("caf")));
+
+    assertThat(page.elements("h2").eachAttr("id")).hasSize(4).doesNotHaveDuplicates();
+  }
+
+  private record Named(String scopeName) implements Scope {
+    @Override
+    public TagElement expand(ViewContext context) {
+      return div().child(p().id(ElementRef.scoped("note")));
+    }
+  }
+
+  @Test
+  @DisplayName("scopes whose names sanitize alike share one numbering")
+  void similarScopeNamesGetDistinctIds() {
+    var page =
+        RenderedPage.renderMain(
+            new Named("metric card"), new Named("metric-card"), new Named("metric-card-"));
+
+    assertThat(page.elements("p").eachAttr("id"))
+        .containsExactly("metric-card-1--note", "metric-card-2--note", "metric-card-3--note");
+  }
+
+  @Test
   @DisplayName("a keyed component keeps its scoped ids when siblings are inserted before it")
   void keyedComponentKeepsScopedIds() {
     Component quiet = _ -> p().id(ElementRef.scoped("note")).text("Quiet");

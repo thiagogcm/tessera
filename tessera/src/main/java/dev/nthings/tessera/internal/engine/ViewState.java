@@ -33,9 +33,9 @@ public final class ViewState implements DiagnosticSink {
   private final Map<String, Location> transitionNames = new HashMap<>();
   private final List<Diagnostic> diagnostics = new ArrayList<>();
 
-  /// Generated ids are numbered per scope id and prefix, so an explicit scope id and a generated
-  /// one in the same namespace share a counter.
-  private record IdCounter(String domId, String prefix) {}
+  /// Generated ids are numbered per scope id and stem, so an explicit scope id and a generated one
+  /// in the same namespace share a counter.
+  private record IdCounter(String domId, String stem) {}
 
   public <T> T value(StateKey<T> key) {
     return AuthoringAccess.get().state(key, values);
@@ -164,8 +164,9 @@ public final class ViewState implements DiagnosticSink {
 
   /// The local id `<prefix>-<n>`, numbered within `scope` so other scopes never shift it.
   String nextId(String prefix, ViewScope scope) {
-    return Identifiers.sanitizeLocalId(
-        prefix + "-" + counters.merge(new IdCounter(scope.domId(), prefix), 1, Integer::sum));
+    // Counted by the sanitized form, since prefixes that sanitize alike give the same ids.
+    var stem = Identifiers.sanitizeLocalId(prefix + "-");
+    return stem + counters.merge(new IdCounter(scope.domId(), stem), 1, Integer::sum);
   }
 
   /// Records `key` at `location`, reporting a name another key already uses.

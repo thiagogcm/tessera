@@ -1,10 +1,12 @@
 package dev.nthings.tessera.showcase.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
@@ -228,5 +230,33 @@ class SearchIT {
 
   private static Locator result(Locator dialog, String title) {
     return dialog.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(title));
+  }
+
+  @BrowserTest
+  @DisplayName("an index that fails to load is requested once each time search opens")
+  void failedIndexIsRequestedOncePerOpening(Session session) {
+    var page = session.open("/fixtures/indexed/");
+    page.evaluate(
+        """
+        () => {
+          window.requests = 0;
+          window.fetch = async () => {
+            window.requests++;
+            return new Response("", { status: 404 });
+          };
+        }
+        """);
+    for (var opening = 1; opening <= 2; opening++) {
+      var dialog = openSearch(session);
+      var query = dialog.getByRole(AriaRole.SEARCHBOX);
+      for (var text : List.of("f", "fa", "fallback")) {
+        query.fill(text);
+        assertThat(query).not().hasAttribute("aria-busy", "true");
+        assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName("Fallback");
+      }
+      assertThat(page.evaluate("window.requests")).isEqualTo(opening);
+      query.press("Escape");
+      assertThat(dialog).isHidden();
+    }
   }
 }

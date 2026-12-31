@@ -84,6 +84,8 @@ class TesseraSearch extends HTMLDialogElement {
   #authored;
   #index;
   #loading = false;
+  // Whether the index failed to load since the dialog opened; opening again retries.
+  #failed = false;
   #results = document.createElement("div");
 
   constructor() {
@@ -100,7 +102,9 @@ class TesseraSearch extends HTMLDialogElement {
       ) this.requestClose();
     });
     this.addEventListener("toggle", (event) => {
-      if (event.newState === "open") this.#filter();
+      if (event.newState !== "open") return;
+      this.#failed = false;
+      this.#filter();
     });
   }
 
@@ -129,6 +133,7 @@ class TesseraSearch extends HTMLDialogElement {
     } finally {
       this.#input.ariaBusy = null;
       this.#loading = false;
+      this.#failed = !this.#index;
       if (this.#index) this.#filter();
     }
   }
@@ -136,7 +141,9 @@ class TesseraSearch extends HTMLDialogElement {
   #filter() {
     const terms = normalize(this.#input.value).trim().split(/\s+/).filter(Boolean);
     const url = this.dataset.searchIndex;
-    if (terms.length && url && !this.#index && !this.#loading) void this.#load(url);
+    if (terms.length && url && !this.#index && !this.#loading && !this.#failed) {
+      void this.#load(url);
+    }
     const indexed = terms.length > 0 && this.#index !== undefined;
     this.#authored ??= Array.from(this.querySelectorAll('[data-search-source="authored"]'), (link) => ({
       link,

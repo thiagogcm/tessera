@@ -1,18 +1,10 @@
-package dev.nthings.tessera.components;
+package dev.nthings.tessera.visualization;
 
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.visualization.BandScale;
-import dev.nthings.tessera.visualization.Interval;
-import dev.nthings.tessera.visualization.LinearScale;
-import dev.nthings.tessera.visualization.PlotFrame;
-import dev.nthings.tessera.visualization.RollingSeries;
-import dev.nthings.tessera.visualization.SeriesMetric;
-import dev.nthings.tessera.visualization.SeriesPlot;
-import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

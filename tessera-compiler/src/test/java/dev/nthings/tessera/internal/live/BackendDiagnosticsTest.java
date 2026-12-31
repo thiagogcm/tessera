@@ -36,7 +36,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @DisplayName("Authoring diagnostics in both backends")
-class AuthoringDiagnosticsTest {
+class BackendDiagnosticsTest {
 
   /// The rules and tags each backend reports for `content`.
   private static void assertBothReport(IntoElement content, String rule, String tag) {

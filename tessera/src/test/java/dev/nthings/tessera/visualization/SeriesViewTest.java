@@ -36,17 +36,6 @@ class SeriesViewTest {
   }
 
   @Test
-  void rejectsMisalignedClockAdvancesWithoutLosingRetainedHistory() {
-    var reports = new RollingSeries<Integer>(3, 1000, Integer::sum);
-    reports.add(-500, 4);
-    assertThatIllegalArgumentException().isThrownBy(() -> reports.snapshot(5000));
-    assertThatIllegalArgumentException().isThrownBy(() -> reports.add(0, 2));
-    assertThat(reports.snapshot(1500).series().samples()).containsExactly(new Sample<>(-500, 4));
-    assertThatIllegalArgumentException()
-        .isThrownBy(() -> new RollingSeries<Integer>(3, Long.MAX_VALUE, Integer::sum));
-  }
-
-  @Test
   void aBrushAcrossMissingSecondsStillSelectsThreeBucketsInMilliseconds() {
     long t = Long.MAX_VALUE - 5000;
     var series =

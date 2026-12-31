@@ -106,7 +106,7 @@ final class ModuleReferences {
   private List<Reference> references() {
     var references = new ArrayList<Reference>();
     for (var index = 0; index < tokens.size(); index++) {
-      if (token(index - 1).is(".")) {
+      if (token(index - 1).is(".") || token(index - 1).is("#")) {
         continue;
       }
       if (token(index).is("import")) {

@@ -242,7 +242,13 @@ class CssValueTest {
     }
     assertThatIllegalArgumentException()
         .isThrownBy(() -> Container.named("inherit", Container.Type.INLINE_SIZE));
-    assertThatIllegalArgumentException().isThrownBy(() -> Keyframes.named("default"));
+    for (var name : List.of("default", "Reverse", "paused", "both", "ease-in")) {
+      assertThatIllegalArgumentException().isThrownBy(() -> Keyframes.named(name));
+    }
+    for (var name : List.of("and", "or", "Not")) {
+      assertThatIllegalArgumentException()
+          .isThrownBy(() -> Container.named(name, Container.Type.INLINE_SIZE));
+    }
     assertThatIllegalArgumentException().isThrownBy(() -> Anchor.named("--x"));
   }
 

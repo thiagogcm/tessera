@@ -2,6 +2,7 @@ package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.internal.foundation.Decimals;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
@@ -18,6 +19,28 @@ import org.jspecify.annotations.Nullable;
 /// wins.
 @CheckReturnValue
 public final class Keyframes {
+
+  /// What the `animation` shorthand reads as another part of the animation, not as its name.
+  private static final Set<String> ANIMATION_KEYWORDS =
+      Set.of(
+          "auto",
+          "ease",
+          "ease-in",
+          "ease-out",
+          "ease-in-out",
+          "linear",
+          "step-start",
+          "step-end",
+          "infinite",
+          "normal",
+          "reverse",
+          "alternate",
+          "alternate-reverse",
+          "backwards",
+          "forwards",
+          "both",
+          "running",
+          "paused");
 
   /// Fades from transparent to opaque.
   public static final Keyframes FADE_IN =
@@ -55,14 +78,15 @@ public final class Keyframes {
   private final String rule;
 
   private Keyframes(String name, SortedMap<Double, String> steps) {
-    CssIdent.requirePlain(name);
+    CssIdent.requirePlain(name, ANIMATION_KEYWORDS);
     this.name = name;
     this.steps = steps;
     this.rule = rule(name, steps);
   }
 
   /// Keyframes named `name`, with no steps yet. Throws IllegalArgumentException if `name` is not a
-  /// CSS identifier, starts with `--`, or is `none`, `default` or a CSS-wide keyword.
+  /// CSS identifier, starts with `--`, or is `none`, `default`, a CSS-wide keyword or a keyword of the
+  /// `animation` shorthand, such as `reverse` or `paused`.
   public static Keyframes named(String name) {
     return new Keyframes(name, new TreeMap<>());
   }

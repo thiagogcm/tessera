@@ -1,5 +1,9 @@
 package dev.nthings.tessera.browser;
 
+import dev.nthings.tessera.browser.event.BrowserEvent;
+import dev.nthings.tessera.browser.event.EventOption;
+import dev.nthings.tessera.browser.event.EventType;
+import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
@@ -7,7 +11,10 @@ import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.engine.Placement;
-import dev.nthings.tessera.visualization.LinkedSelection;
+import dev.nthings.tessera.internal.mount.ControlProperties;
+import dev.nthings.tessera.internal.mount.EventListener;
+import dev.nthings.tessera.internal.mount.LiveBehavior;
+import dev.nthings.tessera.internal.mount.WidgetBinding;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -56,7 +63,8 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
   ///
   /// On an input or textarea, one more [Events#INPUT] event follows the end of an IME composition,
   /// carrying the committed text: browsers dispatch the composition's own last `input` event while
-  /// [ControlState#composing()] is still true.
+  /// [ControlState#composing()][dev.nthings.tessera.browser.event.ControlState#composing()] is
+  /// still true.
   public <E extends BrowserEvent> LiveElement on(
       EventType<E> event, Consumer<E> handler, EventOption... options) {
     return listen(EventListener.of(event, handler, null, options));
@@ -71,31 +79,6 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
   /// it may open a modal dialog.
   public LiveElement onClick(Runnable handler) {
     return on(Events.CLICK, _ -> handler.run());
-  }
-
-  /// Link focus and hover on this mark to other views. Leaves activation and pinned selection to
-  /// the caller. Clear the selection's previews before filtering out interactive marks. Installs
-  /// the pointerenter, pointerleave, pointercancel, focus and blur handlers.
-  public <K> LiveElement highlight(BrowserRoot root, LinkedSelection<K> selection, K key) {
-    Consumer<Runnable> preview =
-        change -> {
-          var before = selection.highlighted();
-          change.run();
-          if (!before.equals(selection.highlighted())) {
-            root.invalidate();
-          }
-        };
-    return on(
-            Events.POINTERENTER,
-            event -> {
-              if (!event.pointerType().equals("touch")) {
-                preview.accept(() -> selection.hover(key));
-              }
-            })
-        .on(Events.POINTERLEAVE, _ -> preview.accept(() -> selection.leave(key)))
-        .on(Events.POINTERCANCEL, _ -> preview.accept(() -> selection.leave(key)))
-        .on(Events.FOCUS, _ -> preview.accept(() -> selection.focus(key)))
-        .on(Events.BLUR, _ -> preview.accept(() -> selection.blur(key)));
   }
 
   /// Binds the current value of a value-editable input, textarea or single select to application

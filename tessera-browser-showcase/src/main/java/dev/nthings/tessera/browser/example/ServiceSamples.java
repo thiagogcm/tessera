@@ -5,10 +5,10 @@ import static dev.nthings.tessera.browser.example.ServiceStyle.linkButton;
 import static dev.nthings.tessera.core.Elements.*;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Events;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
 import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.core.AriaPopup;

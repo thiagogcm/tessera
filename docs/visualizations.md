@@ -178,7 +178,7 @@ For a custom layout, bind your own labelled range inputs with `start(input)` and
 
 ## Coordinate views
 
-Use `LinkedSelection.selected()` for the inspector and `highlighted()` for temporary emphasis. `LiveElement.highlight(root, selection, key)` handles focus and pointer previews. Clear previews before hiding interactive marks. Filter or sort a projection of the series while keeping the original key index for pinned details.
+Use `LinkedSelection.selected()` for the inspector and `highlighted()` for temporary emphasis. `new LinkedMarks<>(root, selection)` handles focus and pointer previews: `bind(mark, key)` returns the live mark. Clear previews before hiding interactive marks. Filter or sort a projection of the series while keeping the original key index for pinned details.
 
 Keep application keys separate from DOM ids. Bind each detail to a scoped `ElementRef`, keep its target mounted, and use ordinary links. Read `BrowserElement.fragmentTarget` on startup and subscribe to `onFragmentChange` in a keyed effect. An SVG tap can use `goToFragment(ref)` to reach the same destination. Use local selection for transient data that another visit cannot restore.
 

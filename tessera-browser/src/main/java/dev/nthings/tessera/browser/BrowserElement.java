@@ -4,10 +4,14 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.CustomProperty;
 import dev.nthings.tessera.css.Keyframes;
+import dev.nthings.tessera.internal.dom.Dom;
+import dev.nthings.tessera.internal.mount.Lifetime;
+import dev.nthings.tessera.internal.mount.MountedRoot;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import org.graalvm.webimage.api.JSObject;
 
 /// One element of a root's committed tree, from [BrowserServices#element(ElementRef)].
@@ -22,14 +26,18 @@ import org.graalvm.webimage.api.JSObject;
 /// Work that continues after the call, such as [#observeSize] or [#play], belongs to the owner of
 /// the services that created this handle; once that owner is gone, starting it does nothing.
 public final class BrowserElement {
-  private final BrowserServices services;
-  private final BrowserRoot root;
+  private final Lifetime lifetime;
+  private final MountedRoot root;
   private final ElementRef element;
 
-  BrowserElement(BrowserServices services, BrowserRoot root, ElementRef element) {
-    this.services = services;
-    this.root = root;
+  BrowserElement(Lifetime lifetime, ElementRef element) {
+    this.lifetime = lifetime;
+    this.root = lifetime.root();
     this.element = element;
+  }
+
+  private Cancellable start(Function<Lifetime.Task, Runnable> work) {
+    return lifetime.start(work)::cancel;
   }
 
   private JSObject node() {
@@ -122,13 +130,13 @@ public final class BrowserElement {
   /// Starts playback of an `<audio>` or `<video>`. `playing` runs once playback has started;
   /// `failed` receives the browser's reason, for example an autoplay policy rejection.
   public void play(Runnable playing, Consumer<String> failed) {
-    services.start(handle -> {
+    start(handle -> {
       Dom.play(
           mediaElement(),
           () -> handle.completeUpdate(playing),
           reason -> handle.completeUpdate(() -> failed.accept(BrowserServices.text(reason))));
       // A play request cannot be withdrawn; cancelling only drops its callbacks.
-      return BrowserServices.NO_CLEANUP;
+      return Lifetime.NO_CLEANUP;
     });
   }
 
@@ -182,7 +190,7 @@ public final class BrowserElement {
   /// available, leaves native history and scrolling intact, and skips removed or repurposed links.
   /// Focus moved elsewhere during traversal takes precedence.
   public Cancellable restoreFragmentFocus() {
-    return services.start(_ -> BrowserServices.releasing(Dom.restoreFragmentFocus(node())));
+    return start(_ -> Lifetime.releasing(Dom.restoreFragmentFocus(node())));
   }
 
   // --- Geometry and visibility -------------------------------------------------------------
@@ -214,9 +222,9 @@ public final class BrowserElement {
   /// disposed. Start in a keyed effect that shares the node's lifetime. A scroll or transform alone
   /// does not trigger a resize. Each notification invalidates the root.
   public Cancellable observeSize(Consumer<Bounds> changed) {
-    return services.start(handle -> {
+    return start(handle -> {
       var node = node();
-      return BrowserServices.releasing(
+      return Lifetime.releasing(
           Dom.observeSize(node, () -> handle.update(() -> changed.accept(measure(node)))));
     });
   }
@@ -235,8 +243,8 @@ public final class BrowserElement {
             root.invalidate();
           }
         };
-    return services.start(handle ->
-        BrowserServices.releasing(Dom.visibleInterval(node(), delay, () -> handle.run(poll))));
+    return start(
+        handle -> Lifetime.releasing(Dom.visibleInterval(node(), delay, () -> handle.run(poll))));
   }
 
   // --- Gestures and feedback ---------------------------------------------------------------
@@ -279,7 +287,7 @@ public final class BrowserElement {
   public Optional<Held> hold() {
     root.requireOpen();
     root.requireOutsideExpansion();
-    return Optional.ofNullable(root.findReference(element)).map(Held::new);
+    return Optional.ofNullable(root.find(element)).map(Held::new);
   }
 
   /// A node held by a gesture, even after a render replaces it. Drop it when the gesture ends.
@@ -314,7 +322,9 @@ public final class BrowserElement {
 
   /// Whether this exact CSS property is transitioning on the committed element itself, including
   /// the delay. Read in [BrowserServices#afterRender] to handle an unchanged value or zero
-  /// duration. As with [TransitionEvent#propertyName], use the longhand the browser reports.
+  /// duration. As with
+  /// [TransitionEvent#propertyName()][dev.nthings.tessera.browser.event.TransitionEvent#propertyName()],
+  /// use the longhand the browser reports.
   public boolean transitioning(Animatable property) {
     return Dom.running(node(), "transitionProperty", property.toCss());
   }

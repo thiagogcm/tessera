@@ -17,6 +17,7 @@ import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.example.BuildRun.Task;
+import dev.nthings.tessera.browser.visualization.LinkedMarks;
 import dev.nthings.tessera.browser.visualization.TimeBrush;
 import dev.nthings.tessera.browser.visualization.TimeControls;
 import dev.nthings.tessera.core.ElementRef;
@@ -70,6 +71,7 @@ final class BuildDemo {
 
   private LiveContent view(LiveContext context) {
     var root = context.root();
+    var marks = new LinkedMarks<>(root, selection);
     var selected = selection.selected();
     var active = selection.highlighted();
     var pinned = run.row(selected);
@@ -84,7 +86,7 @@ final class BuildDemo {
         .child(
             Live.compose(at -> {
               BiFunction<String, TagElement, IntoElement> bind =
-                  (key, link) -> at.place(LiveElement.of(link).highlight(root, selection, key));
+                  (key, link) -> at.place(marks.bind(link, key));
               return Elements.fragment(
                   chart.graph(selected, active, bind),
                   inspector,

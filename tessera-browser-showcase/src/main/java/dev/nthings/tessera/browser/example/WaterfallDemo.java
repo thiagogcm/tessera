@@ -7,6 +7,7 @@ import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.visualization.LinkedMarks;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
@@ -45,6 +46,7 @@ final class WaterfallDemo {
 
   private LiveContent view(LiveContext context) {
     var root = context.root();
+    var marks = new LinkedMarks<>(root, selection);
     var window = navigation.viewport().window();
     var selected = selection.selected();
     var pinned = checkout.trace.find(selected).orElseThrow();
@@ -83,7 +85,7 @@ final class WaterfallDemo {
                     selected,
                     selection.highlighted(),
                     longest,
-                    (key, link) -> at.place(LiveElement.of(link).highlight(root, selection, key)))))
+                    (key, link) -> at.place(marks.bind(link, key)))))
         .child(inspector)
         .child(Live.effect("selection", services -> links.follow(root, services)));
   }

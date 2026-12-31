@@ -58,7 +58,7 @@ The reactor defines four library artifacts, each a JPMS module, plus two showcas
 | `tessera-cli` | `cli.worker` | The process that loads the project or a saved publication and answers one `Request`, on the project's own classpath |
 | `tessera-cli` | `cli.browser` | Inspections and journeys of a compiled site in a real browser |
 | `tessera-cli` | `cli.publication` | Saved publications, with the project inputs and Java sources they came from |
-| `tessera-cli` | `cli.protocol` | `Request`, `Reply` and the packaged files that both processes share |
+| `tessera-cli` | `cli.protocol` | `Request`, `Reply` and `Project`, the `Exchange` that carries them between both processes, and the packaged files |
 | `tessera-showcase`, `tessera-browser-showcase` | Showcase projects | Public-API examples and HTTP-served Playwright integration suites |
 
 Inside `tessera-compiler`, every dependency points down. Definitions and results never know what compiles, writes, or inspects them:

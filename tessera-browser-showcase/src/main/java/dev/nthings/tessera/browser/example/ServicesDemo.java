@@ -77,19 +77,16 @@ final class ServicesDemo {
                   status = "selection " + selection.start() + "-" + selection.end();
                 })),
             Ui.button("Show the end", () -> services.element(end).scrollIntoView()),
-            Ui.button(
+            latest(
                 "Copy draft",
-                () ->
-                    feedback
-                        .get()
-                        .replace(copy ->
-                            copy.copyText(
-                                draftText,
-                                () -> {
-                                  status = "copied";
-                                  copy.timeout(Duration.ofSeconds(4), () -> status = "idle");
-                                },
-                                reason -> status = "not copied: " + reason))),
+                copy ->
+                    copy.copyText(
+                        draftText,
+                        () -> {
+                          status = "copied";
+                          copy.timeout(Duration.ofSeconds(4), () -> status = "idle");
+                        },
+                        reason -> status = "not copied: " + reason)),
             LiveElement.of(Elements.button().id(opener).text("Open services dialog"))
                 .onClick(() -> services.element(dialog).showModal())
                 .key("opener-" + generation),
@@ -141,35 +138,18 @@ final class ServicesDemo {
                 root.update(() ->
                     services.timeout(
                         Duration.ofSeconds(5), () -> services.element(confirm).showModal()))),
-            Ui.button(
+            latest(
                 "Load greeting",
-                () ->
-                    feedback
-                        .get()
-                        .replace(load ->
-                            load.fetchText(
-                                "/greeting.txt", result -> status = formatFetch(result)))),
-            Ui.button(
+                load -> load.fetchText("/greeting.txt", result -> status = formatFetch(result))),
+            latest(
                 "Load missing page",
-                () ->
-                    feedback
-                        .get()
-                        .replace(load ->
-                            load.fetchText("/missing", result -> status = formatFetch(result)))),
-            Ui.button(
+                load -> load.fetchText("/missing", result -> status = formatFetch(result))),
+            latest(
                 "Load bytes",
-                () ->
-                    feedback
-                        .get()
-                        .replace(load ->
-                            load.fetchBytes("/bytes.bin", result -> status = formatFetch(result)))),
-            Ui.button(
+                load -> load.fetchBytes("/bytes.bin", result -> status = formatFetch(result))),
+            latest(
                 "Load missing bytes",
-                () ->
-                    feedback
-                        .get()
-                        .replace(load ->
-                            load.fetchBytes("/missing", result -> status = formatFetch(result)))),
+                load -> load.fetchBytes("/missing", result -> status = formatFetch(result))),
             Ui.button("Close services root", root::close))
         .child(Live.effect("feedback", feedback))
         .child(width)
@@ -180,6 +160,11 @@ final class ServicesDemo {
                 .scrollMarginBlockEnd(CssLength.rem(2))
                 .text("The end of the services"))
         .child(Elements.div().blockSize(CssLength.dvh(50)));
+  }
+
+  /// A button whose work replaces the request, copy or timer that another one started.
+  private LiveElement latest(String label, Effect work) {
+    return Ui.button(label, () -> feedback.get().replace(work));
   }
 
   private static String formatFetch(FetchResult<?> result) {

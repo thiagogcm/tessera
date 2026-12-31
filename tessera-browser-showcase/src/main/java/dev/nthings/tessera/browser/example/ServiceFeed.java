@@ -106,6 +106,10 @@ final class ServiceFeed {
     return Report.summarize(checkouts);
   }
 
+  static String errors(int count) {
+    return count + (count == 1 ? " error" : " errors");
+  }
+
   static String clock(long tick) {
     return two(tick / 60) + ":" + two(tick % 60);
   }

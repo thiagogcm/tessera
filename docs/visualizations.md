@@ -365,7 +365,7 @@ fixed and a tick without a latency estimate breaks the line. The [portable consu
 shows the complete aggregation. Try `tessera api "cross filtering"` followed by
 `tessera examples check checkouts`.
 
-The [live filters](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceFilters.java) compute matching reports and facet counts once per snapshot or filter change. They flatten filtered rows for pagination only when the list opens. Opening a page of results pauses the feed. The cursor can then move without scanning every checkout. The [simulator](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceFeed.java) caps each batch below 240 checkouts. A pin retains one selected report independently of the rolling minute.
+The [live filters](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceFilters.java) compute matching reports and facet counts once per snapshot or filter change. The [checkout list](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceCheckouts.java) flattens filtered rows for pagination only when it opens. Opening a page of results pauses the feed. The cursor can then move without scanning every checkout. The [simulator](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceFeed.java) caps each batch below 240 checkouts. A pin retains one selected report independently of the rolling minute.
 
 ### Count the requests inside a range
 

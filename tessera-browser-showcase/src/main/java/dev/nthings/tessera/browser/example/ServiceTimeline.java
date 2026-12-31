@@ -1,7 +1,7 @@
 package dev.nthings.tessera.browser.example;
 
-import static dev.nthings.tessera.browser.example.ServiceChart.*;
 import static dev.nthings.tessera.browser.example.ServiceFeed.clock;
+import static dev.nthings.tessera.browser.example.ServiceStyle.*;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
@@ -21,9 +21,7 @@ import java.util.stream.Collectors;
 /// The simulator records one burst and an independent deployment per minute. These describe the
 /// whole service even when an operator filters the displayed requests.
 final class ServiceTimeline {
-  private record Note(String label, String source) {}
-
-  private final List<Interval<Note>> events = new ArrayList<>();
+  private final List<Interval<String>> events = new ArrayList<>();
 
   ServiceTimeline(TimeWindow window) {
     for (long start = window.start() / 60 * 60; start <= window.end(); start += 60) {
@@ -31,16 +29,10 @@ final class ServiceTimeline {
       var rollout = start + 36;
       events.add(
           new Interval<>(
-              "burst-" + start,
-              spike.start(),
-              spike.end(),
-              new Note("Latency spike", "Load simulator")));
+              "burst-" + start, spike.start(), spike.end(), "Latency spike · Load simulator"));
       events.add(
           new Interval<>(
-              "rollout-" + start,
-              rollout,
-              rollout,
-              new Note("Checkout rollout", "Deployment log")));
+              "rollout-" + start, rollout, rollout, "Checkout rollout · Deployment log"));
     }
     // A span touching an edge has no painted area, but the endpoint is a reported second.
     events.removeIf(event -> event.end() < window.start() || event.start() > window.end());
@@ -56,12 +48,12 @@ final class ServiceTimeline {
         : Optional.empty();
   }
 
-  private static String describe(Interval<Note> event) {
+  private static String describe(Interval<String> event) {
     String time = clock(event.start());
     if (event.duration() > 0) {
       time += "–" + clock(event.end());
     }
-    return time + " · " + event.value().label() + " · " + event.value().source();
+    return time + " · " + event.value();
   }
 
   TagElement marks(TimePlot plot) {

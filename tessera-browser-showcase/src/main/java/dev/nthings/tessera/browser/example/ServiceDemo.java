@@ -1,7 +1,8 @@
 package dev.nthings.tessera.browser.example;
 
-import static dev.nthings.tessera.browser.example.ServiceChart.*;
+import static dev.nthings.tessera.browser.example.ServiceChart.card;
 import static dev.nthings.tessera.browser.example.ServiceFeed.clock;
+import static dev.nthings.tessera.browser.example.ServiceStyle.*;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
@@ -17,14 +18,11 @@ import dev.nthings.tessera.browser.visualization.TimeControls;
 import dev.nthings.tessera.browser.visualization.TimeCursor;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.GridTrack;
-import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.PlotFrame;
@@ -34,7 +32,6 @@ import dev.nthings.tessera.visualization.TimeSeries.Aligned;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 import java.util.Optional;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -43,15 +40,16 @@ final class ServiceDemo {
   private final LiveSeries<Report> live = new LiveSeries<>(new ServiceFeed()::read);
   private final SeriesView<Report> view = live.view();
   private final TimeCursor cursor = live.cursor();
-  private final ServiceFilters filters = new ServiceFilters(view, cursor);
+  private final ServiceFilters filters = new ServiceFilters(live);
   private final SeriesOverview<Report> overview =
       new SeriesOverview<>(view, 15, MINT, ServiceFeed::clock, ServiceChart::overview);
   private final ElementRef panel = ElementRef.scoped("charts");
   private final ElementRef latency = ElementRef.scoped("latency");
   private final ElementRef requests = ElementRef.scoped("requests");
   private final ElementRef density = ElementRef.scoped("request-latencies");
-  private final ServiceInspector inspector = new ServiceInspector(view, filters, cursor);
-  private final ServiceSamples samples = new ServiceSamples();
+  private final ServiceInspector inspector = new ServiceInspector(live, filters);
+  private final ServiceCheckouts checkouts = new ServiceCheckouts(view, filters, inspector);
+  private final ServiceSamples samples = new ServiceSamples(live, inspector);
   private @Nullable ServiceChart prepared;
 
   static BrowserRoot mount(String host) {
@@ -110,8 +108,7 @@ final class ServiceDemo {
         LiveElement.of(panel())
             .child(
                 Live.compose(at -> {
-                  BiFunction<TagElement, Runnable, IntoElement> action =
-                      (tag, run) -> at.place(LiveElement.of(tag).onClick(root.update(run)));
+                  var bind = new Bindings(root, at);
                   var plots =
                       cursor
                           .link(
@@ -134,14 +131,14 @@ final class ServiceDemo {
                   var header =
                       title(view.following() ? "Live" : "Paused")
                           .child(
-                              action.apply(
-                                  control(view.following() ? "Pause" : "Follow live", true),
+                              bind.button(
+                                  primary(view.following() ? "Pause" : "Follow live"),
                                   this::toggle));
                   return fragment(
                       header,
-                      navigation(time, at, action),
-                      range(time, at),
-                      filters.controls(at, action),
+                      navigation(time, bind),
+                      range(time, bind),
+                      filters.controls(bind),
                       chart.totals,
                       chart.comparison,
                       chart.timeline.key(),
@@ -163,72 +160,29 @@ final class ServiceDemo {
                           position,
                           pinned,
                           plots.plot(density, chart.distribution.heat, chart::heatReading),
-                          (bucket, value) -> {
-                            if (bucket.count() == 0) {
-                              return value;
-                            }
-                            var report = position.orElseThrow().value().current().orElseThrow();
-                            var band = bucket.band();
-                            var name =
-                                "Inspect "
-                                    + ServiceDistribution.label(band)
-                                    + " at "
-                                    + clock(report.time())
-                                    + ", "
-                                    + bucket.count()
-                                    + (bucket.count() == 1 ? " request" : " requests");
-                            return at.place(
-                                inspector.trigger(
-                                    root,
-                                    linkButton(value)
-                                        .ariaLabel(name)
-                                        .blockSize(px(24))
-                                        .inlineSize(pct(100)),
-                                    report,
-                                    band,
-                                    null));
-                          },
-                          (bucket, bar) -> filters.band(bucket, bar, action)),
-                      detail(chart, action),
+                          (bucket, count) ->
+                              inspector.count(
+                                  bind,
+                                  position.orElseThrow().value().current().orElseThrow(),
+                                  bucket,
+                                  count),
+                          (bucket, bar) -> filters.band(bind, bucket, bar)),
+                      detail(chart, bind),
                       small(
                               "Arrows pause live updates to inspect seconds. Tab keeps your place across charts. Enter pins a second. Escape clears the cursor. Click or tap to keep the counts at a second. Choose a count to inspect the requests.")
                           .textColor(DIM),
                       note(),
-                      filters.checkouts(
-                          action,
-                          checkout ->
-                              at.place(
-                                  inspector.trigger(
-                                      root,
-                                      linkButton(text(checkout.id()))
-                                          .ariaLabel("Open checkout " + checkout.id()),
-                                      data.series().at(checkout.second()).orElseThrow(),
-                                      null,
-                                      checkout.id()))),
-                      at.place(samples.render(root, chart, view, cursor, inspector)),
-                      at.place(inspector.dialog(root, panel)));
+                      checkouts.render(bind),
+                      bind.place(samples.render(root, chart)),
+                      bind.place(inspector.dialog(root, panel)));
                 }));
     return tree.child(live.watch("feed", panel, Duration.ofSeconds(1), overview::dragging));
   }
 
-  static TagElement linkButton(IntoElement content) {
-    return button(content)
-        .attr("type", "button")
-        .cursor(Cursor.POINTER)
-        .fontInherit()
-        .bg(PANEL)
-        .textColor(MINT)
-        .border(Border.hairline(GRID))
-        .rounded(px(4))
-        .underline()
-        .p(px(2))
-        .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), INK)));
-  }
-
-  private IntoElement range(TimeControls time, Placer<LiveContent> at) {
+  private IntoElement range(TimeControls time, Bindings bind) {
     return div(
-            div(at.place(overview)).fontSize(px(11)).textColor(DIM),
-            div(at.place(time.endpoints("Start", "End"))).accentColor(MINT).fontSize(px(14)),
+            div(bind.place(overview)).fontSize(px(11)).textColor(DIM),
+            div(bind.place(time.endpoints("Start", "End"))).accentColor(MINT).fontSize(px(14)),
             small(
                     "Overview of all checkouts · 60 seconds retained. Drag to select seconds or tap to center. Use + and − to zoom, arrows to pan, Home to reset and Escape to cancel.")
                 .textColor(DIM))
@@ -237,8 +191,7 @@ final class ServiceDemo {
         .minInlineSize(zero());
   }
 
-  private IntoElement detail(
-      ServiceChart chart, BiFunction<TagElement, Runnable, IntoElement> action) {
+  private IntoElement detail(ServiceChart chart, Bindings bind) {
     var row = row();
     var pinned = filters.pinned();
     if (pinned.isPresent()) {
@@ -255,8 +208,8 @@ final class ServiceDemo {
       row.child(inspection(pin, title));
       if ((outside || !filters.sameFilters()) && !expired) {
         row.child(
-            action.apply(
-                control("Reveal pin", false),
+            bind.button(
+                control("Reveal pin"),
                 () -> {
                   filters.restorePin();
                   if (outside) {
@@ -264,11 +217,11 @@ final class ServiceDemo {
                   }
                 }));
       }
-      row.child(action.apply(control("Clear pin", false), filters::unpin));
+      row.child(bind.button(control("Clear pin"), filters::unpin));
     } else {
       chart.peak.ifPresent(peak ->
           row.child(inspection(peak, "Peak p95"))
-              .child(action.apply(control("Pin peak", false), () -> filters.pin(peak))));
+              .child(bind.button(control("Pin peak"), () -> filters.pin(peak))));
     }
     return row;
   }
@@ -276,7 +229,7 @@ final class ServiceDemo {
   private void toggle() {
     live.toggle();
     if (view.following()) {
-      filters.collapse();
+      checkouts.collapse();
     }
   }
 
@@ -302,25 +255,22 @@ final class ServiceDemo {
     return row()
         .child(
             div(
-                ServiceChart.label("SERVICE MONITOR   /   SIMULATED"),
+                kicker("SERVICE MONITOR   /   SIMULATED"),
                 h1("Checkout").my(px(2)).fontSize(px(29))))
         .child(
             row()
                 .child(strong(status).textColor(status.equals("Paused") ? GOLD : MINT))
-                .child(ServiceChart.label(clock(view.viewport().domain().end()))));
+                .child(kicker(clock(view.viewport().domain().end()))));
   }
 
-  private TagElement navigation(
-      TimeControls time,
-      Placer<LiveContent> at,
-      BiFunction<TagElement, Runnable, IntoElement> action) {
+  private TagElement navigation(TimeControls time, Bindings bind) {
     var zoom = row();
     for (int n : new int[] {60, 30, 15}) {
       var button =
-          control(n + " s", false)
+          control(n + " s")
               .on(State.PRESSED, s -> s.bg(MINT).textColor(BASE).border(Border.hairline(MINT)));
       zoom.child(
-          at.place(
+          bind.place(
               time.preset(
                   button,
                   n,
@@ -333,8 +283,8 @@ final class ServiceDemo {
     }
     var spike = ServiceTimeline.comparableSpike(view.viewport().domain());
     zoom.child(
-        action.apply(
-            control(spike.isPresent() ? "Compare spike" : "Compare latest 15 s", false),
+        bind.button(
+            control(spike.isPresent() ? "Compare spike" : "Compare latest 15 s"),
             () -> {
               var current = view.viewport();
               if (spike.isPresent()) {
@@ -346,29 +296,18 @@ final class ServiceDemo {
             }));
     var pan = row();
     for (int direction : new int[] {-1, 1}) {
-      var button =
-          control(direction < 0 ? "Earlier" : "Later", false)
-              .on(State.DISABLED, s -> s.opacity(.5).cursor(Cursor.DEFAULT));
-      pan.child(at.place(time.panBuckets(button, direction * 5L)));
+      var button = control(direction < 0 ? "Earlier" : "Later");
+      pan.child(bind.place(time.panBuckets(button, direction * 5L)));
     }
     return row().child(zoom).child(pan);
   }
 
-  static TagElement control(String text, boolean selected) {
-    return button(text)
-        .attr("type", "button")
-        .fontInherit()
-        .fontSize(px(14))
-        .fontWeight(600)
-        .cursor(Cursor.POINTER)
-        .rounded(px(8))
-        .px(px(13))
-        .py(px(8))
-        .border(Border.hairline(selected ? MINT : GRID))
-        .bg(selected ? MINT : PANEL)
-        .textColor(selected ? BASE : INK)
-        .on(State.HOVER, s -> s.bg(selected ? INK : GRID))
-        .on(Media.FORCED_COLORS, s -> s.underline());
+  private static TagElement primary(String text) {
+    return control(text)
+        .border(Border.hairline(MINT))
+        .bg(MINT)
+        .textColor(BASE)
+        .on(State.HOVER, s -> s.bg(INK));
   }
 
   private static TagElement readout(ServiceChart chart, Optional<Sample<Aligned<Report>>> active) {
@@ -384,10 +323,7 @@ final class ServiceDemo {
 
   private static TagElement readout(Sample<Report> active) {
     var sample = active.value();
-    var reading =
-        row()
-            .attr("class", "reading")
-            .child(ServiceChart.label("SAMPLE   " + clock(active.time())).textColor(INK));
+    var reading = row().child(kicker("SAMPLE   " + clock(active.time())).textColor(INK));
     if (!sample.hasMatches()) {
       return reading.child(small("No matching requests this second").textColor(DIM));
     }
@@ -401,16 +337,14 @@ final class ServiceDemo {
                         + " ms")
                 .textColor(DIM))
         .child(
-            small(sample.failed() == 1 ? "1 error" : sample.failed() + " errors")
-                .textColor(sample.failed() == 0 ? DIM : RED));
+            small(ServiceFeed.errors(sample.failed())).textColor(sample.failed() == 0 ? DIM : RED));
   }
 
   private static TagElement inspection(Sample<Report> point, String mode) {
     var report = point.value();
     var checkout = report.slowest();
     return div(
-            ServiceChart.label(
-                    mode + "   /   " + clock(point.time()) + "   /   p95 " + report.p95() + " ms")
+            kicker(mode + "   /   " + clock(point.time()) + "   /   p95 " + report.p95() + " ms")
                 .textColor(MINT),
             div(
                     strong(checkout.service() + " · " + checkout.millis() + " ms"),

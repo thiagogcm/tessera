@@ -3,6 +3,7 @@ package dev.nthings.tessera.document;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.document.MountAttributes;
@@ -19,13 +20,16 @@ public final class Documents {
     return new DocumentTree(node);
   }
 
-  /// Creates a node for pre-sanitized HTML or inline SVG, emitted verbatim without escaping,
-  /// parsing or validation. Ids, links and ARIA inside it are not checked by `duplicate-id`,
-  /// `missing-fragment`, site link validation or the accessibility rules, so never pass
-  /// user-controlled text. Browser roots do not accept raw HTML.
+  /// Creates a node for pre-sanitized HTML or inline SVG, emitted without escaping, so never pass
+  /// user-controlled text. Its links are checked and published like those of elements, and its ids
+  /// are fragment targets. No other rule reads it, such as `duplicate-id` or the accessibility
+  /// rules. Browser roots do not accept raw HTML.
   public static Content rawHtml(String trustedHtml) {
     return place(
-        new DocumentTree.Leaf(new DocumentPayload.Html(trustedHtml), !trustedHtml.isBlank()));
+        new DocumentTree.Leaf(
+            new DocumentPayload.Html(trustedHtml),
+            !trustedHtml.isBlank(),
+            SourceProvenance.capture()));
   }
 
   /// Creates a `<script>` element of `type`, such as `module` or `speculationrules`, whose body is
@@ -37,7 +41,7 @@ public final class Documents {
     if (type.isBlank()) {
       throw new IllegalArgumentException("A script type must not be blank");
     }
-    return place(new DocumentTree.Leaf(new DocumentPayload.Script(type, source), false));
+    return place(new DocumentTree.Leaf(new DocumentPayload.Script(type, source), false, null));
   }
 
   /// Moves `child` to the end of `<body>` at priority 0, for content that cannot sit in its

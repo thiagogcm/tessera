@@ -113,7 +113,8 @@ var site =
 
 The compiler publishes the link as `/project/guide/`. It adds the path to URLs in attributes, typed CSS images, fonts, script modules, workers, browser bundles, search results, speculation rules and redirect targets. To move the site to its own domain, change the base URL. Path segments use letters, digits and `_~.-`. A link that already includes the path reports `missing-route-or-asset`.
 
-- Raw HTML, CSS text passed to `stylesheet(...)`, script sources and the contents of assets are published as written. Use relative URLs there. A script can also read `document.documentElement.dataset.basePath`, which is absent without a path.
+- URLs in the attributes of [raw HTML](documents.md#placement-order-and-trust-boundaries) follow the same rule.
+- CSS text passed to `stylesheet(...)`, script sources and the contents of assets are published as written. Use relative URLs there. A script can also read `document.documentElement.dataset.basePath`, which is absent without a path.
 - [Live views](browser-rendering.md) write links and call `fetchText("/greeting.txt", ...)` from the site root too.
 - Files are written without the path. Upload the contents of `target/site` as the project's site. GitHub Pages reads neither `_headers` nor `_redirects`.
 - The preview answers under the same path, such as `http://localhost:8080/project/`, so a URL that misses it fails there as it does on the host.
@@ -479,7 +480,7 @@ See `tessera examples show site` for an application with an optional font direct
 
 ## Write links as browser URLs
 
-Site validation resolves local URLs in `href`, `src`, `poster`, `action`, `formaction`, `srcset` and `imagesrcset` against the source route's public `documentUri()`.
+Site validation resolves local URLs in `href`, `src`, `poster`, `action`, `formaction`, `srcset` and `imagesrcset`, also in raw HTML, against the source route's public `documentUri()`.
 
 - Query strings remain in output but are ignored during target lookup.
 - Percent-encoded paths and fragments are decoded for comparison (`+` in a fragment stays `+`).

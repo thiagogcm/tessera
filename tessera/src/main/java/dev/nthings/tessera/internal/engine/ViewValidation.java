@@ -8,6 +8,7 @@ import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.diagnostic.Spelling;
+import dev.nthings.tessera.internal.engine.LinkedNode.RawTag;
 import dev.nthings.tessera.internal.engine.LinkedNode.Tag;
 import dev.nthings.tessera.internal.engine.LinkedNode.Text;
 import java.net.URI;
@@ -49,6 +50,10 @@ public final class ViewValidation {
 
   final Map<String, Tag<?>> elementsById = new HashMap<>();
   final Set<String> labelledControlIds = new HashSet<>();
+
+  /// The ids of trusted HTML, and the names of its anchors, which a fragment can also target.
+  private final Set<String> rawTargets = new HashSet<>();
+
   private final Map<String, Location> links = new LinkedHashMap<>();
   final boolean document;
   private final DiagnosticSink reporter;
@@ -65,38 +70,53 @@ public final class ViewValidation {
 
   /// Checks a whole document: the shared rules, and those a mounted root, which shares its page
   /// with host content, does not have: literal fragment targets, landmark names and heading order.
-  /// Returns the first location of each outgoing URL.
-  public static Map<String, Location> checkDocument(
+  public static DocumentLinks checkDocument(
       List<? extends LinkedNode<?>> body,
       List<? extends LinkedNode<?>> head,
       DiagnosticSink reporter) {
     var validation = new ViewValidation(true, reporter);
     validation.check(body, head);
-    return Collections.unmodifiableMap(validation.links);
+    return new DocumentLinks(validation.links, validation.rawTargets);
+  }
+
+  /// What a document needs for checks across pages: the first location of each URL in `outgoing`,
+  /// and the fragments that only its trusted HTML answers.
+  public record DocumentLinks(Map<String, Location> outgoing, Set<String> rawTargets) {
+    public DocumentLinks {
+      outgoing = Collections.unmodifiableMap(outgoing);
+      rawTargets = Collections.unmodifiableSet(rawTargets);
+    }
   }
 
   private void check(List<? extends LinkedNode<?>> body, List<? extends LinkedNode<?>> head) {
     // Labels, commands and fragments can point ahead. Index the whole tree before checking
     // links, retaining only the elements with attributes for the second pass.
     var attributed = new ArrayList<Tag<?>>();
-    index(body, attributed);
-    index(head, attributed);
+    var raw = new ArrayList<RawTag>();
+    index(body, attributed, raw);
+    index(head, attributed, raw);
     attributed.forEach(this::checkTag);
+    raw.forEach(this::checkTag);
     NestingRules.check(body, document, reporter);
     AccessibilityRules.check(body, this);
   }
 
-  private void index(List<? extends LinkedNode<?>> nodes, List<Tag<?>> attributed) {
+  private void index(
+      List<? extends LinkedNode<?>> nodes, List<Tag<?>> attributed, List<RawTag> raw) {
     for (var node : nodes) {
       switch (node) {
-        case Text<?> _, LinkedNode.Special<?> _ -> {}
-        case LinkedNode.Group<?> group -> index(group.children(), attributed);
+        case Text<?> _ -> {}
+        case LinkedNode.Special<?> special -> {
+          special.rawTags().forEach(this::index);
+          raw.addAll(special.rawTags());
+        }
+        case LinkedNode.Group<?> group -> index(group.children(), attributed, raw);
         case Tag<?> tag -> {
           if (!tag.attributes().isEmpty()) {
             index(tag);
             attributed.add(tag);
           }
-          index(tag.children(), attributed);
+          index(tag.children(), attributed, raw);
         }
       }
     }
@@ -113,18 +133,56 @@ public final class ViewValidation {
     }
   }
 
+  private void index(RawTag tag) {
+    var attributes = tag.attributes();
+    var id = attributes.get("id");
+    if (id != null) {
+      rawTargets.add(id);
+    }
+    var name = attributes.get("name");
+    if (name != null && tag.name().equals("a")) {
+      rawTargets.add(name);
+    }
+    var labelled = attributes.get("for");
+    if (labelled != null && tag.name().equals("label")) {
+      labelledControlIds.add(labelled);
+    }
+  }
+
+  /// Checks the links of trusted HTML. Its author may run scripts from it, and may leave the URLs
+  /// of other origins as loose as browsers take them.
+  private void checkTag(RawTag tag) {
+    tag.attributes()
+        .forEach((name, value) -> {
+          var urls =
+              UrlAttributes.isSourceSet(name)
+                  ? UrlAttributes.candidates(value).stream()
+                      .map(UrlAttributes.Candidate::url)
+                      .toList()
+                  : LINK_ATTRIBUTES.contains(name) && !value.isBlank()
+                      ? List.of(value.strip())
+                      : List.<String>of();
+          for (var url : urls) {
+            var elsewhere = !scheme(url).isEmpty() || url.startsWith("//");
+            if (!elsewhere || isUri(url)) {
+              checkLink(tag.location(), tag.name().equals("a"), name, url);
+            }
+          }
+        });
+  }
+
   private void checkTag(Tag<?> tag) {
     tag.attributes()
         .forEach((name, value) -> {
           if (UrlAttributes.isSourceSet(name)) {
             for (var candidate : UrlAttributes.candidates(value)) {
               checkScheme(tag, name, candidate.url());
-              checkLink(tag, name, candidate.url());
+              checkLink(tag.location(), tag.tag() == HtmlTag.A, name, candidate.url());
             }
           } else if (TagData.URL_ATTRIBUTES.contains(name) && !value.isBlank()) {
             checkScheme(tag, name, value);
             if (LINK_ATTRIBUTES.contains(name)) {
-              checkLink(tag, name, value);
+              checkLink(tag.location(), tag.tag() == HtmlTag.A, name, value);
             }
           }
         });
@@ -134,28 +192,38 @@ public final class ViewValidation {
     }
   }
 
-  private void checkLink(Tag<?> tag, String attribute, String url) {
+  private static boolean isUri(String url) {
+    try {
+      new URI(url);
+      return true;
+    } catch (URISyntaxException invalid) {
+      return false;
+    }
+  }
+
+  private void checkLink(Location location, boolean anchor, String attribute, String url) {
     URI reference;
     try {
       reference = new URI(url);
     } catch (URISyntaxException invalid) {
       report(
-          tag.location(),
+          location,
           "invalid-url",
           "Attribute " + attribute + "=\"" + url + "\" is not a valid URI: " + invalid.getReason(),
           "Correct the URL syntax and percent-encode spaces and literal percent signs.");
       return;
     }
-    links.putIfAbsent(url, tag.location());
+    links.putIfAbsent(url, location);
     if (document
-        && tag.tag() == HtmlTag.A
+        && anchor
         && url.length() > 1
         && url.startsWith("#")
         && reference.getFragment() != null
         && !elementsById.containsKey(reference.getFragment())
+        && !rawTargets.contains(reference.getFragment())
         && !"top".equalsIgnoreCase(reference.getFragment())) {
       report(
-          tag.location(),
+          location,
           "missing-fragment",
           "Anchor link href=\"" + url + "\" references a non-existent fragment ID in the document",
           "Use the target element's ElementRef, or correct the fragment to match an existing ID."
@@ -318,6 +386,9 @@ public final class ViewValidation {
 
   private void checkCommand(Tag<?> source, String targetId) {
     var target = elementsById.get(targetId);
+    if (target == null && rawTargets.contains(targetId)) {
+      return;
+    }
     if (target == null) {
       report(
           source.location(),

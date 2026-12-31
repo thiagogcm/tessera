@@ -636,6 +636,27 @@ class MarkdownTest {
     }
 
     @Test
+    @DisplayName("links to its anchors, and reports its broken links at their position")
+    void checksLinksInHtml() {
+      var dom = render("See [the setup](#setup).\n\n<a name=\"setup\"></a>\n\nInstall it.");
+      assertThat(first(dom, "main > p a").attr("href")).isEqualTo("#setup");
+
+      var body =
+          MARKDOWN
+              .parse("guide.md", "Intro.\n\n<p align=\"center\"><img src=\"/gone.png\"></p>")
+              .body();
+      var site = SiteDefinition.of(SiteRoute.of("/", "Home", inMain(body)));
+      var failure =
+          assertThatExceptionOfType(CompilationException.class)
+              .isThrownBy(() -> Compiler.forSite().compile(site))
+              .actual();
+      assertThat(failure.diagnostics())
+          .extracting(d -> d.rule(), d -> d.location().tag(), d -> d.location().source())
+          .containsExactly(
+              tuple("missing-route-or-asset", "img", SourceLocation.diagnostic("guide.md", 3, 1)));
+    }
+
+    @Test
     @DisplayName("places raw HTML, footnotes and rendered fences inside headings and alerts")
     void placesDocumentContentInComponents() {
       var markdown = MARKDOWN.withFence("raw", fence -> Documents.rawHtml(fence.code()));

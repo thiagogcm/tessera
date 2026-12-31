@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.el;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
+import static dev.nthings.tessera.document.Documents.rawHtml;
 import static dev.nthings.tessera.document.Documents.wasmMount;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -101,7 +102,12 @@ class BasePathTest {
     var guide =
         Elements.fragment(
             SocialMeta.of("Guide").withImage("/og.png"),
-            main(p("Guide")),
+            main(
+                p("Guide"),
+                rawHtml(
+                    "<a href='/#local'>Plot</a><a href=&#47;guide/?by=o&#39;neil&copy=2>Guide</a>"
+                        + "<a href='/&#x2f;cdn.example/?a=1&b=2'>CDN</a><img alt=\"\" src=/small.png"
+                        + " srcset=\"/small.png 1x, /large.png 2x\">")),
             wasmMount(
                 "chart",
                 "chart",
@@ -167,7 +173,7 @@ class BasePathTest {
 
     var local =
         urls(page).stream()
-            .filter(url -> !url.startsWith("https:") && !url.startsWith("#"))
+            .filter(url -> !url.matches("(https:|//|#).*"))
             .filter(url -> !url.equals("guide/"))
             .toList();
     assertThat(local).hasSizeGreaterThan(4).allSatisfy(url -> assertPublished(site, url));
@@ -186,6 +192,15 @@ class BasePathTest {
             "#local",
             "https://user.example/other/",
             "https://cdn.example/file.js");
+  }
+
+  @Test
+  @DisplayName("URLs in raw HTML gain the path by what their character references stand for")
+  void publishesEncodedRawUrls() {
+    assertThat(RenderedPage.of(site, "/guide").elements("main a"))
+        .extracting(link -> link.attr("href"))
+        .containsExactly(
+            "/project/#local", "/project/guide/?by=o'neil&copy=2", "//cdn.example/?a=1&b=2");
   }
 
   @ParameterizedTest

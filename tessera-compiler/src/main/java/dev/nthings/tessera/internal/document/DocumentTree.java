@@ -2,6 +2,7 @@ package dev.nthings.tessera.internal.document;
 
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.WasmActivation;
@@ -10,6 +11,7 @@ import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.engine.Placement;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /// Content that only the static compiler lowers, as the shared tree carries it.
 public record DocumentTree(Placement<DocumentContext, DocumentPayload> node)
@@ -38,8 +40,10 @@ public record DocumentTree(Placement<DocumentContext, DocumentPayload> node)
   /// The placements only the static compiler lowers.
   public sealed interface Special extends Placement.Extension<DocumentContext, DocumentPayload> {}
 
-  /// Content with no element of its own. `readable` tells whether it supplies readable text.
-  public record Leaf(DocumentPayload payload, boolean readable) implements Special {
+  /// Content with no element of its own. `readable` tells whether it supplies readable text, and
+  /// `source` where it was created, if known.
+  public record Leaf(DocumentPayload payload, boolean readable, @Nullable SourceLocation source)
+      implements Special {
     @Override
     public String describe() {
       return payload instanceof DocumentPayload.Script ? "A script element" : "Raw HTML";

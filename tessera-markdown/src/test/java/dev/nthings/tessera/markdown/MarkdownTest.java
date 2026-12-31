@@ -353,6 +353,15 @@ class MarkdownTest {
     }
 
     @Test
+    @DisplayName("an image without alternative text is decorative")
+    void marksDecorativeImages() {
+      var image = first(render("![](wave.png){width=64 height=8}"), "img");
+
+      assertThat(image.attr("alt")).isEmpty();
+      assertThat(image.attr("role")).isEqualTo("presentation");
+    }
+
+    @Test
     @DisplayName("reports images without a source or with a size that is not in pixels")
     void rejectsUnusableImages() {
       var body = MARKDOWN.parse("page.md", "![Logo]()\n\n![Chart](a.png){width=50%}").body();

@@ -17,7 +17,9 @@ import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TableLayout;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -242,7 +244,17 @@ public final class DataTable extends BuiltinScope<DataTable> {
 
   private TagElement table(Map<Integer, Element> controls) {
     var captionRef = ElementRef.scoped("caption");
-    var references = new HashMap<Anchor, ElementRef>();
+    var references = new IdentityHashMap<Anchor, ElementRef>();
+    var cardLabels =
+        stackBelow == null
+            ? List.<TagElement>of()
+            : grid.firstRow().stream()
+                .map(head ->
+                    Elements.span()
+                        .attr("class", "table-cell-label")
+                        .ariaHidden(true)
+                        .text(head.cell().label() + ": "))
+                .toList();
     var table = Elements.table().child(Elements.caption().id(captionRef).text(caption));
     if (!widths.isEmpty()) {
       var columns = Elements.colgroup();
@@ -268,7 +280,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
       for (var row : group.rows()) {
         var tr = Elements.tr();
         for (var cell : row.cells()) {
-          tr.child(renderCell(cell, references, controls));
+          tr.child(renderCell(cell, references, cardLabels, controls));
         }
         var key = row.key();
         section.child(key == null ? tr : tr.key(groupNumber + "/" + key));
@@ -284,12 +296,15 @@ public final class DataTable extends BuiltinScope<DataTable> {
   }
 
   private TagElement renderCell(
-      Anchor anchor, Map<Anchor, ElementRef> references, Map<Integer, Element> controls) {
+      Anchor anchor,
+      Map<Anchor, ElementRef> references,
+      List<TagElement> cardLabels,
+      Map<Integer, Element> controls) {
     var cell = anchor.cell();
     var tag = cell.kind() == Kind.DATA ? Elements.td() : Elements.th();
     tag.ifPresent(cell.styles(), TagElement::styles);
     if (cell.align() != TableGrid.Align.START) {
-      tag.attr("data-align", CssNames.of(cell.align()));
+      tag.attr("data-align", Identifiers.fromConstant(cell.align().name()));
     }
     if (anchor.rowSpan() > 1) {
       tag.attr("rowspan", Integer.toString(anchor.rowSpan()));
@@ -324,10 +339,8 @@ public final class DataTable extends BuiltinScope<DataTable> {
     if (headers.length > 0) {
       tag.idRef("headers", headers);
     }
-    if (stackBelow != null && cell.kind() == Kind.DATA) {
-      var label = grid.firstRow().get(anchor.column()).cell().label();
-      tag.child(
-          Elements.span().attr("class", "table-cell-label").ariaHidden(true).text(label + ": "));
+    if (!cardLabels.isEmpty() && cell.kind() == Kind.DATA) {
+      tag.child(cardLabels.get(anchor.column()));
     }
     var key = anchor.row() == 0 ? sortKeys.get(anchor.column()) : null;
     if (key == null) {

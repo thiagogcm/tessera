@@ -8,10 +8,12 @@ import dev.nthings.tessera.css.StyleBlock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.SequencedSet;
+import java.util.Set;
+import java.util.TreeSet;
 import org.jspecify.annotations.Nullable;
 
 /// A rectangular table described by OTSL cells and continuation slots. Each row has one entry per
@@ -109,6 +111,10 @@ public final class TableGrid {
   }
 
   record Group(SectionKind kind, List<ResolvedRow> rows) {}
+
+  /// Names each anchor of a grid apart, since no two start in one slot.
+  private static final Comparator<Anchor> READING_ORDER =
+      Comparator.comparingInt(Anchor::row).thenComparingInt(Anchor::column);
 
   private final int columns;
 
@@ -256,22 +262,30 @@ public final class TableGrid {
   /// Headers associated with `target`, in reading order. Column headers label overlapping columns
   /// below them, row headers label overlapping rows to their right, and section headers label their
   /// body group. Column headers in a head group apply to subsequent groups.
-  List<Anchor> headers(Anchor target) {
-    var candidates = new HashSet<Anchor>();
+  SequencedSet<Anchor> headers(Anchor target) {
+    var found = new TreeSet<>(READING_ORDER);
     for (var c = target.column(); c < target.column() + target.columnSpan(); c++) {
-      candidates.addAll(columnHeaders.getOrDefault(new ColumnKey(target.group(), c), List.of()));
+      addLabels(target, columnHeaders.get(new ColumnKey(target.group(), c)), found);
       if (target.group() > 0 && groups.getFirst().kind() == SectionKind.HEAD) {
-        candidates.addAll(columnHeaders.getOrDefault(new ColumnKey(0, c), List.of()));
+        addLabels(target, columnHeaders.get(new ColumnKey(0, c)), found);
       }
     }
     for (var r = target.row(); r < target.row() + target.rowSpan(); r++) {
-      candidates.addAll(rowHeaders.getOrDefault(r, List.of()));
+      addLabels(target, rowHeaders.get(r), found);
     }
-    candidates.addAll(sectionHeaders.getOrDefault(target.group(), List.of()));
-    return candidates.stream()
-        .filter(header -> header != target && labels(header, target))
-        .sorted(Comparator.comparingInt(Anchor::row).thenComparingInt(Anchor::column))
-        .toList();
+    addLabels(target, sectionHeaders.get(target.group()), found);
+    return found;
+  }
+
+  private static void addLabels(
+      Anchor target, @Nullable List<Anchor> candidates, Set<Anchor> found) {
+    if (candidates != null) {
+      for (var header : candidates) {
+        if (header != target && labels(header, target)) {
+          found.add(header);
+        }
+      }
+    }
   }
 
   private record ColumnKey(int group, int column) {}

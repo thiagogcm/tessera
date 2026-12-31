@@ -1,12 +1,14 @@
 package dev.nthings.tessera.showcase.e2e;
 
 import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.blockquote;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.li;
 import static dev.nthings.tessera.core.Elements.main;
+import static dev.nthings.tessera.core.Elements.ol;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.core.Elements.span;
@@ -27,8 +29,10 @@ import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Modal;
+import dev.nthings.tessera.components.Prose;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
+import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
@@ -49,6 +53,7 @@ import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.ViewTransition;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.document.components.DocLayout;
 import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
@@ -117,6 +122,7 @@ final class Fixtures {
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("controls", site("External controls", controlsPage()));
     sites.put("ids", site("Fragment links", idsPage()));
+    sites.put("text", site("Long-form text", textPage()));
     sites.put("font-settings", site("Font settings", fontSettingsPage()));
     sites.put("motion", motion());
     sites.put("density-regular", site(Theme.defaults(), "Regular density", densityPage()));
@@ -201,6 +207,22 @@ final class Fixtures {
                         .part(TableOfContents.OPEN_CHEVRON, icon -> icon.opacity(1))))
         .child(Section.of("setup", "Setup").child(tabs))
         .child(Documents.deferred(search, 10));
+  }
+
+  /// The elements a Markdown body has, directly in each of the two containers for long text.
+  private static DocumentElement textPage() {
+    return DocumentElement.of(main())
+        .child(DocLayout.of(longText()).scopeId("layout"))
+        .child(Prose.of(longText()).scopeId("prose"));
+  }
+
+  private static TagElement longText() {
+    return section(
+        h1("Long-form text"),
+        p("Paragraph"),
+        ul(li("Item"), li(span("Parent"), ol(li("Nested")))),
+        blockquote(p("Quote"), ul(li("Quoted"))),
+        StepList.of("Step"));
   }
 
   private static DocumentElement fontSettingsPage() {

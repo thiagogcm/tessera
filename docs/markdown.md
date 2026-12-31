@@ -25,7 +25,7 @@ var document =
 var route = SiteRoute.of("/guide", document);
 ```
 
-`parse` returns a `MarkdownPage` with the front matter and the body as `DocumentContent`. The body holds document content, so place it in a document container such as `DocLayout`, a `DocumentElement`, or the page body itself. To place it in a portable container, compose the two, as in `Documents.compose(at -> Prose.of(at.place(page.body())))`.
+`parse` returns a `MarkdownPage` with the front matter and the body as `DocumentContent`. The body holds document content, so place it in a document container such as `DocLayout`, a `DocumentElement`, or the page body itself. `DocLayout` spaces paragraphs, lists, quotes and rules as `Prose` does. To place the body in a portable container, compose the two, as in `Documents.compose(at -> Prose.of(at.place(page.body())))`.
 
 `parse(Path)` reads UTF-8 and uses the supplied path in diagnostics. For synchronized content, `parse("otlp4j/public-api.md", text)` gives an in-memory source a stable name. `parse(text)` uses `<markdown>`. Source names stay out of the generated HTML. See [Markdown diagnostics](diagnostics.md#trace-markdown-diagnostics).
 

@@ -7,18 +7,18 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.internal.components.LongForm;
 import java.util.ArrayList;
 import java.util.List;
 
 /// Container for long-form text. It spaces paragraphs, lists, headings, quotes and rules, and
 /// limits the line length to 75ch; change it with `scopeStyles(s -> s.root(r ->
 /// r.maxInlineSize(CssLength.ch(60))))`. Create one with [#of(IntoElement...)] and add more content
-/// as children. Paragraphs with a class attribute keep their own styling. Heading rules cover
-/// native levels 1 through 6, including headings inside a nested `<section>`. They stop at nested
-/// component scopes.
+/// as children. Paragraphs, lists, quotes and rules with a class attribute keep their own styling.
+/// Heading rules cover native levels 1 through 6, including headings inside a nested `<section>`.
+/// They stop at nested component scopes.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `prose-<n>`.
 public final class Prose extends BuiltinScope<Prose> implements ParentElement<Prose> {
@@ -51,34 +51,8 @@ public final class Prose extends BuiltinScope<Prose> implements ParentElement<Pr
   }
 
   private static void styles(ComponentStyle<Prose> scope) {
-    scope
-        .root(s ->
-            s.flex()
-                .flexCol()
-                .gap(Tokens.SPACE_10)
-                .inlineSize(CssLength.pct(100))
-                .maxInlineSize(CssLength.ch(75))
-                .textColor(Tokens.TEXT_PRIMARY)
-                .lineHeight(1.75))
-        .select(
-            ":scope p:not([class])", s -> s.mb(CssLength.rem(1.125)).fontSize(Tokens.FONT_SIZE_MD))
-        .select(
-            ":scope > ul, :scope > ol, :scope section :is(ul, ol)",
-            s -> s.ps(Tokens.SPACE_6).mb(Tokens.SPACE_5))
-        .select(
-            ":scope > blockquote, :scope section blockquote",
-            s ->
-                s.borderInlineStart(Border.solid(CssLength.px(3), Tokens.ACCENT_PRIMARY))
-                    .ps(Tokens.SPACE_4)
-                    .py(Tokens.SPACE_1)
-                    .my(Tokens.SPACE_6)
-                    .textColor(Tokens.TEXT_MUTED))
-        .select(
-            ":scope > hr, :scope section hr",
-            s ->
-                s.border(Border.none())
-                    .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .my(CssLength.rem(2.25)));
+    scope.root(LongForm.COLUMN);
+    LongForm.flow(":scope", scope::select);
     heading(scope, 1, CssLength.rem(2.5), Tokens.SPACE_4, 1.2);
     heading(scope, 2, CssLength.rem(2.25), Tokens.SPACE_3, 1.3);
     heading(scope, 3, CssLength.rem(1.75), Tokens.SPACE_2, 1.4);

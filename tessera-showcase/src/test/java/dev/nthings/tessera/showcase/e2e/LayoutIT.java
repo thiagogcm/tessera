@@ -46,6 +46,30 @@ class LayoutIT {
   }
 
   @BrowserTest
+  @DisplayName("lists in long text keep their markers beside the text, at each depth and in quotes")
+  void listMarkers(Session session) {
+    var page = session.open("/fixtures/text/");
+    for (var container : List.of("layout", "prose")) {
+      var text = page.locator("[data-scope-id=" + container + "] section");
+      var edge = Session.box(text.locator("> p")).x;
+      var item = indent(text.getByText("Item", EXACT), edge);
+      assertThat(item).as(container).isGreaterThanOrEqualTo(20);
+      assertThat(indent(text.getByText("Nested", EXACT), edge)).isEqualTo(2 * item);
+      var quote = indent(text.getByText("Quote", EXACT), edge);
+      assertThat(indent(text.getByText("Quoted", EXACT), edge)).isEqualTo(quote + item);
+      // Its numbers are part of its own layout.
+      assertThat(indent(text.locator("> ol"), edge)).isZero();
+    }
+  }
+
+  private static final Locator.GetByTextOptions EXACT =
+      new Locator.GetByTextOptions().setExact(true);
+
+  private static double indent(Locator element, double edge) {
+    return Session.box(element).x - edge;
+  }
+
+  @BrowserTest
   @DisplayName("a small viewport requests only the smaller preloaded hero")
   void smallHero(Session session) {
     session.width(Session.PHONE_WIDTH);

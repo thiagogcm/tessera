@@ -12,7 +12,7 @@ import dev.nthings.tessera.page.PageDocument;
 
 public class Menu {
   public static void main(String[] args) {
-    var drawer = Drawer.of("Navigation").body(a("/").text("Home"));
+    var drawer = Drawer.of("Navigation").body(a("/", "Home"));
     var menu = drawer.triggerButton("Open menu");
     var body = DocumentElement.of(Elements.main(h1("Guide"), menu)).child(deferred(drawer));
 

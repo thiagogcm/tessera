@@ -5,7 +5,7 @@ import dev.nthings.tessera.diagnostic.Location;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// Linked view nodes shared by static compilation and live rendering. Linking has resolved element
@@ -13,6 +13,16 @@ import org.jspecify.annotations.Nullable;
 /// validation, HTML emission or DOM reconciliation.
 public sealed interface LinkedNode<M>
     permits LinkedNode.Tag, LinkedNode.Text, LinkedNode.Group, LinkedNode.Special {
+
+  /// This tag and those below this node in document order, looking through groups.
+  default Stream<Tag<M>> tags() {
+    return switch (this) {
+      case Tag<M> tag ->
+          Stream.concat(Stream.of(tag), tag.children().stream().flatMap(LinkedNode::tags));
+      case Group<M> group -> group.children().stream().flatMap(LinkedNode::tags);
+      case Text<M> _, Special<M> _ -> Stream.empty();
+    };
+  }
 
   /// The content of a component, scope, fragment or keyed child, with no element wrapper. A live
   /// backend keeps its complete DOM range together and matches it by `key`, or by `definition`
@@ -31,26 +41,22 @@ public sealed interface LinkedNode<M>
   }
 
   /// A linked element, its reference attributes resolved. `payload` is metadata attached by the
-  /// backend, such as a browser host's bindings. `unresolvedAttributes` names reference attributes
-  /// left out because a target was reported missing or ambiguous, so validators skip secondary
-  /// errors for them. `liveProperties` are the custom properties a live backend sets on the element
+  /// backend, such as a browser host's bindings. `unresolvedLabel` marks an `aria-labelledby` left
+  /// out because a target was reported missing or ambiguous, so validators do not report the name
+  /// as missing too. `liveProperties` are the custom properties a live backend sets on the element
   /// for its live styles, and `defaults` the control markup it applies only on insertion.
   record Tag<M>(
       TagName tag,
       Location location,
       @Nullable M payload,
       Map<String, String> attributes,
-      Set<String> unresolvedAttributes,
+      boolean unresolvedLabel,
       List<LinkedNode<M>> children,
       Map<String, String> liveProperties,
       Defaults defaults)
       implements LinkedNode<M> {
     public Tag {
       attributes = attributes.isEmpty() ? Map.of() : Collections.unmodifiableMap(attributes);
-      unresolvedAttributes =
-          unresolvedAttributes.isEmpty()
-              ? Set.of()
-              : Collections.unmodifiableSet(unresolvedAttributes);
       children = Collections.unmodifiableList(children);
       liveProperties =
           liveProperties.isEmpty() ? Map.of() : Collections.unmodifiableMap(liveProperties);
@@ -60,14 +66,7 @@ public sealed interface LinkedNode<M>
     Tag<M> withControlMarkup(
         Map<String, String> attributes, List<LinkedNode<M>> children, Defaults defaults) {
       return new Tag<>(
-          tag,
-          location,
-          payload,
-          attributes,
-          unresolvedAttributes,
-          children,
-          liveProperties,
-          defaults);
+          tag, location, payload, attributes, unresolvedLabel, children, liveProperties, defaults);
     }
   }
 

@@ -1,5 +1,7 @@
 package dev.nthings.tessera.browser;
 
+import dev.nthings.tessera.internal.dom.Dom;
+import dev.nthings.tessera.internal.mount.Failures;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

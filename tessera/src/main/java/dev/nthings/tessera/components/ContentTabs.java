@@ -15,7 +15,6 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.WhiteSpace;
@@ -160,7 +159,7 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {
+  void configureTheme(ComponentStyle<ContentTabs> scope) {
     scope
         .root(s ->
             s.flex()
@@ -169,8 +168,8 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
                 .bg(Tokens.SURFACE_CARD)
                 .border(Border.hairline(Tokens.BORDER_SUBTLE))
                 .overflow(Overflow.CLIP))
-        .select(
-            TAB_LIST.selector(),
+        .part(
+            TAB_LIST,
             s ->
                 s.flex()
                     .flexWrap()
@@ -181,8 +180,8 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
                     .relative()
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
                     .bg(Tokens.SURFACE_SUBTLE))
-        .select(
-            TAB.selector(),
+        .part(
+            TAB,
             s ->
                 s.inlineFlex()
                     .itemsCenter()
@@ -198,16 +197,14 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
                     .cursor(Cursor.POINTER)
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_CARD).textColor(Tokens.TEXT_PRIMARY))
                     .on(State.FOCUS_VISIBLE, f -> f.focusRing(Tokens.ACCENT_PRIMARY)))
-        .select(ICON.selector(), s -> s.inlineFlex().itemsCenter().justifyCenter())
-        .select(
-            SELECTED_TAB.selector(),
-            s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_TEXT).fontWeight(600))
-        .select(PANEL.selector(), s -> s.p(Tokens.SPACE_5));
+        .part(ICON, s -> s.inlineFlex().itemsCenter().justifyCenter())
+        .part(SELECTED_TAB, s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_TEXT).fontWeight(600))
+        .part(PANEL, s -> s.p(Tokens.SPACE_5));
     TabUnderline.apply(scope, UNDERLINE.selector(), ACTIVE);
   }
 
   @Override
-  void configureBehavior(ScopeStyle scope) {
+  void configureBehavior(ComponentStyle<ContentTabs> scope) {
     // A panel layout such as display:grid must not expose an inactive panel after upgrade.
     scope
         .select(":scope:not(:defined) > .tab-bar", s -> s.hidden())
@@ -226,7 +223,11 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
     if (selected != null && !enabledKeys().contains(selected)) {
       reportSelection(context);
     }
-    return render(context, selected, false).host();
+    var root = render(context, selected, false).host();
+    // Static pages upgrade the host to `<tessera-tabs>`; raw browser placement keeps the readable
+    // `:not(:defined)` fallback. A live adapter owns the behavior of its own tabs.
+    AuthoringAccess.get().tag(root).behavior = BundledBehavior.TABS;
+    return root.onlyIf(manual(), el -> el.attr("data-activation", "manual"));
   }
 
   /// The live parts. A browser root owns the tab set over time, so it may have no tabs and a stale
@@ -238,6 +239,10 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
       reportSelection(context);
     }
     return render(context, controlled ? selection : selected, true);
+  }
+
+  private boolean manual() {
+    return activation == Activation.MANUAL;
   }
 
   private List<String> enabledKeys() {
@@ -252,26 +257,18 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
   }
 
   /// Lays out the tabs with `initial` selected, or the first enabled tab when it does not name one.
-  /// `live` is set for a live adapter. Keyed content is id-scoped by its key, so only a live root,
-  /// which needs tabs and panels to keep their DOM across edits, keys them: documents keep the
-  /// `<id>--tab-<key>` ids.
-  private TabsParts render(ViewContext context, @Nullable String initial, boolean live) {
+  /// Keyed content is id-scoped by its key, so only a live root, which needs tabs and panels to
+  /// keep their DOM across edits, asks for `keyed` ones: documents keep the `<id>--tab-<key>` ids.
+  private TabsParts render(ViewContext context, @Nullable String initial, boolean keyed) {
     var enabled = enabledKeys();
     var selection =
         enabled.contains(initial) ? initial : enabled.isEmpty() ? null : enabled.getFirst();
-    var manual = activation == Activation.MANUAL;
-    var root = div().onlyIf(manual, el -> el.attr("data-activation", "manual"));
-    if (!live) {
-      // Portable expansion emits `<tessera-tabs>` so static pages upgrade it and raw browser
-      // placement keeps the `:not(:defined)` readable fallback. Live adapters own the behavior.
-      AuthoringAccess.get().tag(root).behavior = BundledBehavior.TABS;
-    }
     var parts = new ArrayList<TabPart>(panels.size());
-    if (panels.isEmpty()) {
-      return new TabsParts(root, parts, selection, manual);
-    }
+    var root = div();
     var tabBar = div().attr("class", "tab-bar").role(Role.TABLIST).ariaLabel(label);
-    root.child(tabBar);
+    if (!panels.isEmpty()) {
+      root.child(tabBar);
+    }
     var seen = new HashMap<String, String>();
 
     for (var panel : panels) {
@@ -313,10 +310,10 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
               .tabIndex(0)
               .onlyIf(!isSelected, el -> el.boolAttr("hidden"))
               .child(panel.content());
-      tabBar.child(live ? tab.key(panel.key()) : tab);
-      root.child(live ? contents.key(panel.key()) : contents);
+      tabBar.child(keyed ? tab.key(panel.key()) : tab);
+      root.child(keyed ? contents.key(panel.key()) : contents);
       parts.add(new TabPart(panel.key(), !panel.disabled(), tabRef, panelRef));
     }
-    return new TabsParts(root, parts, selection, manual);
+    return new TabsParts(root, parts, selection, manual());
   }
 }

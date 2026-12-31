@@ -46,7 +46,7 @@ public final class Checkout implements SharedView {
     var chart = plot.chart("Checkout latency", srgb(0xcad5df),
         series.window().ticks(3, minute -> minute + " min"),
         plot.scale().ticks(4, ms -> (int) ms + " ms"));
-    chart.line(metric.as("Latency", srgb(0x08766b)));
+    chart.line(metric.trace("Latency", srgb(0x08766b)));
 
     var values = ol();
     for (var point : readings) {

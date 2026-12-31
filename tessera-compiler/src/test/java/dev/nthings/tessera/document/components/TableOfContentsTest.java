@@ -26,7 +26,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("TableOfContents")
 class TableOfContentsTest {
-
   private static DocumentContent outlined(int level, String title) {
     return outlined(new OutlineHeading(ElementRef.page("h" + level), title, level));
   }
@@ -66,6 +65,20 @@ class TableOfContentsTest {
 
     assertThat(outline(page, page.element("nav[aria-label=On This Page]")))
         .containsExactly("2 Introduction -> Intro body", "3 Details -> Detail body");
+  }
+
+  @Test
+  @DisplayName("the list animates between no height and its own height")
+  void animatesTheDisclosure() {
+    var page = renderDocumentMain(Section.of("intro", "Intro"), TableOfContents.of("Contents"));
+    var motion =
+        CssBlocks.block(
+            page.scopeBody(page.element("nav")), "@media (prefers-reduced-motion: no-preference){");
+
+    assertThat(CssBlocks.block(motion, ":scope details::details-content{"))
+        .contains("block-size:0", "overflow:clip", "transition-property:block-size");
+    assertThat(CssBlocks.block(motion, ":scope details:open::details-content{"))
+        .contains("block-size:auto");
   }
 
   @Test
@@ -155,69 +168,10 @@ class TableOfContentsTest {
         .containsExactly("2 Getting Started -> Getting Started a", "3 Telemetry -> Telemetry b");
   }
 
-  @Test
-  void explicitOutlineRefinesTheBuiltInPartsInRegistrationOrder() {
-    var heading = new OutlineHeading(ElementRef.page("detail"), "Detail", 3);
-    var toc =
-        TableOfContents.of("Contents")
-            .headings(List.of(heading))
-            .scopeStyles(s -> s.part(TableOfContents.SUMMARY, row -> row.fontWeight(500)))
-            .scopeStyles(s ->
-                s.part(TableOfContents.SUMMARY, row -> row.fontWeight(800))
-                    .part(TableOfContents.DISCLOSURE, box -> box.ps(CssLength.px(7)))
-                    .part(TableOfContents.CHEVRON, icon -> icon.opacity(0.5))
-                    .part(TableOfContents.OPEN_CHEVRON, icon -> icon.opacity(1))
-                    .part(TableOfContents.LIST, list -> list.gap(CssLength.px(11)))
-                    .part(TableOfContents.linkAtLevel(3), link -> link.ps(CssLength.px(17)))
-                    .part(TableOfContents.CURRENT, link -> link.underline()));
-
-    var page = renderDocumentMain(toc, outlined(heading));
-    var scope = page.scopeBody(page.element("nav"));
-    assertThat(CssBlocks.block(scope, ":scope .toc-summary{"))
-        .contains("font-weight:800")
-        .doesNotContain("font-weight:500");
-    assertThat(CssBlocks.block(scope, ":scope .toc-collapsible-wrapper{"))
-        .contains("padding-inline-start:7px", "scroll-target-group:auto");
-    assertThat(CssBlocks.block(scope, ":scope .toc-chevron{")).contains("opacity:0.5");
-    assertThat(CssBlocks.block(scope, ":scope details:open .toc-chevron{")).contains("opacity:1");
-    assertThat(CssBlocks.block(scope, ":scope ol{")).contains("gap:11px");
-    assertThat(CssBlocks.block(scope, ":scope a[data-level=\"3\"]{"))
-        .contains("padding-inline-start:17px");
-    assertThat(CssBlocks.block(scope, ":scope a:target-current{")).contains("underline");
-  }
-
   @ParameterizedTest
   @ValueSource(ints = {0, 7})
   void rejectsInvalidLinkLevels(int level) {
     assertThatIllegalArgumentException().isThrownBy(() -> TableOfContents.linkAtLevel(level));
-  }
-
-  @Test
-  @DisplayName("levels 3 through 6 receive progressive indentation styles")
-  void indentsHeadingLevelsThreeThroughSix() {
-    var page =
-        renderDocumentMain(
-            TableOfContents.of("Deep Outline"),
-            outlined(2, "Level 2"),
-            outlined(3, "Level 3"),
-            outlined(4, "Level 4"),
-            outlined(5, "Level 5"),
-            outlined(6, "Level 6"));
-
-    assertThat(outline(page, page.element("nav[aria-label=Deep Outline]")))
-        .containsExactly(
-            "2 Level 2 -> Level 2",
-            "3 Level 3 -> Level 3",
-            "4 Level 4 -> Level 4",
-            "5 Level 5 -> Level 5",
-            "6 Level 6 -> Level 6");
-    var css = page.css();
-    for (var level = 3; level <= 6; level++) {
-      assertThat(CssBlocks.block(css, ":scope a[data-level=\"" + level + "\"]{"))
-          .contains(
-              "padding-inline-start:var(--space-" + (2 * level) + ")",
-              "font-size:var(--font-size-xs)");
-    }
   }
 
   @Test

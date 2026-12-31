@@ -1,5 +1,7 @@
 package dev.nthings.tessera.browser;
 
+import dev.nthings.tessera.internal.dom.Dom;
+import dev.nthings.tessera.internal.mount.MountedRoot;
 import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
 
@@ -7,10 +9,10 @@ import org.jspecify.annotations.Nullable;
 /// call checks access anew. Operations are synchronous and do not request a render. Closing the
 /// root ends access through this handle and leaves stored data alone.
 public final class BrowserStorage {
-  private final BrowserRoot root;
+  private final MountedRoot root;
   private final String area;
 
-  BrowserStorage(BrowserRoot root, String area) {
+  BrowserStorage(MountedRoot root, String area) {
     this.root = root;
     this.area = area;
   }

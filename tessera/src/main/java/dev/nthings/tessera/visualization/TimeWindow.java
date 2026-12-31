@@ -31,6 +31,10 @@ public record TimeWindow(long start, long end) {
     return time >= start && time <= end;
   }
 
+  boolean contains(TimeWindow range) {
+    return start <= range.start && range.end <= end;
+  }
+
   /// Divides the window in integer units. Includes the endpoints and at most one tick per instant.
   /// Even near a long limit the intermediate product and the absolute time fit.
   public List<Tick<Long>> ticks(int divisions, LongFunction<String> label) {

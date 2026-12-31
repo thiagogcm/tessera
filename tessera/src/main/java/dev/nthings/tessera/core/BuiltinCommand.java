@@ -15,10 +15,12 @@ public enum BuiltinCommand implements Command {
   SHOW_POPOVER,
   HIDE_POPOVER;
 
+  private final String wireValue = Identifiers.fromConstant(name());
+
   /// The attribute value, such as `show-modal`.
   @Override
   public String wireValue() {
-    return Identifiers.fromConstant(name());
+    return wireValue;
   }
 
   /// Always empty: built-in commands carry no payload.

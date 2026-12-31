@@ -44,4 +44,19 @@ class TooltipIT {
     assertThat(trigger).hasCount(0);
     assertThat(tooltip).hasCount(0);
   }
+
+  @BothEngines
+  @DisplayName("Escape hides the tooltip even when the trigger uses the key press itself")
+  void escapeHidesTheTooltipOfATriggerThatHandlesIt(Session session) {
+    session.open("/search/");
+    var trigger = session.button("Search tip");
+    var tooltip = session.page().getByRole(AriaRole.TOOLTIP);
+    trigger.evaluate("node => node.addEventListener('keydown', event => event.preventDefault())");
+    trigger.focus();
+    assertThat(tooltip).isVisible();
+    trigger.press("Control+Escape");
+    assertThat(tooltip).isVisible();
+    trigger.press("Escape");
+    assertThat(tooltip).isHidden();
+  }
 }

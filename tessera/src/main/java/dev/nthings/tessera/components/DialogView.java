@@ -12,7 +12,6 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -45,7 +44,7 @@ abstract class DialogView<D extends DialogView<D>> extends CustomizableScope<D> 
   private ElementRef dialog = ElementRef.scoped("dialog");
   private boolean opened;
   private @Nullable String description;
-  final List<Element> body = new ArrayList<>();
+  private final List<Element> body = new ArrayList<>();
   private String closeLabel = "Close";
 
   DialogView(String title) {
@@ -101,48 +100,46 @@ abstract class DialogView<D extends DialogView<D>> extends CustomizableScope<D> 
     return self();
   }
 
+  /// Styles the heading block that `titles` selects: the title over the muted description.
+  static void titles(ComponentStyle<?> scope, String titles) {
+    scope
+        .select(titles, s -> s.flex().flexCol().gap(Tokens.SPACE_1))
+        .select(titles + " > h2", s -> s.fontSize(Tokens.FONT_SIZE_LG).textWrap(TextWrap.BALANCE))
+        .select(titles + " > p", s -> s.textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM));
+  }
+
   @Override
-  void configureBehavior(ScopeStyle scope) {
+  void configureBehavior(ComponentStyle<D> scope) {
     Overlays.hideClosed(scope);
   }
 
   @Override
   final TagElement expand(ViewContext context) {
     var heading = ElementRef.scoped("title");
-    var name =
-        h2().id(heading)
-            .onlyIf(styled(), el -> el.fontSize(Tokens.FONT_SIZE_LG).textWrap(TextWrap.BALANCE));
+    var name = h2().id(heading);
     if (titleSlot == null) {
       name.text(title);
     } else {
       name.ariaLabel(title).child(titleSlot.render(title));
     }
-    var titles =
-        div()
-            .attr("class", "dialog-titles")
-            .onlyIf(styled(), el -> el.flex().flexCol().gap(Tokens.SPACE_1))
-            .child(name);
+    var titles = div().attr("class", "dialog-titles").child(name);
     if (description != null) {
-      titles.child(
-          p().onlyIf(styled(), el -> el.textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM))
-              .text(description));
+      titles.child(p().text(description));
     }
     return Elements.dialog()
         .id(dialog)
         .ariaLabelledBy(heading)
         .closedBy(ClosedBy.ANY)
         .onlyIf(opened, el -> el.boolAttr("open"))
-        .child(content(titles));
+        .child(content(titles, div().attr("class", "dialog-body").children(body)));
   }
 
-  /// Lays out the dialog around `titles`, its heading and description.
-  abstract TagElement content(TagElement titles);
+  /// Lays out the dialog from `titles`, its heading and description, and its body.
+  abstract TagElement content(TagElement titles, TagElement body);
 
   /// The button that closes the dialog; its id is `<instance id>--close`.
   Button closeButton() {
-    return (closeSlot == null
-            ? Button.of(closeLabel)
-            : Button.of(closeLabel, closeSlot.render(closeLabel)))
+    return Button.of(closeLabel, closeSlot)
         .onlyIf(!styled(), Button::unstyled)
         .id(ElementRef.scoped("close"))
         .command(dialog, BuiltinCommand.CLOSE);

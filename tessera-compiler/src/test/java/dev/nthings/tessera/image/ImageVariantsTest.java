@@ -2,6 +2,7 @@ package dev.nthings.tessera.image;
 
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
@@ -16,11 +17,16 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Random;
 import java.util.stream.Stream;
 import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
@@ -28,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ImageVariantsTest {
   private static BufferedImage flag(int width, int height, Color color, boolean alpha) {
@@ -132,6 +139,23 @@ class ImageVariantsTest {
   }
 
   @ParameterizedTest
+  @ValueSource(ints = {1, 6})
+  void wideWidthsDoNotChangeNarrowOnes(int orientation) throws IOException {
+    var source =
+        withChunk(
+            bytes(flag(643, 331, Color.RED, true), "png"),
+            "eXIf",
+            exif(orientation, ByteOrder.BIG_ENDIAN));
+    var together = ImageVariants.of(source, "100vw", 17, 70, 80, 150, 640).assets();
+
+    var alone = new ArrayList<Asset>();
+    for (var width : new int[] {17, 70, 80, 150, 640}) {
+      alone.addAll(ImageVariants.of(source, "100vw", width).assets());
+    }
+    assertThat(together).isEqualTo(alone);
+  }
+
+  @ParameterizedTest
   @CsvSource({
     "1,160,80,true",
     "2,160,80,false",
@@ -210,6 +234,25 @@ class ImageVariantsTest {
         .isThrownBy(() -> ImageVariants.of(Asset.text("/art.svg", "<svg/>"), "100vw", 48));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"png", "jpeg"})
+  void reportsDamagedFilesAsInvalidImages(String format) throws IOException {
+    var whole = bytes(flag(16, 12, Color.RED, false), format);
+    var random = new Random(1);
+    for (var i = 0; i < 600; i++) {
+      var damaged = Arrays.copyOf(whole, i % 2 == 0 ? random.nextInt(whole.length) : whole.length);
+      if (damaged.length > 2) {
+        damaged[2 + random.nextInt(damaged.length - 2)] = (byte) random.nextInt();
+      }
+      var failure =
+          catchThrowable(() -> ImageVariants.of(Asset.of("/damaged." + format, damaged), "8px", 8));
+      if (failure != null) {
+        assertThat(failure)
+            .isInstanceOfAny(IllegalArgumentException.class, UncheckedIOException.class);
+      }
+    }
+  }
+
   private static byte[] exif(int orientation, ByteOrder order) {
     return ByteBuffer.allocate(26)
         .order(order)
@@ -227,11 +270,14 @@ class ImageVariantsTest {
   }
 
   private static Asset withChunk(String type, byte[] data) throws IOException {
-    var png = flagPng(Color.RED).content();
+    return withChunk(flagPng(Color.RED).content(), type, data);
+  }
+
+  private static Asset withChunk(byte[] png, String type, byte[] data) {
     var chunk =
         ByteBuffer.allocate(data.length + 12)
             .putInt(data.length)
-            .put(type.getBytes(java.nio.charset.StandardCharsets.US_ASCII))
+            .put(type.getBytes(StandardCharsets.US_ASCII))
             .put(data);
     var crc = new CRC32();
     crc.update(chunk.array(), 4, data.length + 4);

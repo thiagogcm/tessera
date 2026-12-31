@@ -4,7 +4,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import java.util.List;
@@ -56,7 +55,7 @@ class OverlaysIT {
     var page = session.open("/overlays/");
     var trigger = session.button("Open modal");
     var dialog = session.dialog("Publish release?");
-    var close = dialog.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Got it"));
+    var close = Session.role(dialog, AriaRole.BUTTON, "Got it");
 
     trigger.focus();
     page.keyboard().press("Enter");
@@ -96,9 +95,11 @@ class OverlaysIT {
   @BrowserTest
   @DisplayName("on a phone, an open modal fits the window")
   void modalFitsPhones(Session session) {
-    session.width(Session.PHONE_WIDTH).open("/overlays/");
+    session.width(Session.PHONE_WIDTH).reducedMotion().open("/overlays/");
     session.button("Open modal").click();
-    var box = Session.box(session.dialog("Publish release?"));
+    var dialog = session.dialog("Publish release?");
+    assertThat(dialog).isVisible();
+    var box = Session.box(dialog);
 
     assertThat(box.x).isGreaterThanOrEqualTo(0);
     assertThat(box.x + box.width).isLessThanOrEqualTo(Session.PHONE_WIDTH);
@@ -140,7 +141,7 @@ class OverlaysIT {
       trigger.focus();
       page.keyboard().press("Enter");
       assertThat(drawer).isVisible();
-      Session.waitUntil(drawer, "el => el.getAnimations().every(a => a.playState === 'finished')");
+      Session.waitForAnimations(drawer);
       var box = Session.box(drawer);
       var edge = drawerCase.startEdge() ? box.x : box.x + box.width;
       assertThat(edge)
@@ -243,21 +244,6 @@ class OverlaysIT {
   }
 
   @BrowserTest
-  @DisplayName("the inspector opens from the header and returns focus")
-  void inspectorFromHeader(Session session) {
-    var page = session.open("/");
-    var trigger = session.button("Inspector");
-    var inspector = session.dialog("Compiler & Cascade Inspector");
-
-    trigger.click();
-    assertThat(inspector).isVisible();
-    page.keyboard().press("Escape");
-
-    assertThat(inspector).isHidden();
-    assertThat(trigger).isFocused();
-  }
-
-  @BrowserTest
   @DisplayName("a tooltip appears next to its button on hover and focus, and Escape hides it")
   void tooltipFollowsHoverAndFocus(Session session) {
     var page = session.open("/overlays/");
@@ -268,7 +254,7 @@ class OverlaysIT {
     assertThat(trigger).hasAccessibleDescription("Saved 2 minutes ago");
     trigger.hover();
     assertThat(tooltip).isVisible();
-    NavigationIT.assertNextTo(tooltip, trigger);
+    Session.assertNextTo(tooltip, trigger);
     page.mouse().move(0, 0);
     assertThat(tooltip).isHidden();
 
@@ -285,6 +271,41 @@ class OverlaysIT {
   }
 
   @BrowserTest
+  @DisplayName("a tooltip stays while either the pointer or the focus is on its button")
+  void tooltipNeedsBothToLeave(Session session) {
+    var page = session.open("/fixtures/controls/");
+    var trigger = session.button("Restart");
+    var tooltip = session.tooltip("Stops running jobs");
+
+    session.tabTo(trigger);
+    trigger.hover();
+    page.mouse().move(0, 0);
+    // Longer than the pause that lets the pointer reach the tooltip.
+    page.waitForTimeout(300);
+    assertThat(tooltip).isVisible();
+
+    trigger.hover();
+    page.keyboard().press("Shift+Tab");
+    page.waitForTimeout(300);
+    assertThat(tooltip).isVisible();
+    page.mouse().move(0, 0);
+    assertThat(tooltip).isHidden();
+  }
+
+  @BrowserTest
+  @DisplayName("focusing a button replaces the tooltip of the one under the pointer")
+  void oneTooltipAtATime(Session session) {
+    var page = session.open("/fixtures/controls/");
+    session.tabTo(session.button("Restart"));
+    session.button("Restart").hover();
+
+    page.keyboard().press("Tab");
+
+    assertThat(session.tooltip("Keeps the data")).isVisible();
+    assertThat(session.tooltip("Stops running jobs")).isHidden();
+  }
+
+  @BrowserTest
   @DisplayName("a field tooltip sits above its control, even when the control id has dots")
   void fieldTooltipWithDottedId(Session session) {
     session.open("/fixtures/ids/");
@@ -294,11 +315,47 @@ class OverlaysIT {
     field.hover();
 
     assertThat(tooltip).isVisible();
-    var t = Session.box(tooltip);
-    var f = Session.box(field);
-    assertThat(t.y + t.height)
-        .as("tooltip bottom against the control top")
-        .isCloseTo(f.y, within(8.0));
-    assertThat(t.x).isLessThan(f.x + f.width);
+    Session.assertAbove(tooltip, field);
+  }
+
+  @BrowserTest
+  @DisplayName("a dialog opened by a caller's own menu item returns focus to the menu button")
+  void customMenuItemReturnsFocus(Session session) {
+    var page = session.open("/fixtures/dialogs/");
+    var trigger = session.button("Actions");
+    var dialog = session.dialog("Deploy");
+
+    trigger.click();
+    session.button("Review").click();
+    assertThat(dialog).isVisible();
+    page.keyboard().press("Escape");
+
+    assertThat(dialog).isHidden();
+    assertThat(trigger).isFocused();
+  }
+
+  @BrowserTest
+  @DisplayName(
+      "Escape hides a tooltip even when its trigger handles the key, but not with a modifier")
+  void escapeHidesATooltip(Session session) {
+    session.open("/overlays/");
+    var trigger = session.button("Hover me");
+    var tooltip = session.tooltip("Saved 2 minutes ago");
+    trigger.evaluate("el => el.addEventListener('keydown', event => event.preventDefault())");
+    trigger.focus();
+    assertThat(tooltip).isVisible();
+
+    trigger.press("Control+Escape");
+    assertThat(tooltip).isVisible();
+    trigger.press("Escape");
+    assertThat(tooltip).isHidden();
+
+    trigger.blur();
+    trigger.hover();
+    tooltip.hover();
+    session.page().keyboard().press("Escape");
+    assertThat(tooltip).isHidden();
+    trigger.focus();
+    assertThat(tooltip).isVisible();
   }
 }

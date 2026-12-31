@@ -23,7 +23,7 @@ public final class DocumentSection {
   /// Places `section` with document `content` appended after its portable children, in iteration
   /// order.
   public static DocumentContent of(Section section, Collection<? extends DocumentContent> content) {
-    var items = List.copyOf(content);
+    var items = content.stream().map(DocumentTree::of).toList();
     return DocumentTree.component(
         DocumentSection.class,
         _ -> {

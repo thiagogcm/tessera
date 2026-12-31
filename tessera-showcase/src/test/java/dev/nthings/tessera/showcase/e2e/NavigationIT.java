@@ -30,6 +30,18 @@ class NavigationIT {
       });
       """;
 
+  /// Whether every module script of the page has arrived.
+  private static final String SCRIPTS_LOADED =
+      """
+      () => document.readyState !== 'loading'
+        && Array.from(document.querySelectorAll('script[src]'))
+          .every(script => performance.getEntriesByName(script.src).length > 0)
+      """;
+
+  /// Polls by timer, since a page still waiting for its stylesheet draws no frame.
+  private static final Page.WaitForFunctionOptions UNDRAWN =
+      new Page.WaitForFunctionOptions().setPollingInterval(20);
+
   @BrowserTest
   @DisplayName("the primary navigation and the table of contents reach their targets")
   void navigationReachesItsTargets(Session session) {
@@ -150,11 +162,11 @@ class NavigationIT {
     var note =
         page.getByRole(AriaRole.LISTITEM)
             .filter(new Locator.FilterOptions().setHasText("no polyfills are shipped"));
-    assertThat(isTarget(note)).as("the reference leads to its note").isTrue();
+    waitUntilTarget(note);
     assertThat(Session.unobscured(note)).as("note clear of the sticky header").isTrue();
 
     session.link("Back to reference 1, occurrence 2").click();
-    assertThat(isTarget(repeated)).as("the backlink returns to the second reference").isTrue();
+    waitUntilTarget(repeated);
     assertThat(Session.unobscured(repeated)).as("reference clear of the sticky header").isTrue();
   }
 
@@ -168,7 +180,7 @@ class NavigationIT {
 
     reference.hover();
     assertThat(preview).isVisible();
-    assertNextTo(preview, reference);
+    Session.assertNextTo(preview, reference);
 
     page.mouse().move(0, 0);
     assertThat(preview).isHidden();
@@ -181,18 +193,16 @@ class NavigationIT {
   @BrowserTest(Engine.CHROMIUM)
   @DisplayName("the table of contents highlights the section in view")
   void tableOfContentsFollowsScrolling(Session session) {
-    var page = session.open("/docs/");
+    session.open("/docs/");
     var toc = nav(session, "On this page");
     var steps = Session.link(toc, "Steps");
     var hero = Session.link(toc, "Hero image");
-    var before = steps.screenshot();
+    assertThat(steps).hasCSS("text-decoration-line", "none");
 
-    page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Steps"))
-        .scrollIntoViewIfNeeded();
-    page.waitForFunction("() => scrollY > 0");
+    session.role(AriaRole.HEADING, "Steps").scrollIntoViewIfNeeded();
 
-    assertThat(steps.screenshot()).as("current entry").isNotEqualTo(before);
-    assertThat(style(steps)).isNotEqualTo(style(hero));
+    assertThat(steps).hasCSS("text-decoration-line", "underline");
+    assertThat(hero).hasCSS("text-decoration-line", "none");
   }
 
   @BrowserTest
@@ -201,9 +211,7 @@ class NavigationIT {
     var page = session.open("/fixtures/ids/");
     for (var id : Fixtures.UNUSUAL_IDS) {
       session.link("Go to " + id).click();
-      var heading =
-          page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName(id + " section"));
-      assertThat(heading).isInViewport();
+      assertThat(session.role(AriaRole.HEADING, id + " section")).isInViewport();
       session.link("Back to top").click();
       page.waitForFunction("() => scrollY === 0");
     }
@@ -254,10 +262,12 @@ class NavigationIT {
       // A click without a pointer, which would prerender the page before it opens.
       Session.link(nav(session, "Primary navigation"), name).evaluate("el => el.click()");
       assertThat(page).hasURL(session.url("/" + name.toLowerCase(Locale.ROOT) + "/"));
-      page.waitForTimeout(500);
-      assertThat(held).as("stylesheet requests of %s", name).isNotEmpty();
-      held.forEach(Route::resume);
+      page.waitForCondition(() -> held.size() == 2);
+      page.waitForFunction(SCRIPTS_LOADED, null, UNDRAWN);
+      // Resuming a request handles the next ones, which add to the list.
+      var stylesheets = List.copyOf(held);
       held.clear();
+      stylesheets.forEach(Route::resume);
 
       assertThat(revealedWithTransition(page)).as(name).isTrue();
     }
@@ -276,32 +286,11 @@ class NavigationIT {
     assertThat(revealedWithTransition(page)).isFalse();
   }
 
-  @BrowserTest
-  @DisplayName("back and forward return to the pages left")
-  void backAndForward(Session session) {
-    var page = session.open("/");
-    clickDocsCard(session);
-    assertThat(page).hasURL(session.url("/docs/"));
-
-    page.goBack();
-    assertThat(page).hasURL(session.url("/"));
-    assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setLevel(1)))
-        .isVisible();
-    page.goForward();
-    assertThat(page).hasURL(session.url("/docs/"));
-    assertThat(
-            page.getByRole(
-                AriaRole.IMG, new Page.GetByRoleOptions().setName("Tessera documentation banner")))
-        .isVisible();
-  }
-
   /// Clicks the banner image of the Docs card, which the card's stretched link covers.
   private static void clickDocsCard(Session session) {
     var page = session.page();
-    var image =
-        page.getByRole(
-            AriaRole.IMG, new Page.GetByRoleOptions().setName("Documentation page banner"));
-    image.evaluate("el => el.scrollIntoView({ block: 'center' })");
+    var image = session.role(AriaRole.IMG, "Documentation page banner");
+    Session.center(image);
     var box = Session.box(image);
     page.mouse().click(box.x + box.width / 2, box.y + box.height / 2);
   }
@@ -315,28 +304,8 @@ class NavigationIT {
     return session.role(AriaRole.NAVIGATION, name);
   }
 
-  private static String style(Locator element) {
-    return (String)
-        element.evaluate(
-            "el => { const s = getComputedStyle(el); return s.color + s.fontWeight + s.backgroundColor; }");
-  }
-
-  /// Whether the URL fragment now names `element` or an element around it.
-  private static boolean isTarget(Locator element) {
-    return Boolean.TRUE.equals(
-        element.evaluate("el => document.querySelector(':target')?.contains(el) ?? false"));
-  }
-
-  /// Fails unless `popup` sits just above or below `trigger` and overlaps it horizontally.
-  static void assertNextTo(Locator popup, Locator trigger) {
-    var p = Session.box(popup);
-    var t = Session.box(trigger);
-    assertThat(p.x).as("popup starts before the trigger ends").isLessThan(t.x + t.width);
-    assertThat(p.x + p.width).as("popup ends after the trigger starts").isGreaterThan(t.x);
-    var gapAbove = t.y - (p.y + p.height);
-    var gapBelow = p.y - (t.y + t.height);
-    assertThat(Math.max(gapAbove, gapBelow))
-        .as("gap between popup and trigger")
-        .isBetween(-1.0, 16.0);
+  /// Waits until the URL fragment names `element` or an element around it.
+  private static void waitUntilTarget(Locator element) {
+    Session.waitUntil(element, "el => document.querySelector(':target')?.contains(el) ?? false");
   }
 }

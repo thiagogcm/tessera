@@ -6,9 +6,7 @@ import static dev.nthings.tessera.components.TableGrid.data;
 import static dev.nthings.tessera.components.TableGrid.head;
 import static dev.nthings.tessera.components.TableGrid.row;
 import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.p;
-import static dev.nthings.tessera.core.Elements.section;
 
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.CodeBlock;
@@ -17,13 +15,14 @@ import dev.nthings.tessera.components.DataTable;
 import dev.nthings.tessera.components.DescriptionList;
 import dev.nthings.tessera.components.Grid;
 import dev.nthings.tessera.components.Image;
+import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.TableGrid;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.TextWrap;
-import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TransitionKey;
 import java.util.ArrayList;
 import java.util.List;
@@ -75,7 +74,7 @@ final class OverviewPage {
                 "1. Expand",
                 p().textWrap(TextWrap.PRETTY)
                     .text(
-                        "Expands Component and Scope trees with an explicit DocumentContext,"
+                        "Expands Component and Scope trees with an explicit context,"
                             + " binds ElementRefs to scoped DOM ids, and interns every style"
                             + " into content-hashed utility classes."))
             .tab(
@@ -128,33 +127,23 @@ final class OverviewPage {
                         data("Site navigation")))));
 
     return div()
-        .flex()
-        .flexCol()
-        .gap(CssLength.rem(2.5))
+        .styles(Layout.stack(CssLength.rem(2.5)))
         .children(
             Grid.autoFit(CssLength.rem(18)).gap(CssLength.rem(1.25)).children(cards),
-            block(
-                "How it compiles",
-                CodeBlock.ofLines(
-                        "var page = PageDocument.of(\"Hello\",",
-                        "    main(h1(\"Hello\").textWrap(TextWrap.BALANCE),",
-                        "        Callout.of(Callout.Kind.TIP, \"Rendered without JavaScript\"))",
-                        "        .p(rem(2)));",
-                        "",
-                        "CompiledPage out = Compiler.forPage().compile(page); // html + css")
-                    .filename("Hello.java")
-                    .language("java"),
-                pipeline),
-            block("Checked at build time", guarantees),
-            block("Platform features", features));
-  }
-
-  private static Element block(String title, IntoElement... content) {
-    return section()
-        .flex()
-        .flexCol()
-        .gap(CssLength.rem(1))
-        .child(h2().fontSize(CssLength.rem(1.375)).textColor(Tokens.TEXT_PRIMARY).text(title))
-        .children(content);
+            Section.of("how-it-compiles", "How it compiles")
+                .children(
+                    CodeBlock.ofLines(
+                            "var page = PageDocument.of(\"Hello\",",
+                            "    main(h1(\"Hello\").textWrap(TextWrap.BALANCE),",
+                            "        Callout.of(Callout.Kind.TIP, \"Rendered without"
+                                + " JavaScript\"))",
+                            "        .p(rem(2)));",
+                            "",
+                            "CompiledPage out = Compiler.forPage().compile(page); // html + css")
+                        .filename("Hello.java")
+                        .language("java"),
+                    pipeline),
+            Section.of("build-checks", "Checked at build time").child(guarantees),
+            Section.of("platform-features", "Platform features").child(features));
   }
 }

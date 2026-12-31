@@ -42,6 +42,14 @@ class PaintTest {
   }
 
   @Test
+  void aLayerHoldsOneImage() {
+    var stack = CssImage.of(CssImage.solid(WHITE), CssImage.solid(CLEAR));
+    assertThatIllegalArgumentException().isThrownBy(() -> ImageLayer.of(stack));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> ImageLayer.of(CssImage.lightDark(stack, CssImage.none())));
+  }
+
+  @Test
   void supportsOffCenterAndAngularGradients() {
     var radial =
         CssImage.radialGradient(

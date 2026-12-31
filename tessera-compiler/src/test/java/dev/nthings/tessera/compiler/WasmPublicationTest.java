@@ -1,5 +1,6 @@
 package dev.nthings.tessera.compiler;
 
+import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
@@ -19,9 +20,11 @@ import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
@@ -62,6 +65,18 @@ class WasmPublicationTest {
   void rejectsInvalidImages() {
     assertThatIllegalArgumentException()
         .isThrownBy(() -> new WasmBundle("reader", new byte[0], new byte[] {1}));
+  }
+
+  @Test
+  @DisplayName("the inspected tree names the bundle files that the compiler publishes")
+  void inspectsPublishedMount() {
+    var bundle = bundle().withDependency("index", Asset.text("/index.json", "{}"));
+    var document = PageDocument.of("Reader", wasmMount("reader", "reader", bundle, p("Fallback")));
+    var compiler = Compiler.forPage().withOutputMode(OutputMode.external("/assets"));
+
+    var host = RenderedPage.of(compiler.compile(document)).elementById("reader");
+    assertThat(Inspector.of(compiler).tree(document).body().toString())
+        .contains(host.attr("data-tessera-image"));
   }
 
   /// The URL and integrity `host` declares for its launcher and its image.
@@ -133,6 +148,44 @@ class WasmPublicationTest {
         .contains(
             "script-src 'self' " + hashSource(inline.getFirst().data()) + " 'wasm-unsafe-eval'")
         .contains("style-src 'self' " + hashSource(rendered.element("style").data()) + ";");
+  }
+
+  @Test
+  @DisplayName("a mount page's policy allows authored scripts and styles, but no data block")
+  void policyAllowsAuthoredInlineContent() throws NoSuchAlgorithmException {
+    DocumentComponent content =
+        context -> {
+          context.contributeHead(
+              dev.nthings.tessera.core.Elements.el(HtmlTag.STYLE).text("p{color:red}"));
+          return DocumentElement.of(main())
+              .children(
+                  wasmMount("one", "a", bundle(), p("Fallback")),
+                  Documents.script("module", "console.log('</script>');\r\n"),
+                  Documents.script("application/ld+json", "{}"));
+        };
+    var document = PageDocument.of("Mount", content);
+    var site = Compiler.forSite().compile(SiteDefinition.of(SiteRoute.of("/", document))).headers();
+    var page = Compiler.forPage().withOutputMode(OutputMode.external("/assets")).compile(document);
+
+    assertThat(site.get("/").get("Content-Security-Policy"))
+        .isEqualTo(page.headers().get("Content-Security-Policy"))
+        // The browser hashes the text after it normalizes the line ends.
+        .contains(
+            "script-src 'self' "
+                + hashSource("console.log('<\\/script>');\n")
+                + " 'wasm-unsafe-eval'")
+        .contains(hashSource("p{color:red}"));
+  }
+
+  @Test
+  @DisplayName("inspecting a page accepts what its compiler accepts")
+  void inspectsAPageWithADependency() {
+    var bundle = bundle().withDependency("index", Asset.text("/index.txt", "words"));
+    var document = PageDocument.of("Mount", wasmMount("one", "a", bundle, p("Fallback")));
+    var compiler = Compiler.forPage().withOutputMode(OutputMode.external("/assets"));
+
+    assertThat(compiler.compile(document).assets()).hasSize(5);
+    assertThat(Inspector.of(compiler).tree(document).body()).hasSize(1);
   }
 
   private static String hashSource(String text) throws NoSuchAlgorithmException {
@@ -240,12 +293,7 @@ class WasmPublicationTest {
             "wasm-mount-placement"),
         argumentSet(
             "a fallback action that cannot launch Java",
-            wasmMount(
-                "host",
-                "view",
-                bundle,
-                WasmActivation.PRESS,
-                dev.nthings.tessera.core.Elements.button("About")),
+            wasmMount("host", "view", bundle, WasmActivation.PRESS, button("About")),
             "wasm-activation"),
         argumentSet(
             "an unlabeled image in the fallback",

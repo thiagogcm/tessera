@@ -14,8 +14,8 @@ import org.jspecify.annotations.Nullable;
 /// - [#withLang(Locale)] sets `<html lang>`.
 /// - [#withDescription(String)] emits `<meta name="description">` and feeds `search-index.json` and
 ///   [SiteNavigation][dev.nthings.tessera.site.SiteNavigation] search items.
-/// - [#withSeo(SeoMetadata)] configures search engines and social previews. With a base URL the
-///   canonical URL defaults to the route's absolute URL.
+/// - [#withSeo(SeoMetadata)] configures search engines. With a base URL the canonical URL defaults
+///   to the route's absolute URL.
 ///
 /// The theme and output mode belong to the compiler, not the document.
 ///
@@ -66,7 +66,7 @@ public final class PageDocument {
     return new PageDocument(lang, title, bodyRoot, Objects.requireNonNull(description), seo);
   }
 
-  /// Replaces search engine and social preview settings.
+  /// Replaces the search engine settings.
   @CheckReturnValue
   public PageDocument withSeo(SeoMetadata seo) {
     return new PageDocument(lang, title, bodyRoot, description, seo);
@@ -90,21 +90,5 @@ public final class PageDocument {
 
   public SeoMetadata seo() {
     return seo;
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    return this == other
-        || (other instanceof PageDocument that
-            && Objects.equals(lang, that.lang)
-            && Objects.equals(title, that.title)
-            && Objects.equals(bodyRoot, that.bodyRoot)
-            && Objects.equals(description, that.description)
-            && seo.equals(that.seo));
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(lang, title, bodyRoot, description, seo);
   }
 }

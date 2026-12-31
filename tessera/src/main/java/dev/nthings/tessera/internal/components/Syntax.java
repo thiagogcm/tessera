@@ -244,6 +244,8 @@ public final class Syntax {
       "(?<![\\w$.])(?:0[xX][\\da-fA-F_]+|0[bB][01_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?"
           + "(?:[eE][+-]?\\d+)?)[a-zA-Z]*";
 
+  // A lookbehind that repeats scans back over the line at every character. The rules that need one
+  // first look ahead for a character that can start the match.
   private static Map<String, Grammar> grammars() {
     var java =
         new Grammar()
@@ -289,7 +291,7 @@ public final class Syntax {
             .rule(SINGLE_QUOTED, Kind.STRING)
             .rule("@[\\w-]+", Kind.KEYWORD)
             .rule("!important\\b", Kind.KEYWORD)
-            .rule("(?<=[{;]\\s{0,80})-{0,2}[A-Za-z][\\w-]*(?=\\s*:)", Kind.PROPERTY)
+            .rule("(?=[A-Za-z-])(?<=[{;]\\s{0,80})-{0,2}[A-Za-z][\\w-]*(?=\\s*:)", Kind.PROPERTY)
             .rule("#[\\da-fA-F]{3,8}\\b", Kind.CONSTANT)
             .rule("(?<![\\w-])-?(?:\\d+\\.?\\d*|\\.\\d+)(?:%|[a-zA-Z]+)?", Kind.CONSTANT)
             .name("-{0,2}[A-Za-z_][\\w-]*")
@@ -326,7 +328,7 @@ public final class Syntax {
             .rule(HASH_COMMENT, Kind.COMMENT)
             .rule("(?m)^(?:---|\\.\\.\\.)(?=\\s|$)", Kind.META)
             .rule(
-                "(?m)(?<=^[ \\t]{0,80}(?:-[ \\t]{1,8})?)(?:\"[^\"\\n]*\"|'[^'\\n]*'"
+                "(?m)(?=[^\\s#\\-?:,\\[\\]{}&*!|>])(?<=^[ \\t]{0,80}(?:-[ \\t]{1,8})?)(?:\"[^\"\\n]*\"|'[^'\\n]*'"
                     + "|[^\\s#'\"\\-?:,\\[\\]{}&*!|>][^\\n:#]*?)(?=[ \\t]*:(?:\\s|$))",
                 Kind.PROPERTY)
             .rule(DOUBLE_QUOTED, Kind.STRING)
@@ -344,7 +346,7 @@ public final class Syntax {
                 "(?i)[rbuf]{0,2}(?:\"\"\"[\\s\\S]*?(?:\"\"\"|\\z)|'''[\\s\\S]*?(?:'''|\\z))",
                 Kind.STRING)
             .rule("(?i)[rbuf]{0,2}(?:" + DOUBLE_QUOTED + "|" + SINGLE_QUOTED + ")", Kind.STRING)
-            .rule("(?m)(?<=^[ \\t]{0,80})@[\\w.]+", Kind.META)
+            .rule("(?m)(?=@)(?<=^[ \\t]{0,80})@[\\w.]+", Kind.META)
             .rule(NUMBER, Kind.CONSTANT)
             .name("[A-Za-z_]\\w*")
             .keywords(

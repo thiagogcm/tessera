@@ -19,6 +19,7 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.Group;
 import dev.nthings.tessera.css.Keyframes;
+import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Resize;
 import dev.nthings.tessera.css.ScrollTimeline;
@@ -43,11 +44,17 @@ final class MotionPage {
 
   private static final Group FILE = Group.named("file");
 
+  /// Widens a bar from nothing to its full length.
+  private static final Keyframes PROGRESS =
+      Keyframes.named("progress")
+          .start(s -> s.inlineSize(CssLength.zero()))
+          .end(s -> s.inlineSize(CssLength.pct(100)));
+
   private MotionPage() {}
 
   static Page page() {
     return Page.ofDemos(
-        "/motion",
+        "/motion/",
         "Motion",
         "Motion, scroll & responsive",
         "Animations driven by scroll position instead of timers, layouts that respond to their"
@@ -67,31 +74,26 @@ final class MotionPage {
   }
 
   private static Demo scrollReveal() {
-    return Demo.of("scroll-reveal", "Scroll reveal")
-        .summary(
+    return Demo.of(
+            "scroll-reveal",
+            "Scroll reveal",
             "Each panel animates as it enters the viewport using a view() timeline — the "
                 + "animation's progress is the element's scroll position. The reading progress bar "
                 + "at the top of the page uses a scroll(root) timeline.")
         .features("animation-timeline: view()", "animation-range: entry", "scroll(root)")
         .example(
             Grid.autoFit(
-                    CssLength.rem(12),
-                    Demo.tile("Fade in").animation(Animation.enterViewport(Keyframes.FADE_IN)),
-                    Demo.tile("Fade up").animation(Animation.enterViewport(Keyframes.FADE_UP)),
-                    Demo.tile("Scale in").animation(Animation.enterViewport(Keyframes.SCALE_IN)),
-                    Demo.tile("Slide in")
-                        .animation(Animation.enterViewport(Keyframes.SLIDE_INLINE)))
-                .gap(CssLength.rem(1)))
+                CssLength.rem(12),
+                Demo.tile("Fade in").animation(Animation.enterViewport(Keyframes.FADE_IN)),
+                Demo.tile("Fade up").animation(Animation.enterViewport(Keyframes.FADE_UP)),
+                Demo.tile("Scale in").animation(Animation.enterViewport(Keyframes.SCALE_IN)),
+                Demo.tile("Slide in").animation(Animation.enterViewport(Keyframes.SLIDE_INLINE))))
         .code(
             "div().animation(Animation.enterViewport(Keyframes.FADE_UP));",
             "ScrollProgressBar.of(); // Animation.scrollProgress(...)");
   }
 
   private static Demo localScroll() {
-    var progress =
-        Keyframes.named("panel-progress")
-            .start(s -> s.inlineSize(CssLength.pct(0)))
-            .end(s -> s.inlineSize(CssLength.pct(100)));
     var bar =
         div()
             .ariaHidden(true)
@@ -99,7 +101,7 @@ final class MotionPage {
             .insetBlockStart(CssLength.zero())
             .blockSize(CssLength.rem(0.375))
             .bg(Tokens.ACCENT_PRIMARY)
-            .animation(Animation.nearestScroll(progress).range(25, 75).fill(Animation.Fill.BOTH));
+            .animation(Animation.nearestScroll(PROGRESS).range(25, 75).fill(Animation.Fill.BOTH));
     var panel =
         Demo.surface(div(), CssLength.rem(0.75))
             .role(Role.REGION)
@@ -112,8 +114,9 @@ final class MotionPage {
         List.of("Preface", "Chapter one", "Chapter two", "Chapter three", "Epilogue")) {
       panel.child(div().p(CssLength.rem(1)).blockSize(CssLength.rem(8)).text(title));
     }
-    return Demo.of("local-scroll", "Local scroll progress")
-        .summary(
+    return Demo.of(
+            "local-scroll",
+            "Local scroll progress",
             "Scroll inside the chapter preview. The line fills between 25% and 75% of this panel’s"
                 + " scroll range and reverses on the way back.")
         .features("scroll(nearest block)", "animation-range", "animation-fill-mode")
@@ -124,8 +127,9 @@ final class MotionPage {
   }
 
   private static Demo coordinatedScroll() {
-    return Demo.of("named-scroll", "Sibling progress")
-        .summary(
+    return Demo.of(
+            "named-scroll",
+            "Sibling progress",
             "Scroll either log horizontally. Its progress line lives outside the scrolling region."
                 + " Each pair has its own scope, so the two logs can reuse the same name.")
         .features("scroll-timeline", "timeline-scope")
@@ -143,10 +147,6 @@ final class MotionPage {
 
   private static TagElement log(String name, List<String> stages) {
     var log = ScrollTimeline.named("log");
-    var progress =
-        Keyframes.named("log-progress")
-            .start(s -> s.inlineSize(CssLength.zero()))
-            .end(s -> s.inlineSize(CssLength.pct(100)));
     var source =
         div()
             .role(Role.REGION)
@@ -164,24 +164,24 @@ final class MotionPage {
             .ariaHidden(true)
             .bg(Tokens.ACCENT_PRIMARY)
             .blockSize(CssLength.px(4))
-            .animation(Animation.scrollProgress(progress, log));
+            .animation(Animation.scrollProgress(PROGRESS, log));
     return div(p(name), source, line).minInlineSize(CssLength.zero()).timelineScope(log);
   }
 
   private static Demo revealOnce() {
-    return Demo.of("reveal-once", "Reveal once")
-        .summary(
+    return Demo.of(
+            "reveal-once",
+            "Reveal once",
             "Scroll-triggered animations: each panel plays a short time-based animation the first "
                 + "time it becomes visible, and stays put when scrolled back — unlike the "
                 + "scroll-scrubbed reveal above.")
         .features("timeline-trigger: view() cover", "animation-trigger: play-once")
         .example(
             Grid.autoFit(
-                    CssLength.rem(12),
-                    Demo.tile("Fade up").animation(Animation.revealOnce(Keyframes.FADE_UP)),
-                    Demo.tile("Scale in").animation(Animation.revealOnce(Keyframes.SCALE_IN)),
-                    Demo.tile("Slide in").animation(Animation.revealOnce(Keyframes.SLIDE_INLINE)))
-                .gap(CssLength.rem(1)))
+                CssLength.rem(12),
+                Demo.tile("Fade up").animation(Animation.revealOnce(Keyframes.FADE_UP)),
+                Demo.tile("Scale in").animation(Animation.revealOnce(Keyframes.SCALE_IN)),
+                Demo.tile("Slide in").animation(Animation.revealOnce(Keyframes.SLIDE_INLINE))))
         .code("div().animation(Animation.revealOnce(Keyframes.SCALE_IN));");
   }
 
@@ -193,8 +193,10 @@ final class MotionPage {
               .animation(Animation.revealOnce(Keyframes.FADE_UP).staggerBySiblingIndex(60))
               .text("Item " + i));
     }
-    return Demo.of("stagger", "Staggered entry")
-        .summary("Siblings delay their animation by their own index — no per-item classes.")
+    return Demo.of(
+            "stagger",
+            "Staggered entry",
+            "Siblings delay their animation by their own index — no per-item classes.")
         .features("sibling-index()", "animation-delay: calc()")
         .example(row)
         .code("chip.animation(Animation.revealOnce(Keyframes.FADE_UP).staggerBySiblingIndex(60));");
@@ -216,8 +218,9 @@ final class MotionPage {
             .then(Animation.of(land, CssDuration.ms(500), Easing.easeIn()));
     StyleBlock play =
         s -> s.animation(jump, Animation.of(dip, CssDuration.ms(800), Easing.linear()));
-    return Demo.of("animation-sequence", "Animation sequences")
-        .summary(
+    return Demo.of(
+            "animation-sequence",
+            "Animation sequences",
             "Hover or focus the button to lift it, then bring it back down. The fade runs across"
                 + " both steps.")
         .features("animation-delay", "parallel animations")
@@ -242,8 +245,9 @@ final class MotionPage {
               .transition(Transition.spring(spring.getValue(), Animatable.TRANSLATE))
               .on(State.HOVER, s -> s.translate(Translation.y(CssLength.rem(-0.75)))));
     }
-    return Demo.of("springs", "Spring transitions")
-        .summary(
+    return Demo.of(
+            "springs",
+            "Spring transitions",
             "Hover a tile. Each spring is solved in closed form at build time and compiled to a "
                 + "CSS linear() easing, so the browser plays the overshoot natively. With reduced "
                 + "motion the tiles move at once.")
@@ -260,7 +264,7 @@ final class MotionPage {
     var engaged = FILE.anyOf(State.HOVER, State.FOCUS_WITHIN);
     var ink = Transition.of(CssDuration.ms(120), Easing.ease(), Animatable.COLOR);
     var shift = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE).delay(CssDuration.ms(40));
-    var rows = div().flex().flexCol().gap(CssLength.rem(0.5)).maxInlineSize(CssLength.rem(28));
+    var rows = div().styles(Layout.stack(CssLength.rem(0.5))).maxInlineSize(CssLength.rem(28));
     for (var name : List.of("notes.md", "draft.md", "archive.zip")) {
       rows.child(
           Demo.surface(
@@ -288,8 +292,9 @@ final class MotionPage {
                       .on(engaged, s -> s.opacity(1))
                       .text("Rename")));
     }
-    return Demo.of("group-states", "Group states")
-        .summary(
+    return Demo.of(
+            "group-states",
+            "Group states",
             "Hover a row, or tab into it: its Rename button appears. The button is styled by the "
                 + "state of the row it sits in, with plain CSS and no script.")
         .features(":where()", ":is()", ":focus-within", "transition-delay")
@@ -313,13 +318,14 @@ final class MotionPage {
             .children(
                 span().fontWeight(700).text("Responsive to its container"),
                 span().textColor(Tokens.TEXT_MUTED).text("Stacked when narrow, a row when wide."),
-                a("/layout")
+                a("/layout/")
                     .textColor(Tokens.TEXT_MUTED)
                     .on(RESIZABLE.atLeast(CssLength.rem(28)), s -> s.textColor(Tokens.TEXT_PRIMARY))
                     .on(State.HOVER, s -> s.textColor(Tokens.ACCENT_TEXT))
                     .text("More layouts"));
-    return Demo.of("container-queries", "Container queries")
-        .summary(
+    return Demo.of(
+            "container-queries",
+            "Container queries",
             "Drag the corner of the dashed box. The card switches layout at 28rem of container "
                 + "width, regardless of the viewport.")
         .features("container-type: inline-size", "@container (inline-size >= 28rem)", "resize")
@@ -342,8 +348,9 @@ final class MotionPage {
   }
 
   private static Demo scrollState() {
-    return Demo.of("scroll-state", "Scroll-state queries")
-        .summary(
+    return Demo.of(
+            "scroll-state",
+            "Scroll-state queries",
             "Scroll down: the site header gains a translucent, blurred surface and a shadow once "
                 + "it is stuck to the top. The carousel highlights the snapped slide the same way.")
         .features(
@@ -357,8 +364,9 @@ final class MotionPage {
   }
 
   private static Demo viewTransitions() {
-    return Demo.of("view-transitions", "View transitions")
-        .summary(
+    return Demo.of(
+            "view-transitions",
+            "View transitions",
             "Navigating between pages cross-fades the document while the brand link and the docs "
                 + "banner morph into place. Links are prerendered on hover through speculation "
                 + "rules, so transitions start instantly.")
@@ -370,7 +378,7 @@ final class MotionPage {
             p().textWrap(TextWrap.PRETTY)
                 .children(
                     text("Try it: open the "),
-                    a("/").text("overview"),
+                    a("/", "overview"),
                     text(", then click the Docs card.")))
         .code(
             "var hero = TransitionKey.of(\"docs-hero\", \"hero-morph\");",

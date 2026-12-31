@@ -10,8 +10,10 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.components.Card;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+@DisplayName("Responsive grid")
 class ResponsiveGridTest {
   private enum View {
     NARROW,
@@ -23,6 +25,7 @@ class ResponsiveGridTest {
           .at(px(640), View.WIDE);
 
   @Test
+  @DisplayName("each view sizes and places one set of children, and hides those it omits")
   void sizesAndReflowsOneSetOfChildren() {
     var grid =
         ResponsiveGrid.of(
@@ -46,23 +49,28 @@ class ResponsiveGridTest {
                             div().styles(grid.area("body")),
                             div().flex().styles(grid.area("rail")),
                             div().styles(grid.area("footer")))));
-    assertThat(page.dom().select("main > div > div > div")).hasSize(3);
-    assertThat(page.css())
-        .contains(
-            "grid-template-areas:\"body\" \"footer\"",
-            "grid-template-columns:repeat(1, minmax(0px, 1fr))",
-            "grid-template-rows:repeat(2, auto)",
-            "grid-template-areas:\"rail body body\" \"rail footer footer\"",
-            "grid-template-columns:160px repeat(2, minmax(0px, 1fr))",
-            "grid-template-rows:minmax(0px, 1fr) 80px",
-            "grid-column:rail-start / rail-end",
-            "grid-row:rail-start / rail-end",
-            "display:flex",
-            "@container guide (inline-size < 640px){display:none}");
+    assertThat(page.ruleOf(page.element("main > div > div")))
+        .isEqualTo(
+            "@container guide (inline-size < 640px){display:grid;"
+                + "grid-template-columns:repeat(1, minmax(0px, 1fr));"
+                + "grid-template-rows:repeat(2, auto);"
+                + "grid-template-areas:\"body\" \"footer\"}"
+                + "@container guide (inline-size >= 640px){display:grid;"
+                + "grid-template-columns:160px repeat(2, minmax(0px, 1fr));"
+                + "grid-template-rows:minmax(0px, 1fr) 80px;"
+                + "grid-template-areas:\"rail body body\" \"rail footer footer\"}");
+    assertThat(page.elements("main > div > div > div"))
+        .extracting(page::ruleOf)
+        .containsExactly(
+            "grid-column:body-start / body-end;grid-row:body-start / body-end",
+            "display:flex;grid-column:rail-start / rail-end;grid-row:rail-start / rail-end;"
+                + "@container guide (inline-size < 640px){display:none}",
+            "grid-column:footer-start / footer-end;grid-row:footer-start / footer-end");
     assertThatIllegalArgumentException().isThrownBy(() -> grid.area("Rail"));
   }
 
   @Test
+  @DisplayName("a view must place or explicitly omit every area of the other views")
   void checksEveryOmissionAgainstTheOtherLayouts() {
     var body = GridTemplate.of("body");
     var wide = GridTemplate.of("rail body");
@@ -79,6 +87,7 @@ class ResponsiveGridTest {
   }
 
   @Test
+  @DisplayName("the tracks of a template must add up to its rows and columns")
   void checksExpandedTrackCountsAndRejectsUnknownCounts() {
     var map = GridTemplate.of("a b c d");
     assertThatIllegalArgumentException().isThrownBy(() -> map.columns(flexible()));
@@ -95,6 +104,7 @@ class ResponsiveGridTest {
   }
 
   @Test
+  @DisplayName("rejects flexible minimums, which browsers drop with the whole declaration")
   void rejectsMinmaxBoundsThatCssDrops() {
     assertThatIllegalArgumentException().isThrownBy(() -> GridTrack.minmax(px(0), flexible()));
     assertThatIllegalArgumentException().isThrownBy(() -> GridTrack.minmax(flexible(), px(80)));
@@ -103,6 +113,7 @@ class ResponsiveGridTest {
   }
 
   @Test
+  @DisplayName("an omitted component stays hidden even if it sets its own display")
   void placesComponentsAndKeepsThemHiddenAfterTheirOwnDisplayStyles() {
     var grid =
         ResponsiveGrid.of(

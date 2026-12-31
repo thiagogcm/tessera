@@ -37,6 +37,6 @@ public record PositionArea(Part first, @Nullable Part second) implements CssValu
 
   @Override
   public String toCss() {
-    return second == null ? first.toCss() : first.toCss() + " " + second.toCss();
+    return second == null ? first.toCss() : CssText.spaced(first, second).toCss();
   }
 }

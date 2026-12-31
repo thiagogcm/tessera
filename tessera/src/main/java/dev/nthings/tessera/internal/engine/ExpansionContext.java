@@ -35,7 +35,13 @@ public record ExpansionContext(
     shared.report(location, rule, message, fix);
   }
 
-  public ExpansionContext withNamespace(TagName.Namespace namespace) {
+  /// The context of content that keeps this component path and id scope but leaves its parent for
+  /// the end of the body, out of reach of what the elements around it imply.
+  public ExpansionContext atDocumentEnd() {
+    return withNamespace(TagName.Namespace.HTML).withFrame(null).withScopedColumns(false);
+  }
+
+  ExpansionContext withNamespace(TagName.Namespace namespace) {
     return namespace == this.namespace
         ? this
         : new ExpansionContext(
@@ -43,7 +49,7 @@ public record ExpansionContext(
   }
 
   /// This context among the direct children of `frame`, or outside any frame when it is null.
-  public ExpansionContext withFrame(@Nullable Location frame) {
+  ExpansionContext withFrame(@Nullable Location frame) {
     return Objects.equals(frame, this.frame)
         ? this
         : new ExpansionContext(
@@ -78,7 +84,9 @@ public record ExpansionContext(
   }
 
   ExpansionContext withComponent(String component, @Nullable SourceLocation placedAt) {
-    var path = new ArrayList<>(location.components());
+    var enclosing = location.components();
+    var path = new ArrayList<String>(enclosing.size() + 1);
+    path.addAll(enclosing);
     path.add(component);
     return withPlacement(
         new Location(null, null, path, "", null, placedAt != null ? placedAt : fallbackSource()));

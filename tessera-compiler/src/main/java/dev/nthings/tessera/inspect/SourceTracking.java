@@ -55,12 +55,6 @@ public final class SourceTracking {
     return one != null && other != null && Objects.equals(one.getLocation(), other.getLocation());
   }
 
-  static boolean renderer(String pkg) {
-    return pkg.equals("dev.nthings.tessera.visualization")
-        || pkg.equals("dev.nthings.tessera.components")
-        || pkg.equals("dev.nthings.tessera.document.components");
-  }
-
   private SourceTracking() {}
 
   /// Runs `work` with tracking on when `enabled` holds, such as from a command-line flag, and off
@@ -98,7 +92,7 @@ public final class SourceTracking {
         if (COMPILER_PACKAGES.contains(pkg) || frame.getMethodName().equals("<clinit>")) {
           break;
         }
-        if (application == null && helper == null && renderer(pkg)) {
+        if (application == null && helper == null && SourceProvenance.renderer(pkg)) {
           helper = site(frame);
         }
         continue;
@@ -114,7 +108,7 @@ public final class SourceTracking {
     }
     return application == null && helper == null
         ? Optional.empty()
-        : Optional.of(SourceLocation.tracked(application, helper, caller));
+        : Optional.of(SourceProvenance.tracked(application, helper, caller));
   }
 
   private static @Nullable CallSite site(StackWalker.StackFrame frame) {

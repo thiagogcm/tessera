@@ -1,6 +1,6 @@
 # Styling
 
-Style elements with typed CSS values, scopes with `ScopeStyle`, and applications with shared design tokens in `Theme`. All styling APIs live in `dev.nthings.tessera.css` and produce identical cascade behavior in static pages and [browser roots](browser-rendering.md).
+Style elements with typed CSS values, scopes with `ScopeStyle`, and applications with shared design tokens in `Theme`. The styling APIs live in `dev.nthings.tessera.css`, apart from `ComponentStyle`, `ComponentPart` and `StyleRecipe` in `dev.nthings.tessera.components`. They produce identical cascade behavior in static pages and [browser roots](browser-rendering.md).
 
 Run `tessera api <query>` (for example `tessera api NamedTracks` or `tessera api DesignToken.Shadow`) to find typed setters and helpers before dropping down to `css(property, value)`.
 
@@ -46,10 +46,10 @@ var theme =
 | Controls | `CONTROL_PADDING_INLINE`, `CONTROL_FAMILY`, `CONTROL_FONT_SIZE`, `CONTROL_LINE_HEIGHT`, `CONTROL_TRACKING`, `CONTROL_FG` | Density-aware padding, body family, small type, body line height, normal tracking, primary text |
 | Motion | `CONTROL_FEEDBACK_DURATION`, `OVERLAY_DURATION`, `DISCLOSURE_DURATION` | `150ms`, `200ms`, `250ms` |
 | Corners | `RADIUS_SM`, `RADIUS_MD`, `RADIUS_LG`, `RADIUS_XL`, `RADIUS_FULL` | `0.25`, `0.375`, `0.5`, `0.75` rem; pill radius |
-| Colors | `SURFACE_*`, `TEXT_*`, `ACCENT_PRIMARY`, `BORDER_SUBTLE`, `STATUS_*` | Adaptive light and dark OKLCH colors |
+| Colors | `SURFACE_*`, `TEXT_*`, `ACCENT_PRIMARY`, `ACCENT_TEXT`, `BORDER_SUBTLE`, `STATUS_*` | Adaptive light and dark OKLCH colors |
 | Syntax | `SYNTAX_COMMENT`, `SYNTAX_KEYWORD`, `SYNTAX_STRING`, `SYNTAX_CONSTANT`, `SYNTAX_TYPE`, `SYNTAX_FUNCTION`, `SYNTAX_PROPERTY`, `SYNTAX_TAG`, `SYNTAX_META` | Adaptive colors of highlighted `CodeBlock` source, checked for contrast on cards and highlighted lines |
 
-Color tokens resolve through `light-dark()`, so the root's `color-scheme` picks every value. By default a theme uses `ColorScheme.LIGHT_DARK`: it follows the system preference until `<html>` carries `data-color-scheme="light"` or `data-color-scheme="dark"`. Use `theme.withColorScheme(ColorScheme.DARK)` or `theme.withColorScheme(ColorScheme.LIGHT)` to lock a site or section to one scheme; `ThemeContrast` then checks only that scheme. For dual-scheme sites, place a `ColorSchemeToggle` to let readers pick: it cycles system, light, and dark, saves the choice in `localStorage`, and a page that places one restores the saved choice from an inline `<head>` script before first paint.
+Color tokens resolve through `light-dark()`, so the root's `color-scheme` picks every value. By default a theme uses `ColorScheme.LIGHT_DARK`: it follows the system preference until `<html>` carries `data-color-scheme="light"` or `data-color-scheme="dark"`. Use `theme.withColorScheme(ColorScheme.DARK)` or `theme.withColorScheme(ColorScheme.LIGHT)` to lock a site or section to one scheme; the [contrast check](diagnostics.md#theme-contrast) then covers only that scheme. For dual-scheme sites, place a `ColorSchemeToggle` to let readers pick: it cycles system, light, and dark, saves the choice in `localStorage`, and a page that places one restores the saved choice from a render-blocking `<head>` script before first paint.
 
 `ColorSchemeToggle.animated()` changes the scheme in a view transition of type `color-scheme`, unless the reader prefers reduced motion. The page fades as one picture by default. Style the transition in the [document styles](#style-what-no-component-owns) for another effect:
 
@@ -83,7 +83,8 @@ For a single property, `Elements.section().token(Tokens.RADIUS_MD, CssLength.px(
 writes only `--radius-md`. The value must match the token's category. This low-level
 override does not check contrast or recompute aliases inherited from an ancestor.
 Use a complete theme for density, color palettes and other changes with dependent tokens.
-Neither operation paints a background or selects a color scheme by itself.
+Neither operation paints a background. A complete theme also sets `color-scheme` to the schemes
+it supports.
 
 ### Style what no component owns
 
@@ -116,7 +117,7 @@ Inside `scopeStyles`, use `onlyIf` and `ifPresent` to keep the component's part 
 
 ## Write typed declarations
 
-`TagElement`, `Button`, `Image` and `Declarations` implement `Styled`. Write a declaration directly or reuse a `StyleBlock` with `styles(block)`. For a widget with multiple parts, use `scopeStyles` and choose a typed part.
+`TagElement`, `Badge`, `Button`, `CopyButton`, `Heading`, `Image` and `Declarations` implement `Styled`. Write a declaration directly or reuse a `StyleBlock` with `styles(block)`. For a widget with multiple parts, use `scopeStyles` and choose a typed part.
 
 ```java
 StyleBlock corners = s -> s.rounded(CssLength.px(8));
@@ -140,17 +141,17 @@ Elements.div()
 | Need | Values and operations |
 | --- | --- |
 | Grid tracks | `TrackList`: `of`, `equal`, `autoFit` (emits `minmax(min(100%, min), 1fr)` so narrow containers never overflow), `subgrid`. `GridTrack`: `fr`, `flexible` (`minmax(0, 1fr)`), `minmax`, `minContent`, `maxContent`, `repeat`. `CssLength` implements `GridTrack`, including `auto()` |
-| Dimensions and math | `CssLength`: `plus`, `minus`, `times`, `dividedBy`, `min`, `max`, `dvw`, `dvh`, `anchor`. `CssLength` implements `GridTrack` directly, and `anchor(name, side)` reads an edge of a named `Anchor` |
+| Dimensions and math | `CssLength`: `plus`, `minus`, `times`, `dividedBy`, `min`, `max`, `fluid`, `roundUp`, `dvw`, `dvh`, `anchor`. `CssLength` implements `GridTrack` directly, and `anchor(name, side)` reads an edge of a named `Anchor` |
 | Durations | `CssDuration.ms(double)` and `CssDuration.of(java.time.Duration)` |
 | Easings and motion | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)`; `Animatable` includes `GRID_TEMPLATE_ROWS` |
-| Colors | `CssColor`: `oklch`, `srgb(rgb[, alpha])`, `srgb(r, g, b[, alpha])`, `hex`, `parseHex`, `mix`, `mixTransparent`, `sameHue`, `lightDark`, `contrast` |
-| Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)` (including 5-arg `offsetX` overloads), `offsetX(...)`; `CssShadow.of(...)`, `none()`, `lightDark(...)`, and `DesignToken.Shadow`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
+| Colors | `CssColor`: `oklch`, `srgb(rgb[, alpha])`, `srgb(r, g, b[, alpha])`, `hex`, `parseHex`, `mix`, `mixTransparent`, `sameHue`, `lightDark`, `contrast`, `white`, `transparent`, `currentColor` |
+| Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)`, `Shadow.ring(...)`, `offsetX(...)`; `CssShadow.of(...)`, `none()`, `lightDark(...)`, and `DesignToken.Shadow`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
 | Transforms | `Transform`: `scale`, `scaleX`, `scaleY`, `scale(x, y)`, `rotate`, `rotateX`, `rotateY`, `skew`, `perspective`, `translateX`, `translateY`, `then`; `transformOrigin(TransformOrigin)` or `(CssLength, CssLength)` |
-| Images and shapes | `CssImage`: `linearGradient`, `radialGradient`, `conicGradient`, `url`, `solid`, `of`, `none`, `lightDark`, and `DesignToken.Image` for `backgroundImage(...)`; `CssShape.polygon(...)` for `clipPath(...)` |
-| SVG paint and refs | `fill`, `fillNone`, `stroke`, `strokeWidth`, `strokeDashes`, `strokeDashOffset` (accepting `CssLength` or unitless `double` for `pathLength="1"`); `TagElement` overloads `fill`, `stroke`, `clipPath`, `mask`, `filter` take `ElementRef` and emit `url(#id)`. `SvgTag` includes filter primitives (`FILTER`, `FE_GAUSSIAN_BLUR`, `FE_DROP_SHADOW`, `FE_MERGE`, ...) |
+| Images and shapes | `CssImage`: `linearGradient`, `repeatingLinearGradient`, `radialGradient`, `conicGradient`, `url`, `solid`, `of`, `none`, `lightDark`, and `DesignToken.Image` for `backgroundImage(...)`; `CssShape.polygon(...)` for `clipPath(...)` |
+| SVG paint and refs | `fill`, `fillNone`, `stroke`, `strokeWidth`, `strokeDashes`, `strokeDashOffset` (accepting `CssLength` or unitless `double` for `pathLength="1"`), `stopColor`, `nonScalingStroke`; `TagElement` overloads `fill`, `stroke`, `clipPath`, `mask`, `filter` take `ElementRef` and emit `url(#id)`. `SvgTag` includes filter primitives (`FILTER`, `FE_GAUSSIAN_BLUR`, `FE_DROP_SHADOW`, `FE_MERGE`, ...) |
 | Keyword properties | Enums such as `ColorScheme`, `FontStyle`, `TextTransform`, `TransformOrigin`, `FontStack.Generic.UI_SANS_SERIF`, `Overflow.AUTO`, `TextWrap.BALANCE`, `Cursor.POINTER`, `Appearance.NONE`, `Resize.VERTICAL` |
 | Single-purpose helpers | Methods such as `contents()`, `justifySelfStart`/`Center`/`End`/`Stretch()`, `order(int)`, `textOverflowEllipsis()`, `underlineOffset(CssLength)`, `listStyleNone()`, and `tabularNums()` |
-| Named CSS handles | Validated `Container`, `Keyframes`, `Anchor`, `Counter`, and `CustomProperty` |
+| Named CSS handles | Validated `Container`, `Group`, `Keyframes`, `ScrollTimeline`, `Anchor`, `Counter`, and `CustomProperty` |
 | Grouped typography | `Typography` composes reusable text styles |
 
 Selectors passed to `ScopeStyle.select(...)` are emitted verbatim; treat selectors and authored CSS resource names as trusted input.
@@ -205,8 +206,7 @@ scope.select(":scope h2", headline);
 ```
 
 A text style is a `StyleBlock`. It writes only the properties you set, and later calls
-on the element can refine them. To migrate from the five-argument constructor, use
-`Typography.of(family).size(size).weight(weight).lineHeight(height).tracking(tracking)`.
+on the element can refine them.
 
 Choose the line height by what should happen when a child changes its font size.
 `lineHeight(1.5)` scales with each child's font. `lineHeight(CssLength.px(24))`
@@ -224,12 +224,13 @@ Elements.table().inlineSize(CssLength.pct(100)).tableLayout(TableLayout.FIXED);
 
 Negative indents and word spacing are valid. Word spacing takes a length.
 Indentation and line height also take percentages. The inline axis runs vertically
-in `VERTICAL_RL` and `VERTICAL_LR`. Choose `HORIZONTAL_TB` for horizontal text.
+in `VERTICAL_RL`, `VERTICAL_LR`, `SIDEWAYS_RL` and `SIDEWAYS_LR`. Choose `HORIZONTAL_TB`
+for horizontal text.
 
 ### Choose the underline color
 
-`underline()` now follows the text color, including changes on focus, hover and dark
-backgrounds. For the previous accent treatment, request that color explicitly.
+`underline()` follows the text color, including changes on focus, hover and dark
+backgrounds. For an accent underline, request that color explicitly.
 
 ```java
 Elements.a("/guide/", "Guide").underline();
@@ -269,14 +270,14 @@ Elements.a("/guide/", "Guide")
 
 Later writes replace earlier declarations for the same property. A shorthand clears earlier longhands it covers, while a later longhand refines the shorthand:
 
-| Calls                  | Retained declarations             |
-| ---------------------- | --------------------------------- |
-| `pt(...).p(...)`       | Padding shorthand only            |
-| `p(...).pt(...)`       | Padding shorthand and top padding |
-| `rowGap(...).gap(...)` | Gap shorthand only                |
-| `gap(...).rowGap(...)` | Gap shorthand and row gap         |
+| Calls                  | Retained declarations                                       |
+| ---------------------- | ----------------------------------------------------------- |
+| `pt(...).p(...)`       | `padding-inline` and `padding-block` only                   |
+| `p(...).pt(...)`       | `padding-inline`, `padding-block` and `padding-block-start` |
+| `rowGap(...).gap(...)` | Gap shorthand only                                          |
+| `gap(...).rowGap(...)` | Gap shorthand and row gap                                   |
 
-The same rule applies to borders and merged `Declarations`. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
+The same rule applies to borders, to merged `Declarations` and to shorthands written with `css(...)`, such as `css("padding", "0").pt(...)`. `whiteSpace(...)` and `textWrap(...)` both decide whether lines wrap, so call `textWrap` last to keep it. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
 
 Tessera reserves a stable scrollbar gutter on the document root. For a full-width layout, use
 `document.root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO))` in `withDocumentStyles`.
@@ -307,11 +308,11 @@ div().rounded(CssLength.rem(1))
 ```
 
 `ImageLayer.of(image)` centers the image without tiling. Use `at(x, y)`, `size(width, height)`,
-`cover()`, `contain()` and `repeat(...)` to derive new layers. For the former `Background.Dot`,
+`cover()`, `contain()` and `repeat(...)` to derive new layers. For a dot,
 use `CssImage.radialGradient` with two stops and position that layer over the track color.
 `CssImage.url` takes a trusted URL. Use a root-relative path such as `/assets/tile.svg` and register
 the file as a site asset. The site compiler reports
-[`missing-route-or-asset`](diagnostics.md#widgets-mounts-and-sites) for a root-relative image that
+[`missing-route-or-asset`](rules.md#missing-route-or-asset) for a root-relative image that
 nothing serves. It does not check other relative URLs, which the browser resolves against the
 stylesheet, or URLs in authored CSS text.
 
@@ -345,7 +346,7 @@ and the overlay uses 1. For a host that must remain sticky or absolute, keep its
 `isolate()` and `before` or `after` directly.
 
 Browsers generate no boxes for an image. To tint a photo, apply the overlay to an element around
-it. The compiler reports [`image-generated-box`](diagnostics.md#identity-markup-and-security) for
+it. The compiler reports [`image-generated-box`](rules.md#image-generated-box) for
 decorations on the image itself.
 
 ```java
@@ -378,8 +379,7 @@ For an existing stylesheet use `GridPlacement.at("start")` or
 `GridPlacement.between("start", "end")`. These check syntax only.
 
 Continue using `TrackList` for numeric grids, automatic repetition and subgrid.
-The parameter type of `gridRows` and `gridColumns` is now `GridTracks`. Recompile
-consumers when upgrading.
+`gridRows` and `gridColumns` accept either through their common type, `GridTracks`.
 
 ## Reflow grid areas
 
@@ -548,7 +548,7 @@ Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE)).child(
 Give every direct child of a frame or band a placement. Without one, the browser
 puts the child in the next free column, which is usually a gutter. Both the
 compiler and browser roots reject the child with
-[`frame-placement`](diagnostics.md#identity-markup-and-security). Wrap text in an
+[`frame-placement`](rules.md#frame-placement). Wrap text in an
 element, because text alone cannot have a placement.
 
 The check covers frames applied to an element with `styles`. It accepts:
@@ -556,8 +556,8 @@ The check covers frames applied to an element with `styles`. It accepts:
 - a placement on the child, including one inside a condition such as `on(...)`
 - a placement on a component's root, such as
   `Card.of("Tides").scopeStyles(s -> s.root(page.content()))`
-- a scope around the frame with any rule that sets a grid column, because Tessera
-  does not work out which children a selector matches
+- a scope around the frame with any rule, other than one for the scope's root, that
+  sets a grid column, because Tessera does not work out which children a selector matches
 - a child that takes no grid cell, such as a dialog, a popover, or a hidden or
   absolutely positioned element
 
@@ -610,7 +610,7 @@ Call `on(condition, styles)` to apply declarations while a `Condition` holds. Co
 | Condition, in emission order | Matches |
 | --- | --- |
 | Container query | Size, stuck-edge, or snapped-axis conditions on a `Container` handle, in call order. |
-| `State` | An element state, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `POPOVER_OPEN`, `SELECTED`, `CURRENT`, `PRESSED`, `EXPANDED`, `BUSY`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
+| `State` | An element state, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `POPOVER_OPEN`, `SELECTED`, `CURRENT`, `TARGET`, `PRESSED`, `EXPANDED`, `BUSY`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
 | `Group` state | An enclosing element marked with the `Group` in that state, in the same state order. |
 | `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
 
@@ -732,7 +732,7 @@ sanitize CSS, validate property grammars or limit URLs.
 
 - Pass a plain property name and a single value without a final semicolon or `!important`.
   Use `customProperty` for custom properties. Known properties share the typed setters'
-  slots and shorthand handling. Other properties follow them in first-use order. Tessera
+  slots and shorthand handling. Other properties follow them in the order you last wrote them. Tessera
   cannot infer the longhands of unknown shorthands.
 - `stylesheet` appends rules verbatim after typed selectors and before grouped queries.
   A call inside `scope.on` stays inside that query. Text and whitespace affect scope reuse.

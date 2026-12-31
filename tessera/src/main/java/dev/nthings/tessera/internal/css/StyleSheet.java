@@ -2,8 +2,10 @@ package dev.nthings.tessera.internal.css;
 
 import dev.nthings.tessera.css.ColorScheme;
 import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.StyleReport;
@@ -51,7 +53,7 @@ public final class StyleSheet {
   private static final String COMPONENTS = "components";
   private static final String UTILITIES = "utilities";
 
-  private static final String MOTION_SAFE = "@media (prefers-reduced-motion: no-preference){";
+  private static final String MOTION_SAFE = "@media " + Media.MOTION_SAFE.query() + "{";
 
   /// Compiler-facing: the rule that animates navigation between pages. [#render(Theme)] includes
   /// it. A page that links its stylesheet also holds this rule itself: Chromium can cancel the
@@ -74,7 +76,10 @@ public final class StyleSheet {
   private final Map<String, Rule> rules = new LinkedHashMap<>();
 
   /// The scopes of the components whose placements all have the same styles.
-  private final Map<Class<?>, RegisteredScope> shared = new HashMap<>();
+  private final Map<Class<?>, SharedScope> shared = new HashMap<>();
+
+  /// A scope with the rules it registered: the keyframes it uses, then its own.
+  private record SharedScope(RegisteredScope scope, List<Rule> rules) {}
 
   /// One entry per placement, even when the emitted rule already exists.
   private final List<StyleReport.Block> inspected = new ArrayList<>(0);
@@ -90,8 +95,7 @@ public final class StyleSheet {
     var blocks = new ArrayList<StyleReport.Block>();
     inspected.stream().filter(block -> block.layer().equals(BASE)).forEach(blocks::add);
     blocks.add(
-        new StyleReport.Block(
-            "theme", ":root", Location.ROOT, List.of(CssAccess.get().themeRule(theme))));
+        new StyleReport.Block("theme", ":root", Location.ROOT, CssAccess.get().themeRules(theme)));
     for (var layer : List.of(COMPONENTS, UTILITIES)) {
       inspected.stream().filter(block -> block.layer().equals(layer)).forEach(blocks::add);
     }
@@ -101,18 +105,23 @@ public final class StyleSheet {
   /// The rules of an earlier stylesheet, reused instead of serializing again.
   private final Map<String, Rule> reused;
 
+  /// The shared scopes of that stylesheet, reused instead of configuring them again.
+  private final Map<Class<?>, SharedScope> reusedScopes;
+
   /// Creates an empty stylesheet.
   public StyleSheet() {
     this.reused = Map.of();
+    this.reusedScopes = Map.of();
   }
 
   /// Backend-facing: creates an empty stylesheet for the render after `previous`'s, which reuses
-  /// every rule of `previous` that is registered again. Element and scope keys are structural
-  /// hashes of the styles a rule serializes, so an equal key means equal text. Only `previous`'s
-  /// own rules are referenced, not those it reused from its predecessor, so a chain of renders
-  /// keeps one render's rules alive.
+  /// every rule and shared scope of `previous` that is registered again. Element and scope keys are
+  /// structural hashes of the styles a rule serializes, so an equal key means equal text. Only
+  /// `previous`'s own rules are referenced, not those it reused from its predecessor, so a chain of
+  /// renders keeps one render's rules alive.
   public StyleSheet(StyleSheet previous) {
     this.reused = previous.rules;
+    this.reusedScopes = previous.shared;
   }
 
   /// Compiler-facing: registers an element's style and returns the `u-` class that references its
@@ -153,19 +162,21 @@ public final class StyleSheet {
   /// if `scopeName` is empty. `themes` receives each theme the styles set.
   ///
   /// `component` is the one whose placements all have this name and these styles, or null. Its
-  /// styles are configured once here, except while inspecting, when each placement is reported.
+  /// styles are configured once here, or taken from the stylesheet this one reuses, except while
+  /// inspecting, when each placement is reported.
   public RegisteredScope registerScope(
       String scopeName,
       @Nullable Class<?> component,
       Location owner,
       ScopeBlock configure,
       Consumer<Theme> themes) {
-    var known = component == null ? null : shared.get(component);
+    var known = component == null ? null : sharedScope(component);
     if (known != null) {
       return known;
     }
     var safeType = Identifiers.sanitize(scopeName);
-    var scope = CssAccess.get().scope(configure, uses(themes));
+    var registeredRules = new ArrayList<Rule>(1);
+    var scope = CssAccess.get().scope(configure, uses(themes, registeredRules::add));
     var body = scope.body();
     if (body == null) {
       return new RegisteredScope(safeType, false, false);
@@ -173,16 +184,34 @@ public final class StyleSheet {
     var scopeKey = safeType + "-" + body.hash();
     observe(COMPONENTS, scopeKey, owner, body);
     var selector = "[data-scope=\"" + scopeKey + "\"]";
-    register(
-        selector,
-        COMPONENTS,
-        body.verbatim(),
-        () -> "@scope (" + selector + ") to (:scope [data-scope] > *){" + body.css().get() + "}");
+    var rule =
+        register(
+            selector,
+            COMPONENTS,
+            body.verbatim(),
+            () ->
+                "@scope (" + selector + ") to (:scope [data-scope] > *){" + body.css().get() + "}");
     var registered = new RegisteredScope(scopeKey, scope.placesRoot(), scope.placesContent());
     if (component != null && body.rules().isEmpty()) {
-      shared.put(component, registered);
+      registeredRules.add(rule);
+      shared.put(component, new SharedScope(registered, List.copyOf(registeredRules)));
     }
     return registered;
+  }
+
+  /// The scope registered for `component` here or, with its rules registered again, in the
+  /// stylesheet this one reuses. Its themes were checked when it was configured.
+  private @Nullable RegisteredScope sharedScope(Class<?> component) {
+    var known = shared.get(component);
+    if (known == null) {
+      known = reusedScopes.get(component);
+      if (known == null) {
+        return null;
+      }
+      known.rules().forEach(rule -> rules.putIfAbsent(rule.key(), rule));
+      shared.put(component, known);
+    }
+    return known.scope();
   }
 
   /// Compiler-facing: registers the rules of a whole document, which `configure` writes into a
@@ -198,12 +227,16 @@ public final class StyleSheet {
     }
   }
 
-  /// Registers the keyframes a style uses, and passes on its themes.
   private CssAccess.Uses uses(Consumer<Theme> themes) {
+    return uses(themes, _ -> {});
+  }
+
+  /// Registers the keyframes a style uses, and passes on their rules and its themes.
+  private CssAccess.Uses uses(Consumer<Theme> themes, Consumer<Rule> registered) {
     return new CssAccess.Uses() {
       @Override
       public void keyframes(String rule) {
-        register(rule, BASE, () -> rule);
+        registered.accept(register(rule, BASE, false, () -> rule));
       }
 
       @Override
@@ -259,9 +292,9 @@ public final class StyleSheet {
     register(key, layer, false, text);
   }
 
-  private void register(
+  private Rule register(
       String key, @Nullable String layer, boolean verbatim, Supplier<String> text) {
-    rules.computeIfAbsent(
+    return rules.computeIfAbsent(
         key,
         _ -> {
           var previous = reused.get(key);
@@ -277,6 +310,12 @@ public final class StyleSheet {
       CssUrls.rootRelative(rule.text()).forEach(url -> urls.putIfAbsent(url, rule));
     }
     return urls;
+  }
+
+  /// Compiler-facing: the root-relative image URLs the tokens of `theme` load, for
+  /// [#render(Theme)].
+  public static List<String> imageUrls(Theme theme) {
+    return CssUrls.rootRelative(CssAccess.get().themeTokens(theme));
   }
 
   /// Compiler-facing: merges another stylesheet's rules into this one, keeping first-registration
@@ -302,10 +341,8 @@ public final class StyleSheet {
         .append(baseRules(null))
         .append(rulesIn(BASE))
         .append("}\n@layer theme{:root{")
-        .append(tokenDeclarations(theme))
-        .append("}")
-        .append(darkThemeRules(theme))
-        .append("}\n")
+        .append(CssAccess.get().themeTokens(theme))
+        .append("}}\n")
         .append(rulesIn(null));
     return appendLayers(css);
   }
@@ -427,15 +464,25 @@ public final class StyleSheet {
   /// `host` is null.
   private static String baseRules(@Nullable String host) {
     return (host == null ? "body" : host)
-        + "{font-family:var(--font-body);font-size:var(--font-size-md);"
-        + "background:var(--surface-canvas);color:var(--text-primary);"
-        + "line-height:var(--line-height-body)}"
+        + "{font-family:"
+        + Tokens.FONT_BODY.toCss()
+        + ";font-size:"
+        + Tokens.FONT_SIZE_MD.toCss()
+        + ";background:"
+        + Tokens.SURFACE_CANVAS.toCss()
+        + ";color:"
+        + Tokens.TEXT_PRIMARY.toCss()
+        + ";line-height:"
+        + Tokens.LINE_HEIGHT_BODY.toCss()
+        + "}"
         + within(host, "button,input,select,textarea")
         // Browsers reset the font of form controls. Size and weight stay with each component.
         + "{font-family:inherit;font-stretch:inherit;font-optical-sizing:inherit;"
         + "font-variation-settings:inherit;font-feature-settings:inherit}"
         + within(host, "code,kbd,samp,pre")
-        + "{font-family:var(--font-mono);font-size:1em}"
+        + "{font-family:"
+        + Tokens.FONT_MONO.toCss()
+        + ";font-size:1em}"
         + within(host, "dialog")
         + "{margin:auto;overscroll-behavior:contain}";
   }
@@ -456,25 +503,5 @@ public final class StyleSheet {
 
   private static String themeKey(String declarations) {
     return "t-" + Fnv1a64.toBase36Hash(Fnv1a64.updateChars(Fnv1a64.OFFSET_BASIS, declarations));
-  }
-
-  private static String tokenDeclarations(Theme theme) {
-    return CssAccess.get().tokens(theme);
-  }
-
-  private static String darkTokenDeclarations(Theme theme) {
-    return CssAccess.get().darkTokens(theme);
-  }
-
-  private static String darkThemeRules(Theme theme) {
-    var dark = darkTokenDeclarations(theme);
-    if (dark.isEmpty()) {
-      return "";
-    }
-    return ":root[data-color-scheme=dark]{"
-        + dark
-        + "}@media (prefers-color-scheme:dark){:root:not([data-color-scheme=light]){"
-        + dark
-        + "}}";
   }
 }

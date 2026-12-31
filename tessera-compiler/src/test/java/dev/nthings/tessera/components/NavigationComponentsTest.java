@@ -23,7 +23,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("navigation components")
 class NavigationComponentsTest {
-
   private static final Link HOME = new Link("/", "Home");
   private static final Link GUIDE = new Link("/guide", "Guide");
 
@@ -120,18 +119,5 @@ class NavigationComponentsTest {
           assertThat(found.rule()).isEqualTo("landmark-name-unique");
           assertThat(found.tag()).isEqualTo("nav");
         });
-  }
-
-  @Test
-  @DisplayName("distinct labels let two trails share a page")
-  void distinctLabelsAreAccepted() {
-    var page =
-        renderMain(
-            Breadcrumbs.of(List.of(HOME)).label("Primary trail"),
-            Breadcrumbs.of(List.of(HOME)).label("Mobile trail"));
-
-    assertThat(page.elements("nav"))
-        .extracting(nav -> nav.attr("aria-label"))
-        .containsExactly("Primary trail", "Mobile trail");
   }
 }

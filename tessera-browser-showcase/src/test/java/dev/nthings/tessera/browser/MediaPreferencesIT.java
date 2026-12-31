@@ -38,6 +38,7 @@ class MediaPreferencesIT {
     session.assertList("Activity", "System dark mode on", "Forced colors on");
 
     session.button("Freeze reading").click();
+    assertThat(session.button("Resume reading")).isVisible();
     page.emulateMedia(
         new Page.EmulateMediaOptions()
             .setForcedColors(ForcedColors.NONE)

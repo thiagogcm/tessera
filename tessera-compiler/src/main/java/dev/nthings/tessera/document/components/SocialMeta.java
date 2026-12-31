@@ -87,8 +87,7 @@ public final class SocialMeta extends BuiltinDocumentComponent {
     if (pageUrl != null) {
       property(context, "og:url", pageUrl.toASCIIString());
     }
-    var imageBase = context.address().flatMap(address -> address.absoluteUrl()).orElse(pageUrl);
-    var imageUrl = image == null ? null : absolute(image, imageBase, context);
+    var imageUrl = image == null ? null : absolute(image, context);
     if (imageUrl != null) {
       property(context, "og:image", imageUrl);
     }
@@ -103,8 +102,7 @@ public final class SocialMeta extends BuiltinDocumentComponent {
     return Documents.fragment();
   }
 
-  private static @Nullable String absolute(
-      String url, @Nullable URI pageUrl, DocumentContext context) {
+  private static @Nullable String absolute(String url, DocumentContext context) {
     URI parsed;
     try {
       parsed = new URI(url);
@@ -118,14 +116,19 @@ public final class SocialMeta extends BuiltinDocumentComponent {
     if (parsed.isAbsolute()) {
       return parsed.toASCIIString();
     }
-    if (pageUrl == null) {
+    var absolute =
+        context
+            .address()
+            .flatMap(address -> address.absoluteUrl(parsed))
+            .or(() -> context.canonicalUrl().map(page -> page.resolve(parsed)));
+    if (absolute.isEmpty()) {
       context.report(
           "social-meta-url",
           "SocialMeta image '" + url + "' is relative, and the page has no absolute URL",
           "Set a base URL on the site, or pass an absolute image URL.");
       return null;
     }
-    return pageUrl.resolve(parsed).toASCIIString();
+    return absolute.get().toASCIIString();
   }
 
   private static void property(DocumentContext context, String property, String content) {

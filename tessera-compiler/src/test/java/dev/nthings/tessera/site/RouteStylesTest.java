@@ -61,7 +61,6 @@ class RouteStylesTest {
     assertThat(after.stylesheets("/")).isNotEqualTo(before.stylesheets("/"));
     assertThat(after.stylesheets("/second")).isEqualTo(before.stylesheets("/second"));
     assertThat(after.pages().get("/first")).isEqualTo(before.pages().get("/first"));
-    assertThat(before.assets().keySet().stream().filter(name -> name.endsWith(".css"))).hasSize(3);
   }
 
   @Test

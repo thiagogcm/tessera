@@ -2,12 +2,14 @@ package dev.nthings.tessera.compiler;
 
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.button;
+import static dev.nthings.tessera.core.Elements.custom;
 import static dev.nthings.tessera.core.Elements.dialog;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.el;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.h3;
+import static dev.nthings.tessera.core.Elements.h4;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.input;
 import static dev.nthings.tessera.core.Elements.label;
@@ -24,6 +26,7 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.core.AriaChecked;
 import dev.nthings.tessera.core.BuiltinCommand;
+import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
@@ -54,8 +57,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 @DisplayName("Page authoring diagnostics")
 class AuthoringDiagnosticsTest {
 
-  private static List<Found> diagnosticsOf(Element body) {
-    return Diagnostics.of(() -> Compiler.forPage().compile(PageDocument.of("Page", body)));
+  private static List<Found> diagnosticsOf(DocumentContent body) {
+    return Diagnostics.of(() -> RenderedPage.render(body));
   }
 
   @Test
@@ -76,6 +79,13 @@ class AuthoringDiagnosticsTest {
     return Stream.of(
         argumentSet(
             "a button without a label", main().child(button()), "role-name-required", "button", 1),
+        argumentSet(
+            "a button that holds only a script",
+            DocumentElement.of(
+                main(), DocumentElement.of(button(), Documents.script("application/json", "{}"))),
+            "role-name-required",
+            "button",
+            1),
         argumentSet(
             "an image with neither dimensions nor aspect-ratio",
             main().child(img("/banner.jpg", "Banner")),
@@ -202,6 +212,18 @@ class AuthoringDiagnosticsTest {
             "h3",
             1),
         argumentSet(
+            "a native heading whose aria-level skips",
+            main().children(h1().text("Title"), h2().ariaLevel(3).text("Detail")),
+            "heading-level-skip",
+            "h2",
+            1),
+        argumentSet(
+            "a required state on a group, which cannot expose it",
+            main().child(div().role(Role.GROUP).ariaRequired(true).text("Options")),
+            "aria-attribute-not-allowed",
+            "div",
+            1),
+        argumentSet(
             "an empty heading",
             main().children(h1().text("Title"), h2()),
             "role-name-required",
@@ -212,7 +234,7 @@ class AuthoringDiagnosticsTest {
   @ParameterizedTest
   @MethodSource("violations")
   @DisplayName("a violation is reported under its rule at the offending element")
-  void reportsViolation(Element body, String rule, String tag, int count) {
+  void reportsViolation(DocumentContent body, String rule, String tag, int count) {
     assertThat(diagnosticsOf(body))
         .hasSize(count)
         .allSatisfy(found -> {
@@ -276,6 +298,21 @@ class AuthoringDiagnosticsTest {
                     dialog().ariaLabel("Details").children(h3().text("Inside"), nav().text("A")),
                     nav().text("B"))),
         argumentSet(
+            "landmarks that are themselves hidden or popovers",
+            main()
+                .children(
+                    nav().ariaHidden(true).text("A"),
+                    nav().popover(PopoverMode.AUTO).text("B"),
+                    nav().text("C"))),
+        argumentSet(
+            "a native heading lowered to the next level by aria-level",
+            main().children(h2().text("Part"), h4().ariaLevel(3).text("Detail"))),
+        argumentSet(
+            "a label for a custom element, which may be form-associated",
+            main()
+                .children(
+                    label().labelFor(control).text("Date"), custom("date-field").id(control))),
+        argumentSet(
             "a presentational image and a link named by aria-label",
             main()
                 .children(
@@ -292,8 +329,7 @@ class AuthoringDiagnosticsTest {
   @MethodSource("validPatterns")
   @DisplayName("valid patterns compile without diagnostics")
   void compilesValidPatterns(Element body) {
-    assertThatNoException()
-        .isThrownBy(() -> Compiler.forPage().compile(PageDocument.of("Page", body)));
+    assertThatNoException().isThrownBy(() -> RenderedPage.render(body));
   }
 
   @Test

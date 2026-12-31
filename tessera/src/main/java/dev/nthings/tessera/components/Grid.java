@@ -39,7 +39,7 @@ public final class Grid extends BuiltinComponent
   /// Creates a grid with as many columns as fit, each at least `minColumnWidth` wide, holding
   /// `items`. A grid narrower than `minColumnWidth` gets one full-width column.
   public static Grid autoFit(CssLength minColumnWidth, IntoElement... items) {
-    return new Grid(s -> s.gridColumns(TrackList.autoFit(minColumnWidth))).children(items);
+    return new Grid(s -> s.gridAutoFit(minColumnWidth)).children(items);
   }
 
   /// Creates a grid of `count` equal columns holding `items`, which stacks into one column while

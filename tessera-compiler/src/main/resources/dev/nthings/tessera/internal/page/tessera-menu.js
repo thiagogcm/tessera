@@ -4,7 +4,7 @@ class TesseraMenu extends HTMLElement {
   constructor() {
     super();
     this.addEventListener("click", (event) => {
-      const item = event.target.closest("button[commandfor]");
+      const item = event.target.closest('button[command="show-modal"]');
       const panel = item?.closest("[popover]");
       if (!panel || !this.contains(panel)) return;
       const dialog = item.commandForElement;

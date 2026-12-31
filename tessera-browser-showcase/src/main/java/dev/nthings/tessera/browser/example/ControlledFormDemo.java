@@ -1,15 +1,13 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.ControlEvent;
-import dev.nthings.tessera.browser.ControlState;
-import dev.nthings.tessera.browser.EventType;
-import dev.nthings.tessera.browser.Events;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveField;
+import dev.nthings.tessera.browser.event.ControlState;
+import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.Elements;
@@ -84,71 +82,69 @@ final class ControlledFormDemo {
                     event -> {
                       var invalid = event.control().value().length() < 3;
                       if (invalid != usernameInvalid) {
-                        root.update(() -> usernameInvalid = invalid).run();
+                        usernameInvalid = invalid;
+                        root.invalidate();
                       }
                     }));
     return LiveElement.of(Elements.form().ariaLabel("Profile form"))
         .children(
             field(
+                root,
                 "Controlled text",
                 Forms.input("controlled-text", InputType.TEXT).initialValue("Default text"),
-                Events.INPUT,
-                edit(root, state -> text = state.value()),
+                state -> text = state.value(),
                 control -> control.bindValue(text)),
             field(
+                root,
                 "Controlled notes",
                 Elements.textarea().attr("name", "controlled-notes").initialValue("Default notes"),
-                Events.INPUT,
-                edit(root, state -> notes = state.value()),
+                state -> notes = state.value(),
                 control -> control.bindValue(notes)),
             field(
+                root,
                 "Controlled check",
                 Elements.input(InputType.CHECKBOX)
                     .attr("name", "controlled-check")
                     .initialChecked(true),
-                Events.CHANGE,
-                edit(root, state -> checked = state.checked()),
+                state -> checked = state.checked(),
                 control -> control.bindChecked(checked)),
             field(
+                root,
                 "Controlled choice",
                 Ui.options("choice", false).initialValue("a"),
-                Events.CHANGE,
-                edit(root, state -> choice = state.value()),
+                state -> choice = state.value(),
                 control -> control.bindValue(choice)),
             field(
+                root,
                 "Controlled choices",
                 Ui.options("choices", true).initialSelectedValues(List.of("b")),
-                Events.CHANGE,
-                edit(root, state -> choices = state.selectedValues()),
+                state -> choices = state.selectedValues(),
                 control -> control.bindSelectedValues(choices)),
             username)
         .child(Elements.button().attr("type", "reset").text("Reset to defaults"));
   }
 
-  /// Applies an accepted edit and renders it. A locked form, or text still being composed, is
-  /// ignored without a render.
-  private Consumer<ControlEvent> edit(BrowserRoot root, Consumer<ControlState> apply) {
-    return event -> {
-      var state = event.control();
-      if (!locked && !state.composing()) {
-        apply.accept(state);
-        root.invalidate();
-      }
-    };
-  }
-
-  /// A labelled `control` that reports `event` to `edit`, and that `bind` binds to Java state
-  /// unless the browser owns the fields.
+  /// A labelled `control` whose edits `apply` accepts, and that `bind` binds to Java state unless
+  /// the browser owns the fields. A locked form, or text still being composed, is ignored without a
+  /// render.
   private LiveContent field(
+      BrowserRoot root,
       String label,
       TagElement control,
-      EventType<ControlEvent> event,
-      Consumer<ControlEvent> edit,
+      Consumer<ControlState> apply,
       Consumer<LiveElement> bind) {
     return LiveField.of(
         Field.of(label, control),
         live -> {
-          live.on(event, edit);
+          live.on(
+              Events.INPUT,
+              event -> {
+                var state = event.control();
+                if (!locked && !state.composing()) {
+                  apply.accept(state);
+                  root.invalidate();
+                }
+              });
           if (controlled) {
             bind.accept(live);
           }

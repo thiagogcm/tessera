@@ -7,11 +7,11 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import dev.nthings.tessera.webimage.GraalWebImage;
 import java.nio.file.Path;
 
 public final class Site implements SiteProject {

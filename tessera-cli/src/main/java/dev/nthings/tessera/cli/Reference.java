@@ -91,12 +91,14 @@ final class Reference {
                 Map.of("action", "compare", "name", "heading")));
     var actions = dev.nthings.tessera.cli.browser.JourneyPlan.actions();
     var observations =
-        "measure reads bounds, viewport intersection, clipping and scroll offsets without scrolling. "
-            + "Use reveal to scroll and waitState inViewport=true to require positive area after clipping. "
-            + "waitDecoded awaits image decoding. waitAccessible checks the exact computed role and name. "
-            + "checkpoint saves named properties locally. compare reuses the selector and reports equality only. "
-            + "Use resource (for example search.image or search.index) from data.resources or path for a local file. "
-            + "Network events give startedStep, completedStep, publishedBytes and encodedBodyBytes. Null means unavailable.";
+        "measure reads bounds, viewport intersection, clipping and scroll offsets without"
+            + " scrolling. Use reveal to scroll and waitState inViewport=true to require positive"
+            + " area after clipping. waitDecoded awaits image decoding. waitAccessible checks the"
+            + " exact computed role and name. checkpoint saves named properties locally. compare"
+            + " reuses the selector and reports equality only. Use resource (for example"
+            + " search.image or search.index) from data.resources or path for a local file. Network"
+            + " events give startedStep, completedStep, publishedBytes and encodedBodyBytes. Null"
+            + " means unavailable.";
     var guidance =
         "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.";
     return Reply.ok(
@@ -243,8 +245,8 @@ final class Reference {
     }
   }
 
-  // A parser error can precede command construction. Offer a valid retry for conflicting
-  // flags while retaining the user's project, target and offline behavior.
+  // A parser error can precede command construction. Offer a retry that keeps each option naming a
+  // conflict and drops the ones it excludes, so a pinned snapshot stays pinned.
   static Reply invalid(String[] args, String message) {
     var retry = new ArrayList<>(List.of(args));
     retry.remove("--json");
@@ -253,38 +255,34 @@ final class Reference {
     }
     var commands = new ArrayList<Entry>();
     collect(Tessera.class, List.of(), commands);
-    for (var entry : commands) {
-      if (entry.path().size() != 2 || !entry.path().getLast().equals(retry.getFirst())) {
-        continue;
-      }
-      boolean changed = false;
-      for (var input : entry.inputs()) {
-        if (input.excludes().stream().noneMatch(retry::contains)) {
-          continue;
+    var inputs =
+        commands.stream()
+            .filter(entry -> entry.path().equals(List.of("tessera", retry.getFirst())))
+            .flatMap(entry -> entry.inputs().stream())
+            .toList();
+    boolean changed = false;
+    for (var input : inputs) {
+      if (retry.stream()
+          .anyMatch(arg -> arg.equals(input.name()) || arg.startsWith(input.name() + "="))) {
+        for (var other : inputs) {
+          changed |= input.excludes().contains(other.name()) && drop(retry, other);
         }
-        if (input.kind().equals("flag")) {
-          if (retry.contains(input.name())) {
-            changed |= retry.removeAll(input.excludes());
-          }
-        } else {
-          changed |= retry.removeIf(arg -> arg.startsWith(input.name() + "="));
-          int i = retry.indexOf(input.name());
-          // A CSS custom property such as --control-font-size is itself a value.
-          if (i >= 0
-              && i + 1 < retry.size()
-              && entry.inputs().stream()
-                  .noneMatch(option -> option.name().equals(retry.get(i + 1)))) {
-            retry.subList(i, i + 2).clear();
-            changed = true;
-          }
-        }
-      }
-      if (changed) {
-        return Reply.fail(
-            2, "cli.usage", message, List.of(Reply.command(retry.toArray(String[]::new))));
       }
     }
-    return Reply.usage(message);
+    return changed
+        ? Reply.fail(2, "cli.usage", message, List.of(Reply.command(retry.toArray(String[]::new))))
+        : Reply.usage(message);
+  }
+
+  private static boolean drop(List<String> argv, Input option) {
+    boolean changed = argv.removeIf(arg -> arg.startsWith(option.name() + "="));
+    int i = argv.indexOf(option.name());
+    if (i < 0) {
+      return changed;
+    }
+    int end = option.kind().equals("flag") ? i + 1 : Math.min(i + 2, argv.size());
+    argv.subList(i, end).clear();
+    return true;
   }
 
   static String completion(ShellType shell) {

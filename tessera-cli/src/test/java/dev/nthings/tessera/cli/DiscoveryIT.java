@@ -1110,6 +1110,19 @@ class DiscoveryIT {
   }
 
   @Test
+  void aRetryKeepsThePinnedSnapshotAndNeverRunsTheProjectInstead() throws Exception {
+    var id = "release-" + "0".repeat(64);
+    var error =
+        run(2, "inspect", "/", "--snapshot", id, "--reuse", "--accessibility")
+            .getAsJsonObject("error");
+    assertThat(error.getAsJsonArray("next").get(0).getAsJsonArray().asList())
+        .extracting(JsonElement::getAsString)
+        .containsSequence("--snapshot", id)
+        .contains("--accessibility")
+        .doesNotContain("--reuse");
+  }
+
+  @Test
   void layoutRetryDoesNotLeaveAPortableCssTokenAsAnExtraRoute() throws Exception {
     var error =
         run(

@@ -4,7 +4,6 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.components.ThemeContrast;
-import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
@@ -13,6 +12,7 @@ import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
+import dev.nthings.tessera.internal.page.CompilationSettings;
 import dev.nthings.tessera.internal.page.HtmlWriter;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.SizeMeter;
@@ -28,32 +28,32 @@ import dev.nthings.tessera.site.SiteRoute;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Function;
-import org.jspecify.annotations.Nullable;
 
 /// Site compilation behind `Compiler.compile(SiteDefinition)`: path checks, concurrent page
 /// preparation, cross-route validation, stylesheet merge, concurrent painting and artifacts.
 public final class SiteCompiler {
   private SiteCompiler() {}
 
-  public static CompiledSite compile(
-      SiteDefinition site,
-      Theme theme,
-      ScopeBlock documentStyles,
-      OutputMode.External output,
-      @Nullable Map<String, StyleReport> reports,
-      @Nullable SiteRoute traced,
-      boolean sources,
-      WarningPolicy warnings,
-      @Nullable SizeMeter sizes) {
+  /// Compiles `site` and records the requested `evidence`. The pages of a site share their files,
+  /// so the output must be external; throws IllegalStateException for inline output.
+  public static SiteCompilation compile(
+      SiteDefinition site, CompilationSettings settings, Evidence evidence) {
+    if (!(settings.output() instanceof OutputMode.External output)) {
+      throw new IllegalStateException(
+          "Inline output holds one standalone page: compile a site with"
+              + " OutputMode.external(assetBase)");
+    }
+    var theme = settings.theme();
     // Every path but the generated resources is known up front: reject conflicts before rendering.
     var diagnostics = new ArrayList<Diagnostic>();
     var paths = new OutputPaths(diagnostics);
@@ -88,25 +88,22 @@ public final class SiteCompiler {
     var pages =
         preparePages(
             site,
-            new BundlePublication(output, sources),
-            traced,
-            reports != null && traced == null,
-            warnings,
-            diagnostics,
-            sizes != null);
+            new BundlePublication(output, settings.sources()),
+            settings.warnings(),
+            evidence,
+            diagnostics);
 
     // Merge route stylesheets in route order so output is deterministic.
     var sharedStyles = new StyleSheet();
     sharedStyles.registerDocument(
-        documentStyles, nested -> diagnostics.addAll(ThemeContrast.check(nested)));
-    if (reports != null) {
-      for (var page : pages) {
-        if (traced == null || page.route() == traced) {
-          var local = new StyleSheet();
-          local.mergeFrom(sharedStyles);
-          local.mergeFrom(page.prepared().styles());
-          reports.put(page.path(), local.report(theme, page.prepared().warnings()));
-        }
+        settings.documentStyles(), nested -> diagnostics.addAll(ThemeContrast.check(nested)));
+    var reports = new LinkedHashMap<String, StyleReport>();
+    for (var page : pages) {
+      if (evidence.traced().test(page.route())) {
+        var local = new StyleSheet();
+        local.mergeFrom(sharedStyles);
+        local.mergeFrom(page.prepared().styles());
+        reports.put(page.path(), local.report(theme, page.prepared().warnings()));
       }
     }
     var documentImages = sharedStyles.imageUrls().keySet();
@@ -166,6 +163,7 @@ public final class SiteCompiler {
                     icon,
                     preloads,
                     page.prepared().bundleBootstrap() == null ? speculationRules : null));
+    var sizes = evidence.sizes() ? new SizeMeter() : null;
     var html = new LinkedHashMap<String, String>();
     var stylesheets = new LinkedHashMap<String, List<String>>();
     var headers = new LinkedHashMap<String, Map<String, String>>();
@@ -208,15 +206,20 @@ public final class SiteCompiler {
             "text/plain; charset=utf-8",
             SiteArtifacts.generateHeadersFile(site.headers(), hashedFiles, paths.claimed(), headers)
                 .getBytes(StandardCharsets.UTF_8)));
-    return new CompiledSite(
-        html,
-        stylesheets,
-        files,
-        headers,
-        site.headers(),
-        site.redirects(),
-        pages.stream().flatMap(page -> page.prepared().bundles().stream()).toList(),
-        diagnostics);
+    var compiled =
+        new CompiledSite(
+            html,
+            stylesheets,
+            files,
+            headers,
+            site.headers(),
+            site.redirects(),
+            pages.stream().flatMap(page -> page.prepared().bundles().stream()).toList(),
+            diagnostics);
+    return new SiteCompilation(
+        compiled,
+        reports,
+        sizes == null ? Optional.empty() : Optional.of(sizes.report(compiled.assets().values())));
   }
 
   private record SiteResources(
@@ -273,11 +276,9 @@ public final class SiteCompiler {
   private static List<SitePage> preparePages(
       SiteDefinition site,
       BundlePublication bundles,
-      @Nullable SiteRoute traced,
-      boolean traceAll,
       WarningPolicy warnings,
-      List<Diagnostic> diagnostics,
-      boolean measure) {
+      Evidence evidence,
+      List<Diagnostic> diagnostics) {
     var baseUrl = site.baseUrl();
     Function<SiteRoute, Preparation> prepare =
         route -> {
@@ -294,20 +295,31 @@ public final class SiteCompiler {
                     route,
                     address,
                     PageCompiler.prepare(
-                        route.document(), address, canonicalUrl, bundles, warnings, measure)));
+                        route.document(),
+                        address,
+                        canonicalUrl,
+                        bundles,
+                        warnings,
+                        evidence.sizes())));
           } catch (CompilationException failure) {
             return new Failed(failure.diagnostics());
           }
         };
     // The declaration history belongs to the authoring thread. Prepare traced pages there.
     // Untraced routes retain the concurrent path and never share mutable history.
-    var selected = traced == null ? null : prepare.apply(traced);
+    var traced = new HashMap<SiteRoute, Preparation>();
+    for (var route : site.routes()) {
+      if (evidence.traced().test(route)) {
+        traced.put(route, prepare.apply(route));
+      }
+    }
     var preparations =
-        traceAll
-            ? site.routes().stream().map(prepare).toList()
-            : parallelMap(
-                site.routes(),
-                route -> route == traced ? Objects.requireNonNull(selected) : prepare.apply(route));
+        parallelMap(
+            site.routes(),
+            route -> {
+              var ready = traced.get(route);
+              return ready == null ? prepare.apply(route) : ready;
+            });
     var pages = new ArrayList<SitePage>(preparations.size());
     for (var preparation : preparations) {
       switch (preparation) {

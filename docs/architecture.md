@@ -46,7 +46,7 @@ The reactor defines four library artifacts, each a JPMS module, plus two showcas
 | `dev.nthings.tessera.compiler` | `publish` | Public `SiteWriter` and `SitePreviewServer`: a compiled site on disk or over HTTP |
 | `dev.nthings.tessera.compiler` | `inspect` | Public `PageTree`, `SourceTracking`, `BrowserStyles`, `BrowserStyleReport`, and `SourceOverlay`: where elements and styles come from, on the JVM, in the browser, and in a Web Image |
 | `dev.nthings.tessera.compiler` | `webimage` | Public `WebImageBuild`, which builds GraalVM Web Images, and `GraalWebImage`, which reads them as a `WasmBundle` |
-| `dev.nthings.tessera.compiler` | `internal.page` | Unexported page preparation and HTML emission (`PageCompiler`, `DocumentPass`, `HtmlWriter`) and the bundled widget scripts |
+| `dev.nthings.tessera.compiler` | `internal.page` | Unexported page preparation and HTML emission (`CompilationSettings`, `PageCompiler`, `DocumentPass`, `HtmlWriter`) and the bundled widget scripts |
 | `dev.nthings.tessera.compiler` | `internal.resource` | Unexported files and inline code a page loads and the registry of published paths (`PageResources`, `ScriptModules`, `BundlePublication`, `OutputPaths`) |
 | `dev.nthings.tessera.compiler` | `internal.site` | Unexported site coordination, validation, and generated files (`SiteCompiler`, `SiteValidator`, `SiteArtifacts`) |
 | `dev.nthings.tessera.compiler` | `internal.document` | Unexported `DocumentTree`, its document-only placements, the attributes of a Wasm mount host, and cross-package builder access |

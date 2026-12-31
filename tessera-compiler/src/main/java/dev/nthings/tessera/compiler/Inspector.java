@@ -69,11 +69,11 @@ public final class Inspector {
   }
 
   /// Published output and authored declarations for one route in that exact build.
-  public record SiteInspection(CompiledSite site, String documentUri, StyleReport styles) {}
+  public record RouteInspection(CompiledSite site, String documentUri, StyleReport styles) {}
 
   /// Builds and compiles the site once with declaration tracing enabled. An unknown route returns
   /// empty. Only the selected page and shared document styles contribute placements to the report.
-  public Optional<SiteInspection> site(Supplier<SiteDefinition> build, String route) {
+  public Optional<RouteInspection> route(Supplier<SiteDefinition> build, String route) {
     return traced(() -> {
       var definition = build.get();
       return definition
@@ -81,7 +81,7 @@ public final class Inspector {
           .map(selected -> {
             var result =
                 compile(definition, new Evidence(candidate -> candidate == selected, false));
-            return new SiteInspection(
+            return new RouteInspection(
                 result.site(),
                 selected.documentUri().toString(),
                 Objects.requireNonNull(result.styles().get(selected.path().value())));
@@ -91,24 +91,24 @@ public final class Inspector {
 
   /// Every page and its declaration history from one inspection build. Keys are route paths
   /// matching [CompiledSite#pages()].
-  public record Publication(CompiledSite site, Map<String, StyleReport> styles) {
-    public Publication {
+  public record SiteInspection(CompiledSite site, Map<String, StyleReport> styles) {
+    public SiteInspection {
       styles = Map.copyOf(styles);
     }
   }
 
   /// Traces all routes in a single pass on the authoring thread. Each route receives the shared
   /// document declarations and its own placements, including previous writes.
-  public Publication site(Supplier<SiteDefinition> build) {
+  public SiteInspection site(Supplier<SiteDefinition> build) {
     var result = traced(() -> compile(build.get(), new Evidence(_ -> true, false)));
-    return new Publication(result.site(), result.styles());
+    return new SiteInspection(result.site(), result.styles());
   }
 
   /// Traces every route and measures the same output, including the authoring attributes.
-  public Compiler.Measured<Publication> siteWithSizes(Supplier<SiteDefinition> build) {
+  public Compiler.Measured<SiteInspection> siteWithSizes(Supplier<SiteDefinition> build) {
     var result = traced(() -> compile(build.get(), new Evidence(_ -> true, true)));
     return new Compiler.Measured<>(
-        new Publication(result.site(), result.styles()), result.sizes().orElseThrow());
+        new SiteInspection(result.site(), result.styles()), result.sizes().orElseThrow());
   }
 
   private SiteCompilation compile(SiteDefinition site, Evidence evidence) {

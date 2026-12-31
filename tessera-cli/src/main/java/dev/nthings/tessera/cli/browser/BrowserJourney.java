@@ -14,9 +14,9 @@ import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
 import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request;
-import dev.nthings.tessera.cli.publication.PreviewSnapshot;
 import dev.nthings.tessera.cli.publication.ProjectSources;
 import dev.nthings.tessera.cli.publication.Publications;
+import dev.nthings.tessera.cli.publication.SiteArchive;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.inspect.BrowserSource;
 import dev.nthings.tessera.publish.SitePreviewServer;
@@ -63,7 +63,7 @@ public final class BrowserJourney {
 
   private final Request.Journey request;
   private final JourneyPlan plan;
-  private final PreviewSnapshot.Contents content;
+  private final SiteArchive.Contents content;
   private final List<List<String>> review;
   private final List<Observation> steps = new ArrayList<>();
   private final JourneyNetwork network;
@@ -76,7 +76,7 @@ public final class BrowserJourney {
       String target,
       Request.Journey request,
       JourneyPlan plan,
-      PreviewSnapshot.Contents content,
+      SiteArchive.Contents content,
       JourneyNetwork network) {
     this.network = network;
     this.request = request;
@@ -138,7 +138,7 @@ public final class BrowserJourney {
     } catch (IllegalArgumentException invalid) {
       return Reply.usage("Choose a valid local route.");
     }
-    PreviewSnapshot.Contents content;
+    SiteArchive.Contents content;
     try {
       content = Publications.load(root, target, request.id(), "");
     } catch (IOException | RuntimeException missing) {

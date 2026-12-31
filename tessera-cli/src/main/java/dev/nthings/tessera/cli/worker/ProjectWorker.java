@@ -8,8 +8,8 @@ import dev.nthings.tessera.cli.protocol.Request;
 import dev.nthings.tessera.cli.protocol.Request.Declarations;
 import dev.nthings.tessera.cli.protocol.Request.Publish;
 import dev.nthings.tessera.cli.protocol.Request.Tree;
-import dev.nthings.tessera.cli.publication.PreviewSnapshot;
 import dev.nthings.tessera.cli.publication.Publications;
+import dev.nthings.tessera.cli.publication.SiteArchive;
 import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.diagnostic.StyleReport;
@@ -92,7 +92,7 @@ public final class ProjectWorker {
         var project =
             Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
         boolean track =
-            request.preview() || request instanceof Tree || request instanceof Declarations;
+            request.sources() || request instanceof Tree || request instanceof Declarations;
         return SourceTracking.run(track, () -> inspect(project, request, target, work));
       } catch (MissingRoute missing) {
         return Reply.fail(
@@ -118,7 +118,7 @@ public final class ProjectWorker {
       var request = replay.measure();
       var address = PageAddress.of(request.route());
       var path = address.routePath();
-      PreviewSnapshot.Contents content;
+      SiteArchive.Contents content;
       try {
         content = Publications.load(root, target, replay.id(), path);
       } catch (IOException | RuntimeException unavailable) {
@@ -164,10 +164,10 @@ public final class ProjectWorker {
         case Request.Replay _, Request.Journey _ ->
             throw new IllegalStateException("Replay has no project");
         case Request.ListRoutes routes -> routes(site);
-        case Request.Snapshot snapshot ->
-            PreviewSnapshot.write(
-                Path.of(snapshot.destination()),
-                site.compiler().withSources(snapshot.preview()).compile(site.definition()));
+        case Request.Preview preview ->
+            SiteArchive.write(
+                Path.of(preview.destination()),
+                site.compiler().withSources(preview.sources()).compile(site.definition()));
         case Publish publish -> Publications.publish(target, site, publish, work);
         case Tree tree -> {
           var result = Inspector.of(site.compiler()).tree(page(site, tree.route()));
@@ -176,7 +176,7 @@ public final class ProjectWorker {
         case Request.Measure measure -> {
           var snapshot =
               Inspector.of(site.compiler())
-                  .site(site::definition, measure.route())
+                  .route(site::definition, measure.route())
                   .orElseThrow(() -> new MissingRoute(measure.route()));
           yield BrowserInspection.inspect(
                   measure,

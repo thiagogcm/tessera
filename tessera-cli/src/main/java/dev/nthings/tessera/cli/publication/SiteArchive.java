@@ -31,10 +31,11 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.Nullable;
 
-/// The manifest fixes page and asset order. Each body and optional per-route declaration report is
-/// length-prefixed. Reading one route skips the other reports. URLs never become filenames.
-public final class PreviewSnapshot {
-  private PreviewSnapshot() {}
+/// A compiled site in one file. The manifest fixes page and asset order. Each body and optional
+/// per-route declaration report is length-prefixed. Reading one route skips the other reports. URLs
+/// never become filenames.
+public final class SiteArchive {
+  private SiteArchive() {}
 
   private record Manifest(
       Map<String, List<String>> stylesheets,

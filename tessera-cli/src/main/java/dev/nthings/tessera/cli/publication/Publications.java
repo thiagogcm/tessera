@@ -119,7 +119,7 @@ public final class Publications {
       try {
         var digest = ProjectInputs.sha256();
         try (var out = new DigestOutputStream(Files.newOutputStream(temporary), digest)) {
-          PreviewSnapshot.write(
+          SiteArchive.write(
               out,
               site,
               build,
@@ -253,7 +253,7 @@ public final class Publications {
   }
 
   /// Reads one publication with the declaration report of `route`, or no report when it is empty.
-  public static PreviewSnapshot.Contents load(Path root, String target, String id, String route)
+  public static SiteArchive.Contents load(Path root, String target, String id, String route)
       throws IOException {
     if (!valid(id)) {
       throw new IOException("Invalid publication ID");
@@ -262,7 +262,7 @@ public final class Publications {
     if (!id.endsWith(digest(path))) {
       throw new IOException("Publication changed");
     }
-    var content = PreviewSnapshot.read(path, route);
+    var content = SiteArchive.read(path, route);
     var build = content.publication();
     if (build == null
         || !build.target().equals(target)

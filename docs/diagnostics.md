@@ -248,7 +248,7 @@ For rules that survive in different selectors or conditions, compare the paths i
 
 ### Trace a whole publication
 
-Use `Inspector.of(compiler).site(project::definition)` when comparing routes. It calls the supplier once. The result pairs `site()` with `styles()`, a map of route paths to declaration histories. Each report contains the shared document declarations and the placements for that route, even when another page uses the same generated CSS class. Tracing every page runs page preparation on the authoring thread. For one route, use `site(project::definition, "/forms")` to keep the remaining routes parallel.
+Use `Inspector.of(compiler).site(project::definition)` when comparing routes. It calls the supplier once. The result pairs `site()` with `styles()`, a map of route paths to declaration histories. Each report contains the shared document declarations and the placements for that route, even when another page uses the same generated CSS class. Tracing every page runs page preparation on the authoring thread. For one route, use `route(project::definition, "/forms")` to keep the remaining routes parallel.
 
 ### Follow a theme token
 

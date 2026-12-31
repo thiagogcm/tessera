@@ -22,7 +22,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class PreviewSnapshotTest {
+class SiteArchiveTest {
   @Test
   void previewServesRedirectsHeadersAndBinaryAssetsFromTheWorker(@TempDir Path work)
       throws Exception {
@@ -45,8 +45,8 @@ class PreviewSnapshotTest {
     var compiler =
         Compiler.forSite()
             .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE));
-    PreviewSnapshot.write(file, compiler.compile(site));
-    var snapshot = PreviewSnapshot.read(file);
+    SiteArchive.write(file, compiler.compile(site));
+    var snapshot = SiteArchive.read(file);
     try (var server = SitePreviewServer.start(snapshot, 0);
         var client = HttpClient.newHttpClient()) {
       var base = URI.create(server.baseUrl());

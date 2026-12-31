@@ -23,7 +23,7 @@ class AccessibilityIT {
   void describesTheShippingGroupUsingItsLegendAndWrappedLabel(String engine) {
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () ->
                     SiteDefinition.of(
                         SiteRoute.of(

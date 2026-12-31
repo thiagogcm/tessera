@@ -46,7 +46,7 @@ import org.jspecify.annotations.Nullable;
 /// | Footnote | [dev.nthings.tessera.document.components.Footnote] |
 /// | Image | [dev.nthings.tessera.components.Image] |
 /// | Table | Native `<table>` markup with column alignment |
-/// | Raw HTML | [dev.nthings.tessera.document.Documents#rawHtml(String)], emitted as written |
+/// | Raw HTML | [dev.nthings.tessera.document.Documents#rawHtml(String)], without escaping |
 ///
 /// Links keep their `href`, so site link validation checks them; [#withUrlResolver(UnaryOperator)]
 /// can rewrite them first, for example from `guide.md` to `/guide/`. Raw HTML is trusted: parse

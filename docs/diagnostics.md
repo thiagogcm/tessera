@@ -36,7 +36,7 @@ A fresh origin with the same label, the same filename or a value in front matter
 Keep the origin in host code and reuse it in both `SiteProject.compiler()` and `SiteProject.definition()`.
 A custom importer can mark each element as it builds it with `Elements.at(archive.at(file, line, column), () -> h3(title))`.
 An imported component also marks elements created during expansion. Prebuilt children keep their own origins.
-Java source tracking has no effect on the permission. Raw HTML still bypasses validation, so import only trusted documents.
+Java source tracking has no effect on the permission. Of raw HTML, the compiler checks only links, so import only trusted documents.
 
 `EditorialRule.HEADING_LEVEL_SKIP` is the only rule an origin can turn into a warning. Broken local links, unsafe URLs, duplicate IDs and missing accessible names still block publication. Use `tessera diagnose heading-level-skip` to see the rule and its eligibility.
 

@@ -17,6 +17,7 @@ import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.PageDocument;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -90,6 +91,8 @@ public final class PageCompiler {
     var state = pass.state();
     var links =
         ViewValidation.checkDocument(body, head, settings.warnings().documentValidator(state));
+    var targets = new LinkedHashSet<>(state.ids());
+    targets.addAll(links.rawTargets());
     if (pass.mounts.script() != null) {
       MountRules.check(body, head, state);
     }
@@ -104,8 +107,8 @@ public final class PageCompiler {
         pass.styles(),
         body,
         head,
-        state.ids(),
-        links,
+        targets,
+        links.outgoing(),
         state.transitions(),
         layout.headings(),
         pass.scripts(),

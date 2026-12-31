@@ -24,7 +24,8 @@ import org.jspecify.annotations.Nullable;
 /// - `address`: where the page is published, or null for a standalone page
 /// - `canonicalUrl`: the URL for `<link rel="canonical">` and `og:url`: the document's own, else
 ///   the absolute URL of the page's address, else null
-/// - `registeredDomIds`: DOM ids declared on this page, for checking fragment links across pages
+/// - `registeredDomIds`: DOM ids and named anchors on this page, for checking fragment links across
+///   pages
 /// - `outgoingLinks` and `transitionLocations`: the first authoring location of each outgoing URL
 ///   and transition key; [#locate(Location)] adds the page to one of them
 /// - `headings`: navigation headings, in registration order

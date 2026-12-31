@@ -24,7 +24,7 @@ The content expands where it appears, in the ID scope of that place.
 | --- | --- |
 | Move content to the end of `<body>` while keeping its lexical ID scope | `Documents.deferred(content, priority)` |
 | Resolve content after body expansion finishes | `Documents.late(context -> ...)` |
-| Emit pre-sanitized HTML verbatim | `Documents.rawHtml(trustedHtml)` |
+| Emit pre-sanitized HTML without escaping | `Documents.rawHtml(trustedHtml)` |
 | Emit a `<script>` element with trusted source | `Documents.script(type, source)` |
 | Mount a compiled WebAssembly bundle with static fallback | `Documents.wasmMount(id, view, bundle, fallback)`, with a [`WasmActivation`](browser-rendering.md#choose-when-the-application-starts) to delay the download |
 | Show a browser view in its initial state on a page that never starts it | `Documents.still(content)`; see [Show the view before it starts](browser-rendering.md#show-the-view-before-it-starts) |
@@ -33,7 +33,7 @@ The content expands where it appears, in the ID scope of that place.
 
 - **Deferred content**: `Documents.deferred(content, priority)` expands in its lexical identity scope and emits at the end of `<body>`. Lower priority numbers come first (default `0`), and equal priorities keep placement order. Use it for modals, drawers, and search palettes that should sit outside constrained ancestors.
 - **Late callbacks**: `Documents.late(context -> ...)` resolves first in, first out after body expansion completes, before document-end sections and head contributions. Use it when content depends on data collected from the rest of the body, such as headings. Inside a document-end section, a late callback runs after the other sections are expanded.
-- **Raw HTML and inline scripts**: `Documents.rawHtml(...)` bypasses escaping and compiler validation of IDs, links, and accessibility. Pass only trusted, pre-sanitized HTML; use `text(...)` for user-controlled input. `Documents.script(type, source)` escapes `</script` sequences in `source` but does not validate script code.
+- **Raw HTML and inline scripts**: `Documents.rawHtml(...)` bypasses escaping and every check but one: its links get the same [link validation](sites.md#write-links-as-browser-urls) as those of elements, and its ids and `<a name>` anchors are fragment targets. Pass only trusted, pre-sanitized HTML; use `text(...)` for user-controlled input. `Documents.script(type, source)` escapes `</script` sequences in `source` but does not validate script code.
 
 ## Implement document components and scopes
 

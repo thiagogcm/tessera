@@ -35,6 +35,7 @@ import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.document.DocumentComponent;
+import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
@@ -287,6 +288,67 @@ class SiteLinkValidationTest {
         .extracting(Found::rule, Found::route)
         .containsExactlyInAnyOrder(
             tuple("missing-route-or-asset", "/"), tuple("missing-route-fragment", "/docs"));
+  }
+
+  @Test
+  @DisplayName("ids and named anchors in raw HTML are targets on their page and on others")
+  void acceptsRawTargets() {
+    var legacy =
+        Documents.rawHtml(
+            "<A NAME='setup'></A><h2 id=q&amp;a>Q&amp;A</h2><svg><g id=\"key\"/></svg>"
+                + "<h2 id=\"café-€5\">Café</h2><a href=\"#caf&eacute;-&#128;5\">Coffee</a>"
+                + "<a href='?a=1&copy=2&gta=3#caf&eacute-&#x20AC;5'>Coffee, sorted</a>");
+    var site =
+        SiteDefinition.of(
+            SiteRoute.of(
+                "/",
+                PageDocument.of(
+                    "Home", main().children(a("#setup").text("Setup"), legacy, a("#key", "Key")))),
+            SiteRoute.of(
+                "/docs",
+                PageDocument.of("Docs", main(a("/#setup", "Setup"), a("/#q%26a", "Questions")))));
+
+    assertThatNoException().isThrownBy(() -> Compiler.forSite().compile(site));
+  }
+
+  static Stream<Arguments> rawLinks() {
+    return Stream.of(
+        argumentSet("a missing route", "<p><a class=x href='/gone'>Read</a>", "a"),
+        argumentSet(
+            "an unquoted image after a tag that never closes", "<br><img src=/gone.png>", "img"),
+        argumentSet(
+            "one image of a source set",
+            "<img alt=\"\" srcset=\"/assets/manual%20v1.pdf 1x, /gone.png 2x\">",
+            "img"),
+        argumentSet("a form target", "<form\n  method=get action=\"/gone\"></form>", "form"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("rawLinks")
+  @DisplayName("a broken link in raw HTML is reported at its element")
+  void reportsBrokenRawLinks(String html, String tag) {
+    var site = site("/", Documents.rawHtml(html));
+
+    assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))
+        .extracting(Found::rule, Found::route, Found::tag)
+        .containsExactly(tuple("missing-route-or-asset", "/", tag));
+  }
+
+  @Test
+  @DisplayName("raw HTML keeps loose external URLs, scripts and markup that is not on the page")
+  void ignoresWhatRawHtmlDoesNotLinkOnTheSite() {
+    var html =
+        """
+        <!-- <a href="/gone"> > -->
+        <script>document.write('<a href="/gone">')</script>
+        <template><template><i id="a"></i></template><img src="/gone.png"></template>
+        <textarea><a href="/gone"></textarea>
+        <a href="https://fonts.example.org/css?family=A|B">Fonts</a>
+        <a href="javascript:history.back()">Back</a> 1 < 2
+        """;
+    var site = site("/", Documents.rawHtml(html));
+
+    assertThat(Compiler.forSite().compile(site).pages().get("/")).contains(html);
   }
 
   static Stream<Arguments> loadedImages() {

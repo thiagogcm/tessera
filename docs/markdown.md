@@ -73,7 +73,7 @@ Pass the tags to site search with `route.withSearch(route.search().withKeywords(
 | Fenced and indented code | `CodeBlock` with the fence's language, syntax-colored when `CodeBlock` knows it |
 | `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` | `Callout`; text after the marker becomes the title; alerts may nest |
 | `[^label]` footnotes and inline `^[notes]` | `Footnote` references and the page's footnotes list; notes may hold blocks and refer to other notes |
-| Raw HTML blocks and inline tags | Emitted as written with `Documents.rawHtml` |
+| Raw HTML blocks and inline tags | `Documents.rawHtml`, without escaping |
 | Blockquotes, thematic breaks | `<blockquote>`, `<hr>` |
 
 ## Use raw HTML
@@ -89,9 +89,9 @@ Raw HTML passes through unchanged, which suits tables with merged cells or custo
 Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search.
 ```
 
-Raw HTML bypasses escaping and validation, so parse only Markdown you trust. It works in any block, including headings and footnotes. The title of an alert keeps only its text.
+Raw HTML bypasses escaping, so parse only Markdown you trust. It works in any block, including headings and footnotes. The title of an alert keeps only its text.
 
-The compiler does not read the ids in raw HTML, so a link such as `[Jump](#here)` to `<a id="here"></a>` reports `missing-fragment`. Link to a heading instead.
+The compiler checks the links in raw HTML and accepts its ids as targets, so `[Jump](#here)` can lead to `<a id="here"></a>`. It does not check the rest, such as alternative text or nesting. `withUrlResolver` does not rewrite the links in raw HTML.
 
 ## Render fences with components
 

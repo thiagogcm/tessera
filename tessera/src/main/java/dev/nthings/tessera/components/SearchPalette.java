@@ -1,7 +1,6 @@
 package dev.nthings.tessera.components;
 
 import static dev.nthings.tessera.core.Elements.a;
-import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.footer;
 import static dev.nthings.tessera.core.Elements.input;
@@ -26,19 +25,19 @@ import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
-import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.components.Icons;
 import dev.nthings.tessera.internal.components.WidgetBridge;
-import dev.nthings.tessera.internal.components.WidgetBridge.SearchLink;
 import dev.nthings.tessera.internal.components.WidgetBridge.SearchParts;
 import dev.nthings.tessera.internal.components.WidgetBridge.SearchResult;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// Quick-open search dialog over the links you add with [#item]. Create one with [#of()], place its
@@ -267,11 +266,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   /// A search icon that opens the palette, named by the trigger label, for a bar too narrow for
   /// [#triggerButton()]. It advertises the same shortcuts without showing a key hint.
   public TagElement triggerIcon() {
-    return withShortcuts(
-        Button.icon(triggerLabel, Icons.search())
-            .onlyIf(!styled(), Button::unstyled)
-            .command(dialog, BuiltinCommand.SHOW_MODAL)
-            .toTagElement());
+    return opener(Button.icon(triggerLabel, Icons.search()));
   }
 
   /// Creates a button that opens the palette with `command="show-modal"`, showing the trigger label
@@ -280,17 +275,8 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   /// whose trigger advertises the chord pressed. Returns a plain [TagElement].
   public TagElement triggerButton() {
     if (triggerSlot != null || !styled()) {
-      var trigger =
-          triggerSlot == null
-              ? Button.of(triggerLabel)
-              : Button.of(triggerLabel, triggerSlot.render(triggerLabel));
-      return withShortcuts(
-          trigger
-              .tone(Tone.NEUTRAL)
-              .variant(Variant.OUTLINE)
-              .onlyIf(!styled(), Button::unstyled)
-              .command(dialog, BuiltinCommand.SHOW_MODAL)
-              .toTagElement());
+      return opener(
+          Button.of(triggerLabel, triggerSlot).tone(Tone.NEUTRAL).variant(Variant.OUTLINE));
     }
     var content = new ArrayList<IntoElement>();
     content.add(Icons.search());
@@ -307,20 +293,22 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
       }
       content.add(hint.ariaHidden(true));
     }
-    return withShortcuts(
-        Button.showing(content.toArray(IntoElement[]::new))
-            .tone(Tone.NEUTRAL)
-            .variant(Variant.OUTLINE)
-            .command(dialog, BuiltinCommand.SHOW_MODAL)
-            .toTagElement()
-            .justifyStart()
-            .bg(Tokens.SURFACE_CARD)
-            .textColor(Tokens.TEXT_MUTED)
-            .fontWeight(400));
+    return opener(
+            Button.showing(content.toArray(IntoElement[]::new))
+                .tone(Tone.NEUTRAL)
+                .variant(Variant.OUTLINE))
+        .justifyStart()
+        .bg(Tokens.SURFACE_CARD)
+        .textColor(Tokens.TEXT_MUTED)
+        .fontWeight(400);
   }
 
-  private TagElement withShortcuts(TagElement trigger) {
+  /// The element of `trigger`, set to open this palette and to advertise its shortcuts.
+  private TagElement opener(Button trigger) {
     return trigger
+        .onlyIf(!styled(), Button::unstyled)
+        .command(dialog, BuiltinCommand.SHOW_MODAL)
+        .toTagElement()
         .onlyIf(
             !shortcuts.isEmpty(),
             button ->
@@ -368,9 +356,16 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
               .child(div().attr("class", "palette-group-title").text(title));
       for (var item : items) {
         var ref = ElementRef.scoped("result-" + (results.size() + 1));
-        var link = new SearchLink(title, item);
-        results.add(new SearchResult(ref, link));
-        group.child(resultLink(link).id(ref));
+        // The accessible name, the same whether the default layout or a slot renders the result.
+        var name =
+            Stream.of(item.title(), item.description(), item.badge())
+                .filter(Objects::nonNull)
+                .collect(Collectors.joining(" "));
+        // Search matches the model even when a custom result omits or decorates a field.
+        var text = title + " " + name;
+        var result = new Result(title, item);
+        results.add(new SearchResult(ref, result, text));
+        group.child(resultLink(result, name).id(ref).attr("data-search-text", text));
       }
       list.child(group);
     });
@@ -414,15 +409,12 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     return new SearchParts(host, input, empty, results);
   }
 
-  private TagElement resultLink(SearchLink link) {
-    var item = link.item();
+  private TagElement resultLink(Result result, String name) {
+    var item = result.item();
     var anchor =
-        a(item.href())
-            .attr("class", "palette-item")
-            .attr("data-search-source", "authored")
-            .attr("data-search-text", link.searchText());
+        a(item.href()).attr("class", "palette-item").attr("data-search-source", "authored");
     if (resultSlot != null) {
-      return anchor.ariaLabel(link.name()).child(resultSlot.render(new Result(link.group(), item)));
+      return anchor.ariaLabel(name).child(resultSlot.render(result));
     }
     var main =
         div()
@@ -457,17 +449,11 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
 
   @Override
   void configureTheme(ComponentStyle<SearchPalette> scope) {
-    Overlays.dialog(scope, s -> s.opacity(0).transform(Transform.scale(0.95)));
+    Overlays.centered(scope, CssLength.rem(42));
     scope
-        .root(s ->
-            s.styles(Overlays.PANEL)
-                .insetBlockStart(CssLength.rem(5))
-                .maxInlineSize(CssLength.rem(42))
-                .inlineSize(CssLength.pct(100).minus(CssLength.rem(2)))
-                .rounded(Tokens.RADIUS_XL)
-                .overflow(Overflow.HIDDEN))
+        .root(s -> s.insetBlockStart(CssLength.rem(5)).overflow(Overflow.HIDDEN))
         .select(
-            ":scope .palette-header",
+            HEADER.selector(),
             s ->
                 s.flex()
                     .itemsCenter()
@@ -477,7 +463,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
                     .textColor(Tokens.TEXT_MUTED))
         .select(
-            ":scope .palette-input",
+            INPUT.selector(),
             s ->
                 s.flexGrow(1)
                     .inlineSize(CssLength.zero())
@@ -487,10 +473,10 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                     .border(Border.none())
                     .on(State.FOCUS_VISIBLE, f -> f.focusRing(Tokens.ACCENT_PRIMARY)))
         .select(
-            ":scope .palette-results",
+            RESULTS.selector(),
             s -> s.maxBlockSize(CssLength.rem(24)).overflowY(Overflow.AUTO).p(Tokens.SPACE_3))
         .select(
-            ":scope .palette-group-title",
+            GROUP_TITLE.selector(),
             s ->
                 s.fontSize(Tokens.FONT_SIZE_XS)
                     .fontWeight(600)
@@ -498,7 +484,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                     .px(Tokens.SPACE_3)
                     .py(Tokens.SPACE_1_5))
         .select(
-            ":scope .palette-item",
+            RESULT.selector(),
             s ->
                 s.flex()
                     .itemsCenter()
@@ -509,29 +495,29 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                     .textColor(Tokens.TEXT_PRIMARY)
                     .textDecorationNone()
                     .cursor(Cursor.POINTER))
-        .select(":scope .palette-item:hover", s -> s.bg(Tokens.SURFACE_SUBTLE))
+        .select(RESULT.selector() + ":hover", s -> s.bg(Tokens.SURFACE_SUBTLE))
         // The transparent outline is invisible until forced colors paint it, where the
         // background tint that marks focus is dropped.
         .select(
-            ":scope .palette-item:focus-visible",
+            RESULT.selector() + ":focus-visible",
             s ->
                 s.bg(Tokens.SURFACE_SUBTLE)
                     .outline(Border.solid(CssLength.px(2), CssColor.transparent()))
                     .outlineOffset(CssLength.px(-2)))
         .select(":scope .palette-item-main", s -> s.flex().flexCol().gap(CssLength.rem(0.15)))
-        .select(":scope .palette-item-title", s -> s.fontSize(Tokens.FONT_SIZE_SM).fontWeight(500))
+        .select(RESULT_TITLE.selector(), s -> s.fontSize(Tokens.FONT_SIZE_SM).fontWeight(500))
         .select(
-            ":scope .palette-item-desc",
+            DESCRIPTION.selector(),
             s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
         .select(
             // The arrow of a result without a badge.
-            ":scope .palette-item:has(> .palette-item-main:only-child)::after",
+            RESULT.selector() + ":has(> .palette-item-main:only-child)::after",
             s ->
                 s.content(CssContent.decorative("→"))
                     .textColor(Tokens.TEXT_MUTED)
                     .fontSize(Tokens.FONT_SIZE_SM))
         .select(
-            ":scope .palette-footer",
+            FOOTER.selector(),
             s ->
                 s.flex()
                     .itemsCenter()

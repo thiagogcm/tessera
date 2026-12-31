@@ -41,11 +41,12 @@ import org.jspecify.annotations.Nullable;
 public final class TimeCursor {
   private record Position(ElementRef source, long tick) {}
 
+  private record Hover(ElementRef surface, BrowserServices.PreviewFrame frame) {}
+
   private final @Nullable SeriesView<?> view;
   private OptionalLong position = OptionalLong.empty();
   private @Nullable Position pointer;
-  private @Nullable ElementRef pending;
-  private BrowserServices.@Nullable PreviewFrame frame;
+  private @Nullable Hover pending;
 
   public TimeCursor() {
     this(null);
@@ -276,20 +277,24 @@ public final class TimeCursor {
               }
               double x = event.clientX();
               double y = event.clientY();
-              if (frame == null) {
-                frame = services.previewFrame();
+              var hover = pending;
+              if (hover == null || hover.surface() != surface) {
+                cancel();
+                hover = new Hover(surface, services.previewFrame());
+                pending = hover;
               }
-              pending = surface;
-              frame.submit(() -> {
-                pending = null;
-                hover(
-                    root,
-                    surface,
-                    services
-                        .element(surface)
-                        .svgPoint(x, y)
-                        .flatMap(p -> plot.pick(p.x(), series)));
-              });
+              hover
+                  .frame()
+                  .submit(() -> {
+                    pending = null;
+                    hover(
+                        root,
+                        surface,
+                        services
+                            .element(surface)
+                            .svgPoint(x, y)
+                            .flatMap(p -> plot.pick(p.x(), series)));
+                  });
             })
         .on(
             Events.CLICK,
@@ -381,14 +386,14 @@ public final class TimeCursor {
   }
 
   private void cancel() {
-    if (pending != null && frame != null) {
-      frame.cancel();
+    if (pending != null) {
+      pending.frame().cancel();
       pending = null;
     }
   }
 
   private void leave(BrowserRoot root, ElementRef surface) {
-    if (pending == surface) {
+    if (pending != null && pending.surface() == surface) {
       cancel();
     }
     if (pointer != null && pointer.source() == surface) {

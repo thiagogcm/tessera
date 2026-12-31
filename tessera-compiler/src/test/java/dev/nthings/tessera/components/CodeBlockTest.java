@@ -7,10 +7,15 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.RepetitionInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -245,6 +250,45 @@ class CodeBlockTest {
         .extracting(Element::wholeText)
         .containsExactly("/* a", " b */");
     assertThat(code.select(".tok-keyword")).extracting(Element::text).containsExactly("int");
+  }
+
+  @RepeatedTest(400)
+  @DisplayName("colors and annotations never change the source, however broken it is")
+  void keepsAnySource(RepetitionInfo run) {
+    var random = new Random(run.getCurrentRepetition());
+    var languages = List.of("java", "ts", "json", "css", "html", "bash", "yaml", "py", "sql", "?");
+    var parts =
+        List.of(
+            "\"", "'", "`", "${", "}", "/*", "*/", "//", "#", "--", "<!--", "-->", "<a", ">", "</",
+            "&amp;", "&", "\\", "\"\"\"", "|\n", "- ", "k: ", "@x", "f(", ")", "0x1F", "1.5e",
+            "return ", "a", "é", "😀", "\t", "  ", "\n", "\n", "\n\n");
+    var source =
+        random
+            .ints(1 + random.nextInt(25), 0, parts.size())
+            .mapToObj(parts::get)
+            .collect(Collectors.joining());
+    var lines = source.split("\n", -1);
+    var block = CodeBlock.of(source).language(languages.get(random.nextInt(languages.size())));
+    var notes = new ArrayList<String>();
+    var lineStart = 0;
+    for (var line : lines) {
+      if (!line.isEmpty()) {
+        var characters = line.codePointCount(0, line.length());
+        var from = random.nextInt(characters);
+        var start = line.offsetByCodePoints(0, from);
+        var end = line.offsetByCodePoints(start, 1 + random.nextInt(characters - from));
+        block = block.annotate(lineStart + start, lineStart + end, span().attr("title", "Note"));
+        notes.add(line.substring(start, end));
+      }
+      lineStart += line.length() + 1;
+    }
+
+    var code = renderMain(block).element("pre > code");
+
+    assertThat(code.children()).extracting(Element::wholeText).containsExactly(lines);
+    assertThat(code.select("[title]"))
+        .extracting(Element::wholeText)
+        .containsExactlyElementsOf(notes);
   }
 
   @Test

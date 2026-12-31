@@ -9,6 +9,7 @@ import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.support.Scoped;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -94,7 +95,22 @@ class AuthoredCssTest {
 
   @ParameterizedTest
   @ValueSource(
-      strings = {" ", "1; color:red", "1!important", "calc(1px", "}", "/*", "'bad", "a\\", "a{b}"})
+      strings = {
+        " ",
+        "1; color:red",
+        "1!important",
+        "1 ! IMPORTANT",
+        "calc(1px",
+        "(]",
+        "}",
+        "/*",
+        "/*/",
+        "'bad",
+        "'a\nb'",
+        "\"a\\\"",
+        "a\\",
+        "a{b}"
+      })
   void rejectsBrokenValues(String value) {
     assertThatIllegalArgumentException().isThrownBy(() -> div().css("zoom", value));
   }
@@ -106,7 +122,24 @@ class AuthoredCssTest {
     assertThatIllegalArgumentException()
         .isThrownBy(() -> new ScopeStyle().stylesheet("} body{color:red}"));
     assertThatIllegalArgumentException().isThrownBy(() -> new ScopeStyle().stylesheet(":scope{"));
-    assertThat(new Declarations().css("content", "'a;}'").toCssBlockBody())
-        .isEqualTo("content:'a;}'");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "'a;}'",
+        "'a\\'}'",
+        "'a\\\nb'",
+        "\"'\"",
+        "'/*'",
+        "/* } */ none",
+        "'!important'",
+        "\\}",
+        "url(\"a;b\")"
+      })
+  @DisplayName("quoted, escaped and commented delimiters belong to the value")
+  void keepsHiddenDelimiters(String value) {
+    assertThat(new Declarations().css("content", value).toCssBlockBody())
+        .isEqualTo("content:" + value);
   }
 }

@@ -2,6 +2,7 @@ package dev.nthings.tessera.image;
 
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
@@ -16,6 +17,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +25,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Random;
 import java.util.stream.Stream;
 import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
@@ -228,6 +232,25 @@ class ImageVariantsTest {
         .withMessageContaining("40 megapixels");
     assertThatIllegalArgumentException()
         .isThrownBy(() -> ImageVariants.of(Asset.text("/art.svg", "<svg/>"), "100vw", 48));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"png", "jpeg"})
+  void reportsDamagedFilesAsInvalidImages(String format) throws IOException {
+    var whole = bytes(flag(16, 12, Color.RED, false), format);
+    var random = new Random(1);
+    for (var i = 0; i < 600; i++) {
+      var damaged = Arrays.copyOf(whole, i % 2 == 0 ? random.nextInt(whole.length) : whole.length);
+      if (damaged.length > 2) {
+        damaged[2 + random.nextInt(damaged.length - 2)] = (byte) random.nextInt();
+      }
+      var failure =
+          catchThrowable(() -> ImageVariants.of(Asset.of("/damaged." + format, damaged), "8px", 8));
+      if (failure != null) {
+        assertThat(failure)
+            .isInstanceOfAny(IllegalArgumentException.class, UncheckedIOException.class);
+      }
+    }
   }
 
   private static byte[] exif(int orientation, ByteOrder order) {

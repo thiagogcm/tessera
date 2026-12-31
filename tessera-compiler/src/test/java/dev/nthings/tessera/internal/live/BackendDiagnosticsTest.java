@@ -225,6 +225,28 @@ class BackendDiagnosticsTest {
     render(content);
   }
 
+  @Test
+  @DisplayName("a label without readable text does not name the control that points to it")
+  void emptyLabelsDoNotName() {
+    var caption = ElementRef.scoped("caption");
+    assertBothReport(
+        main().children(span().id(caption), button().ariaLabelledBy(caption)),
+        "role-name-required",
+        "button");
+
+    var icon = ElementRef.scoped("icon");
+    var field = ElementRef.scoped("field");
+    var named =
+        main()
+            .children(
+                span().id(icon).ariaLabel("Close"),
+                button().ariaLabelledBy(icon),
+                Elements.input(InputType.TEXT).id(field).ariaLabel("Amount"),
+                Elements.input(InputType.TEXT).ariaLabelledBy(field));
+    page(named);
+    render(named);
+  }
+
   static Stream<Arguments> unnamedFields() {
     return Stream.of(
         argumentSet("text field", Elements.input(InputType.TEXT), "input"),

@@ -363,10 +363,40 @@ public final class ViewValidation {
     }
   }
 
-  static boolean hasAuthorName(Tag<?> tag) {
-    return hasAriaName(tag) || isNonBlank(tag.attributes().get("title"));
+  boolean hasAuthorName(Tag<?> tag) {
+    var attrs = tag.attributes();
+    return tag.unresolvedLabel()
+        || isNonBlank(attrs.get("aria-label"))
+        || isNonBlank(attrs.get("title"))
+        || isNamedBy(attrs.get("aria-labelledby"));
   }
 
+  /// Whether one of the space-separated `ids` supplies a name. An element outside the checked
+  /// content, or one whose text comes from the reader or a script, may do so.
+  private boolean isNamedBy(@Nullable String ids) {
+    return ids != null
+        && Stream.of(ids.strip().split("\\s+"))
+            .filter(id -> !id.isEmpty())
+            .anyMatch(id -> {
+              var label = elementsById.get(id);
+              return label == null || mayHaveText(label);
+            });
+  }
+
+  private static boolean mayHaveText(Tag<?> label) {
+    var attrs = label.attributes();
+    return !(label.tag() instanceof HtmlTag html)
+        || html == HtmlTag.INPUT
+        || html == HtmlTag.SELECT
+        || html == HtmlTag.TEXTAREA
+        || html == HtmlTag.OUTPUT
+        || hasAriaName(label)
+        || isNonBlank(attrs.get("title"))
+        || isNonBlank(attrs.get("alt"))
+        || containsReadableText(label.children());
+  }
+
+  /// Whether `tag` declares an ARIA name, which gives a form or section a landmark role.
   static boolean hasAriaName(Tag<?> tag) {
     var attrs = tag.attributes();
     return tag.unresolvedLabel()

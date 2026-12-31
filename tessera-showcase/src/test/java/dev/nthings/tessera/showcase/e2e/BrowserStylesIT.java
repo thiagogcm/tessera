@@ -2,6 +2,7 @@ package dev.nthings.tessera.showcase.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.ColorScheme;
@@ -120,6 +121,48 @@ class BrowserStylesIT {
     page.locator("#probe").evaluate("el => el.style.setProperty('color','green','important')");
     assertThat(values(page, "color")).containsExactly("green", "red", "purple", "red", "blue");
     assertThat(probe(page, "color").computed()).isEqualTo("rgb(0, 128, 0)");
+  }
+
+  @BrowserTest
+  @DisplayName("ranks a longhand set through a shorthand with a variable by that shorthand")
+  void shorthandVariables(Session session) {
+    var page = session.page();
+    page.setContent(
+        """
+        <style>
+          :root { --space: 12px; --line: 3px solid; --round: 5px }
+          span { padding-block: 4px; padding-block: 8px 1px }
+          #probe { padding-block: var(--space); border: var(--line); border-radius: var(--round) }
+        </style>
+        <span id="probe">text</span>
+        """);
+    var report = probe(page, "padding-block-start");
+    assertThat(report.computed()).isEqualTo("12px");
+    assertThat(report.nodes().getFirst().matches())
+        .extracting(BrowserStyleReport.Match::property, BrowserStyleReport.Match::value)
+        .containsExactly(
+            tuple("padding-block", "var(--space)"), tuple("padding-block-start", "8px"));
+    assertThat(report.tokens())
+        .singleElement()
+        .satisfies(token -> assertThat(token.name()).isEqualTo("--space"));
+    assertThat(values(page, "border-top-left-radius")).containsExactly("var(--round)");
+    assertThat(values(page, "border-top-width")).containsExactly("var(--line)");
+  }
+
+  @BrowserTest
+  @DisplayName("says that a shorthand leaves out rules for one of its parts")
+  void shorthandProperty(Session session) {
+    var page = session.page();
+    page.setContent(
+        """
+        <style>#probe { margin: 4px } #probe { margin-top: 9px }</style>
+        <div id="probe">text</div>
+        """);
+    var report = probe(page, "margin");
+    assertThat(report.nodes().getFirst().matches()).hasSize(1);
+    assertThat(report.warnings())
+        .singleElement()
+        .satisfies(warning -> assertThat(warning).contains("margin is a shorthand", "margin-top"));
   }
 
   @BrowserTest

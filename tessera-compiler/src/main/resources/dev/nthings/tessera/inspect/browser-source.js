@@ -36,7 +36,7 @@
 
   // The Java call that wrote a matched declaration. A deduplicated rule can have many writers.
   // Require the selected placement, property, direct selector and canonical CSS value to agree.
-  function writer(element, match, property) {
+  function writer(element, match) {
     const writes = element.getAttribute("data-tessera-writes");
     if (!writes || !match.key || match.path.at(-1) !== "." + match.key ||
         !element.classList.contains(match.key)) return null;
@@ -44,7 +44,7 @@
     if (key !== match.key) return null;
     for (const line of lines) {
       const [name, value, token] = line.split("\t");
-      if (name !== property) continue;
+      if (name !== match.property) continue;
       const style = document.createElement("span").style;
       style.setProperty(name, value);
       if (style.getPropertyValue(name).trim() === match.value) return site(token);

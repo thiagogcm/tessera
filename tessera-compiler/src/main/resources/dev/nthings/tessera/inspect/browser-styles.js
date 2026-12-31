@@ -28,15 +28,35 @@
     warnings.add("Active animations or transitions may affect computed values.");
   }
 
+  const parts = document.createElement("span").style;
+  parts.setProperty(property, "initial");
+  if (parts.length > 1) {
+    warnings.add(property + " is a shorthand. Rules for only some of its parts are left out. Inspect "
+      + Array.from(parts).join(", ") + ".");
+  }
+
   // Give every declaration the same private property, with its own ID and original
   // priority. The browser resolves nesting, conditions, specificity, layers and scope.
   const marker = "--tessera-probe-" + crypto.getRandomValues(new Uint32Array(4)).join("-");
   const styles = [];
   const localProperties = new Set();
-  function declaration(property, style, path, key) {
-    const value = style.getPropertyValue(property);
-    if (!value) return null;
-    return {path, key, value: value.trim(), priority: style.getPropertyPriority(property)};
+  function declaration(name, style, path, key) {
+    const value = style.getPropertyValue(name).trim();
+    if (!value && !Array.from(style).includes(name)) return null;
+    return {path, key, ...(value ? {property: name, value} : written(name, style)),
+      priority: style.getPropertyPriority(name)};
+  }
+
+  // The parts of a shorthand with var() have no value of their own. Find that shorthand.
+  function written(name, style) {
+    const probe = document.createElement("span").style;
+    for (const [, shorthand] of style.cssText.matchAll(/(?:^|;)\s*([a-z-]+)\s*:/g)) {
+      const value = style.getPropertyValue(shorthand).trim();
+      probe.cssText = "";
+      probe.setProperty(shorthand, value);
+      if (Array.from(probe).includes(name)) return {property: shorthand, value};
+    }
+    return {property: name, value: ""};
   }
 
   function visit(rules, parents, key) {
@@ -94,19 +114,20 @@
     try {
       candidates.forEach(install);
       return elements.map((el, i) => {
-        const matches = [];
-        const removed = [];
         const computed = getComputedStyle(el);
+        const winners = [];
         // Peel off one winner at a time, leaving the real declarations untouched.
-        while (removed.length < candidates.length) {
+        while (winners.length < candidates.length) {
           const [id, depth] = computed.getPropertyValue(marker).trim().split(/\s+/);
           if (depth !== String(i)) break;
-          const candidate = candidates[id];
-          matches.push({...candidate.entry, writer: writer(el, candidate.entry, name)});
-          candidate.style.removeProperty(marker);
-          removed.push(Number(id));
+          candidates[id].style.removeProperty(marker);
+          winners.push(id);
         }
-        for (const id of removed) install(candidates[id], id);
+        const matches = winners.map(id => {
+          install(candidates[id], id);
+          const {entry} = candidates[id];
+          return {...entry, writer: writer(el, entry)};
+        });
         // Avoid touching the style attribute, which could affect attribute selectors.
         const inline = el.style && declaration(name, el.style, ["style attribute"], null);
         if (inline) {

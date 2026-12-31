@@ -33,10 +33,12 @@ public record BrowserStyleReport(
   /// layout clues, not proof that an ancestor imposed a constraint.
   public record SizeContext(String display, String inlineSize, String blockSize, String columns) {}
 
-  /// One matched declaration. The first match on each node ranks highest on that node.
+  /// One matched declaration. The first match on each node ranks highest on that node. The
+  /// `property` is the inspected one, or the shorthand whose `var()` value sets it.
   public record Match(
       List<String> path,
       @Nullable String key,
+      String property,
       String value,
       String priority,
       @Nullable CallSite writer) {
@@ -115,6 +117,7 @@ public record BrowserStyleReport(
     return new Match(
         strings(map, "path"),
         (String) map.get("key"),
+        string(map, "property"),
         string(map, "value"),
         string(map, "priority"),
         BrowserSource.site(map.get("writer")));
@@ -185,7 +188,11 @@ public record BrowserStyleReport(
       }
       for (int rank = 0; rank < node.matches().size(); rank++) {
         var match = node.matches().get(rank);
-        out.append(rank == 0 ? "  Strongest  " : "  Overridden ").append(match.value());
+        out.append(rank == 0 ? "  Strongest  " : "  Overridden ");
+        if (!match.property().equals(property)) {
+          out.append(match.property()).append(": ");
+        }
+        out.append(match.value());
         if (!match.priority().isEmpty()) {
           out.append(" !").append(match.priority());
         }

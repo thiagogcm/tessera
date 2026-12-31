@@ -145,6 +145,8 @@ final class ExampleCheck {
       throws IOException, InterruptedException {
     var command = new ArrayList<String>();
     command.add(Scratch.javaTool(tool));
+    // Each process ends before the optimizing compiler pays for itself.
+    command.add((tool.equals("javac") ? "-J" : "") + "-XX:TieredStopAtLevel=1");
     command.addAll(args);
     return work.run(command, work.folder(), 90);
   }

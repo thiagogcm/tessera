@@ -434,6 +434,105 @@ class JourneyIT extends CommandLineSuite {
         .containsExactly(503, 200);
   }
 
+  public static final class Brush implements SiteProject {
+    @Override
+    public SiteDefinition definition() {
+      var script =
+          PageScript.of(
+              "brush",
+              """
+              const main = document.querySelector('main');
+              main.innerHTML = `
+                <div id="surface" style="touch-action:none;height:200px"><b>From</b>
+                  <i style="position:absolute;right:20px">To</i></div>
+                <p style="height:900px"><u>Up</u>
+                  <s style="position:relative;top:300px">Down</s></p>
+                <output>Idle</output>`;
+              const surface = main.firstElementChild;
+              const output = main.querySelector('output');
+              let active = null;
+              let commits = 0;
+              surface.onpointerdown = event => {
+                active = event.pointerId;
+                surface.setPointerCapture(active);
+              };
+              surface.onpointermove = event => {
+                if (event.pointerId === active) output.textContent = 'Preview ' + event.pointerType;
+              };
+              surface.onpointerup = event => {
+                if (event.pointerId !== active) return;
+                active = null;
+                output.textContent = 'Committed ' + ++commits + ' at ' + innerWidth;
+              };
+              surface.onpointercancel = () => { active = null; output.textContent = 'Cleared'; };
+              main.querySelector('p').onpointercancel = () => { output.textContent = 'Scrolled'; };
+              """);
+      DocumentComponent page =
+          context -> {
+            context.contributeScript(script);
+            return Elements.main(Elements.h1("Loading"));
+          };
+      return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Brush", page)));
+    }
+  }
+
+  @Test
+  @DisplayName("a touch survives a rotation until it is cancelled or released")
+  void rotatesDuringATouch() throws Exception {
+    project(Brush.class);
+    var id = text(run(0, "prepare", "--reuse"), "data.snapshot.id");
+    var plan =
+        """
+        {"width":390,"height":844,"steps":[
+          {"action":"pointerDown","selector":"b","pointer":"touch"},
+          {"action":"pointerMove","selector":"i"},
+          {"action":"waitText","selector":"output","text":"Preview touch"},
+          {"action":"viewport","width":844,"height":390},
+          {"action":"pointerCancel"},
+          {"action":"waitText","selector":"output","text":"Cleared"},
+          {"action":"pointerDown","selector":"b","pointer":"touch"},
+          {"action":"viewport","width":390,"height":844},
+          {"action":"pointerMove","selector":"i"},
+          {"action":"pointerUp"},
+          {"action":"waitText","selector":"output","text":"Committed 1 at 390"},
+          {"action":"pointerDown","selector":"s","pointer":"touch"},
+          {"action":"pointerMove","selector":"u"},
+          {"action":"waitText","selector":"output","text":"Scrolled"}
+        ]}
+        """;
+    var refused = journey(2, id, "/", plan, "--engine", "firefox");
+    assertThat(text(refused, "error.message")).contains("chromium");
+
+    var data = object(journey(0, id, "/", plan, "--run"), "data");
+    var steps = list(data, "steps");
+    assertThat(integer(data, "width")).isEqualTo(390);
+    assertThat(integer(steps, "2.viewport.width")).isEqualTo(390);
+    assertThat(integer(steps, "3.viewport.width")).isEqualTo(844);
+    assertThat(text(measurement(steps, 1), "pointer")).isEqualTo("touch");
+  }
+
+  @BothEngines
+  @DisplayName("a mouse stays pressed while the viewport changes and releases once")
+  void resizesDuringADrag(String engine) throws Exception {
+    project(Brush.class);
+    var id = text(run(0, "prepare", "--reuse"), "data.snapshot.id");
+    var plan =
+        """
+        {"width":390,"height":844,"steps":[
+          {"action":"pointerDown","selector":"b","pointer":"mouse"},
+          {"action":"pointerMove","selector":"i"},
+          {"action":"waitText","selector":"output","text":"Preview mouse"},
+          {"action":"viewport","width":844,"height":390},
+          {"action":"pointerUp"},
+          {"action":"waitText","selector":"output","text":"Committed 1 at 844"},
+          {"action":"pointerDown","selector":"b","pointer":"mouse"},
+          {"action":"pointerMove","selector":"output"}
+        ]}
+        """;
+    var failed = journey(4, id, "/", plan, "--engine", engine, "--run");
+    assertThat(text(failed, "error.message")).contains("step 8", "844x390", "visible target");
+  }
+
   @Test
   @DisplayName("a journey that times out keeps the transfers it measured")
   void keepsMeasuredTransfers() throws Exception {

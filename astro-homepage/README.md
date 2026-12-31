@@ -20,6 +20,19 @@ tessera serve --snapshot "$id" --port 8090
 
 Open `http://127.0.0.1:8090/`.
 
+## Preview under a path
+
+Set `RECONSTRUCTION_URL` on the build to publish this draft under a project path. Keep application routes and CLI journey arguments relative to the site root. Tessera adds the prefix when it publishes links and serves the snapshot.
+
+```sh
+RECONSTRUCTION_URL=https://example.org/demos/astro \
+  tessera --json build --sizes --output target/site-prefix > target/preview.json
+id=$(jq -er '.data.snapshot.id' target/preview.json)
+tessera serve --snapshot "$id" --port 8090
+```
+
+Open `http://localhost:8090/demos/astro/`. To replay the plans on this build, read the ID from `target/preview.json` in the commands below.
+
 ## Responsive images
 
 The build derives PNG dimensions, candidate URLs and `srcset` from the images in `src/main/resources/assets`. Generated files are cached under `target/image-cache` outside the published directory. Theme cards use their actual layout width for lazy loading. The `sizes` fallback follows the one, two and three column grid. The original Darkrise WebP stays in its supplied format.
@@ -28,11 +41,11 @@ Open a theme category at a 390 px viewport and inspect a preview’s `currentSrc
 
 ## Browser journeys
 
-Visit the last, first and next ecosystem tabs by keyboard and check visible focus on the first feature. Open the commerce gallery at 1× and 2×. Each run brings the first preview into view and waits for it to decode before measuring it.
+Visit the last, first and next ecosystem tabs by keyboard. Verify that the Vue panel is visible and its tab has focus. The theme stays dark when the system appearance changes. Check visible focus on the first feature. Open the commerce gallery at 1× and 2×. Each run brings the first preview into view and waits for it to decode before measuring it.
 
 Use the ID in `target/release.json` for both engines. Stop the preview with Ctrl+C or open another terminal in the project directory.
 
-Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate a plan without starting a browser.
+Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate the plan and snapshot without installing browser tools.
 
 ```sh
 id=$(jq -er '.data.snapshot.id' target/release.json)

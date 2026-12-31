@@ -6,6 +6,7 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
+import java.net.URI;
 import java.nio.file.Path;
 
 /// Compiles the Astro marketing homepage into a static directory.
@@ -21,10 +22,12 @@ public final class AstroHomepageSite implements SiteProject {
             .withDescription(
                 "Astro builds fast content sites, powerful web applications, dynamic server APIs,"
                     + " and everything in-between.");
-    return SiteDefinition.of(SiteRoute.of("/", page))
+    var site = SiteDefinition.of(SiteRoute.of("/", page))
         .withIcon(Asset.file("/assets/favicon.svg", resources.resolve("assets/favicon.svg")))
         .withFonts(assets.fonts())
         .withAssets(assets.files());
+    var url = System.getenv("RECONSTRUCTION_URL");
+    return url == null ? site : site.withBaseUrl(URI.create(url));
   }
 
   @Override

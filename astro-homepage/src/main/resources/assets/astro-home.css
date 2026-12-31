@@ -1,6 +1,5 @@
 /* Visual layer for properties Tessera does not type, plus homepage layout matching astro.build. */
 :root {
-  color-scheme: dark;
   --astro-bg: #060913;
   --astro-card: #0c0f19;
   --astro-gray-100: #f2f6fa;

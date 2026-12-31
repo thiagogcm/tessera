@@ -8,6 +8,7 @@ import dev.nthings.tessera.components.StyleRecipe;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.ColorScheme;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssFilter;
@@ -147,6 +148,7 @@ final class Palette {
 
   static Theme theme() {
     return Theme.defaults()
+        .withColorScheme(ColorScheme.DARK)
         .with(Tokens.FONT_BODY, FontStack.of(FontStack.named("Inter"), FontStack.Generic.SYSTEM_UI))
         .with(
             Tokens.FONT_MONO,

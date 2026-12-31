@@ -47,7 +47,9 @@ final class WidthDemo implements LiveComponent {
                   width = Integer.parseInt(event.control().value());
                   services.afterRender(() -> services.element(bar).clearPreview(WIDTH));
                 });
-    return LiveElement.of(Elements.section().maxInlineSize(px(300)).child(Elements.h2("Bar width")))
+    return Elements.section()
+        .maxInlineSize(px(300))
+        .child(Elements.h2("Bar width"))
         .child(Live.effect("preview", preview))
         .child(slider)
         .child(
@@ -61,10 +63,10 @@ final class WidthDemo implements LiveComponent {
         .child(
             Ui.button(
                 highlighted ? "Highlighted" : "Highlight bar",
-                root.update(() -> {
+                () -> {
                   highlighted = true;
                   reset.cancel();
                   reset = services.timeout(Duration.ofSeconds(2), () -> highlighted = false);
-                })));
+                }));
   }
 }

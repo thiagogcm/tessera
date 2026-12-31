@@ -30,6 +30,11 @@ public final class LiveField extends BuiltinLiveComponent implements FluentBuild
   }
 
   @Override
+  Content still() {
+    return field;
+  }
+
+  @Override
   Content expand(LiveContext context) {
     return new WidgetScope(
         WidgetBridge.scope(field),

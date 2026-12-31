@@ -8,7 +8,6 @@ import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.LiveContext;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
 import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.browser.visualization.SeriesOverview;
@@ -96,13 +95,12 @@ final class ServiceDemo {
 
   private Content render(LiveContext context) {
     var root = context.root();
-    var time = overview.controls(root);
+    var time = overview.controls();
     var data = filters.visible();
     var chart = chart(data);
     var active = cursor.current(chart.readings);
     var position = cursor.position(chart.readings);
     var pinned = filters.pinned().filter(_ -> filters.sameFilters());
-    var bind = new Bindings(root);
     var plots =
         cursor
             .link(
@@ -123,14 +121,14 @@ final class ServiceDemo {
     Function<Sample<Aligned<Report>>, String> label = chart::reading;
     var header =
         title(view.following() ? "Live" : "Paused")
-            .child(bind.button(primary(view.following() ? "Pause" : "Follow live"), this::toggle));
+            .child(primary(view.following() ? "Pause" : "Follow live").onClick(this::toggle));
     var tree =
-        LiveElement.of(panel())
+        panel()
             .children(
                 header,
-                navigation(time, bind),
-                range(time, bind),
-                filters.controls(bind),
+                navigation(time),
+                range(time),
+                filters.controls(),
                 chart.totals,
                 chart.comparison,
                 chart.timeline.key(),
@@ -154,23 +152,20 @@ final class ServiceDemo {
                     plots.plot(density, chart.distribution.heat, chart::heatReading),
                     (bucket, count) ->
                         inspector.count(
-                            bind,
-                            position.orElseThrow().value().current().orElseThrow(),
-                            bucket,
-                            count),
-                    (bucket, bar) -> filters.band(bind, bucket, bar)),
-                detail(chart, bind),
+                            position.orElseThrow().value().current().orElseThrow(), bucket, count),
+                    (bucket, bar) -> filters.band(bucket, bar)),
+                detail(chart),
                 small(
                         "Arrows pause live updates to inspect seconds. Tab keeps your place across charts. Enter pins a second. Escape clears the cursor. Click or tap to keep the counts at a second. Choose a count to inspect the requests.")
                     .textColor(DIM),
                 note(),
-                checkouts.render(bind),
+                checkouts.render(),
                 samples.render(root, chart),
-                inspector.dialog(root, panel));
+                inspector.dialog(panel));
     return tree.child(live.watch("feed", panel, Duration.ofSeconds(1), overview::dragging));
   }
 
-  private Content range(TimeControls time, Bindings bind) {
+  private Content range(TimeControls time) {
     return div(
             div(overview).fontSize(px(11)).textColor(DIM),
             div(time.endpoints("Start", "End")).accentColor(MINT).fontSize(px(14)),
@@ -182,7 +177,7 @@ final class ServiceDemo {
         .minInlineSize(zero());
   }
 
-  private Content detail(ServiceChart chart, Bindings bind) {
+  private Content detail(ServiceChart chart) {
     var row = row();
     var pinned = filters.pinned();
     if (pinned.isPresent()) {
@@ -199,20 +194,19 @@ final class ServiceDemo {
       row.child(inspection(pin, title));
       if ((outside || !filters.sameFilters()) && !expired) {
         row.child(
-            bind.button(
-                control("Reveal pin"),
-                () -> {
+            control("Reveal pin")
+                .onClick(() -> {
                   filters.restorePin();
                   if (outside) {
                     view.navigate(view.viewport().centered(pin.time()));
                   }
                 }));
       }
-      row.child(bind.button(control("Clear pin"), filters::unpin));
+      row.child(control("Clear pin").onClick(filters::unpin));
     } else {
       chart.peak.ifPresent(peak ->
           row.child(inspection(peak, "Peak p95"))
-              .child(bind.button(control("Pin peak"), () -> filters.pin(peak))));
+              .child(control("Pin peak").onClick(() -> filters.pin(peak))));
     }
     return row;
   }
@@ -254,7 +248,7 @@ final class ServiceDemo {
                 .child(kicker(clock(view.viewport().domain().end()))));
   }
 
-  private TagElement navigation(TimeControls time, Bindings bind) {
+  private TagElement navigation(TimeControls time) {
     var zoom = row();
     for (int n : new int[] {60, 30, 15}) {
       var button =
@@ -273,9 +267,8 @@ final class ServiceDemo {
     }
     var spike = ServiceTimeline.comparableSpike(view.viewport().domain());
     zoom.child(
-        bind.button(
-            control(spike.isPresent() ? "Compare spike" : "Compare latest 15 s"),
-            () -> {
+        control(spike.isPresent() ? "Compare spike" : "Compare latest 15 s")
+            .onClick(() -> {
               var current = view.viewport();
               if (spike.isPresent()) {
                 var range = spike.orElseThrow();

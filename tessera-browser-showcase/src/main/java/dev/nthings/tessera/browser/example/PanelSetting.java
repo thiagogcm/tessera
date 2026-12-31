@@ -1,6 +1,5 @@
 package dev.nthings.tessera.browser.example;
 
-import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserStorage;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.core.Content;
@@ -40,7 +39,7 @@ final class PanelSetting {
         };
   }
 
-  Content editor(BrowserRoot root, BrowserStorage store, String scope) {
+  Content editor(BrowserStorage store, String scope) {
     var field =
         LiveElement.of(Elements.input(InputType.TEXT))
             .bindValue(value)
@@ -48,12 +47,12 @@ final class PanelSetting {
               value = text;
               status = "Unsaved";
             });
-    return LiveElement.of(Elements.div().role(Role.GROUP).ariaLabel(label))
-        .child(LiveElement.of(Elements.label().text(label)).child(field))
+    return Elements.div()
+        .role(Role.GROUP)
+        .ariaLabel(label)
+        .child(Elements.label().text(label).child(field))
         .child(Elements.small(scope))
-        .children(
-            Ui.button("Save", root.update(() -> save(store))),
-            Ui.button("Forget", root.update(() -> forget(store))))
+        .children(Ui.button("Save", () -> save(store)), Ui.button("Forget", () -> forget(store)))
         .child(Elements.p().role(Role.STATUS).text(status));
   }
 

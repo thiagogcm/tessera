@@ -138,7 +138,7 @@ public record Example(String example, String words, String guidance) {
           new Example(
               "Counter",
               "counter live callback click onclick interaction backend button.onclick render rendering invalidate update afterrender previewframe",
-              "Pass root.update(change) to onClick to render after a change."
+              "Call onClick on the element. The root renders after the action."
                   + " See WidthDemo in tessera-browser-showcase for timer, previewFrame and"
                   + " afterRender examples."),
           new Example(

@@ -7,6 +7,7 @@ import dev.nthings.tessera.browser.FetchResult;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
@@ -54,12 +55,10 @@ final class ServicesDemo {
             .scopeId("confirm")
             .bindDialog(confirm)
             .bodyText("Opened by a timer");
-    return LiveElement.of(
-            Elements.section()
-                .ariaLabel("Browser services")
-                .children(
-                    Elements.h2().text("Browser services"),
-                    Elements.p().role(Role.STATUS).text(status)))
+    return Elements.section()
+        .ariaLabel("Browser services")
+        .children(
+            Elements.h2().text("Browser services"), Elements.p().role(Role.STATUS).text(status))
         .child(
             LiveElement.of(Elements.input(InputType.TEXT).id(draft).ariaLabel("Draft"))
                 .bindValue(draftText)
@@ -72,10 +71,10 @@ final class ServicesDemo {
             Ui.button("Select first word", () -> services.element(draft).select(0, 5)),
             Ui.button(
                 "Read selection",
-                root.update(() -> {
+                () -> {
                   var selection = services.element(draft).selection();
                   status = "selection " + selection.start() + "-" + selection.end();
-                })),
+                }),
             Ui.button("Show the end", () -> services.element(end).scrollIntoView()),
             latest(
                 "Copy draft",
@@ -87,21 +86,20 @@ final class ServicesDemo {
                           copy.timeout(Duration.ofSeconds(4), () -> status = "idle");
                         },
                         reason -> status = "not copied: " + reason)),
-            LiveElement.of(Elements.button().id(opener).text("Open services dialog"))
+            Elements.button()
+                .id(opener)
+                .text("Open services dialog")
                 .onClick(() -> services.element(dialog).showModal())
                 .key("opener-" + generation),
-            LiveElement.of(
-                    Elements.dialog()
-                        .id(dialog)
-                        .ariaLabel("Services dialog")
-                        .child(
-                            showDetails
-                                ? Elements.p("Settings apply to this session.")
-                                : Elements.empty()))
+            Elements.dialog()
+                .id(dialog)
+                .ariaLabel("Services dialog")
+                .child(
+                    showDetails ? Elements.p("Settings apply to this session.") : Elements.empty())
                 .children(
                     Ui.button(
                         showDetails ? "Hide details" : "Show details",
-                        root.update(() -> showDetails = !showDetails)),
+                        () -> showDetails = !showDetails),
                     Ui.button("Close services dialog", () -> services.element(dialog).close()),
                     Ui.button(
                         "Save settings",
@@ -123,21 +121,21 @@ final class ServicesDemo {
                       .element(audio)
                       .play(() -> status = "playing", reason -> status = "rejected " + reason);
                 }),
-            Ui.button("Pause audio", root.update(() -> services.element(audio).pause())),
+            Ui.button("Pause audio", () -> services.element(audio).pause()),
             Ui.button(
                 "Read media",
-                root.update(() -> {
+                () -> {
                   var media = services.element(audio).media();
                   status =
                       "media paused=" + media.paused() + " advanced=" + (media.currentTime() > 0);
-                })))
+                }))
         .child(owned)
         .children(
             Ui.button(
                 "Remind me in 5 seconds",
-                root.update(() ->
+                () ->
                     services.timeout(
-                        Duration.ofSeconds(5), () -> services.element(confirm).showModal()))),
+                        Duration.ofSeconds(5), () -> services.element(confirm).showModal())),
             latest(
                 "Load greeting",
                 load -> load.fetchText("/greeting.txt", result -> status = formatFetch(result))),
@@ -163,7 +161,7 @@ final class ServicesDemo {
   }
 
   /// A button whose work replaces the request, copy or timer that another one started.
-  private LiveElement latest(String label, Effect work) {
+  private Button latest(String label, Effect work) {
     return Ui.button(label, () -> feedback.get().replace(work));
   }
 

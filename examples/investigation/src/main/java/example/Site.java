@@ -19,12 +19,10 @@ public final class Site implements SiteProject {
     var folder = Boolean.getBoolean("tessera.sources") ? "target/inspection" : "target";
     var entry = GraalWebImage.read(Path.of(folder, "checkout.twi"))
         .withDependency("readings", Asset.file(Checkout.DATA, Path.of("readings.txt")));
-    var sample = new Checkout().fallback(Documents.wasmStart("Load latest readings")
-        .id(Checkout.REFRESH));
     var shell = main(h1("Checkout latency"), p("One reading per minute, in milliseconds."))
         .maxInlineSize(rem(46)).mx(auto()).px(rem(1)).py(rem(2));
     var content = shell.child(Documents.wasmMount(
-        "checkout", "latency", entry, WasmActivation.PRESS, sample));
+        "checkout", "latency", entry, WasmActivation.PRESS, new Checkout().render()));
     return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Checkout latency", content)));
   }
 }

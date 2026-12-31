@@ -155,7 +155,7 @@ private final TimeBrush brush = TimeBrush.svg(plot, (_, row) ->
 // During rendering, place both children inside a positioned wrapper.
 var overview = brush.bind(root, svg, navigation);
 var preview = brush.overlay().bg(accent);
-var range = new TimeControls(root, navigation, n -> n + " s").endpoints("Start", "End");
+var range = new TimeControls(navigation, n -> n + " s").endpoints("Start", "End");
 ```
 
 The [brush example](../examples/live/example/Brush.java) shows the complete mount. Pass a labelled `TagElement` and place the returned `LiveElement` in the layout.
@@ -279,7 +279,7 @@ var overview = new SeriesOverview<>(view, 15, accent, format, series -> {
 
 // During rendering
 panel.child(overview).child(live.watch("feed", host, period, overview::dragging));
-var range = overview.controls(root);
+var range = overview.controls();
 panel.child(range.endpoints("Start", "End"))
     .child(range.preset(button("15 seconds"), 15))
     .child(range.panBuckets(button("Earlier"), -5))
@@ -348,7 +348,7 @@ var services = FacetMenu.of(service, List.of("stock", "payment"));
 // During rendering, with filter held in application state
 var counts = filter.counts(service, requests);
 var menu = services.bind(select(), "All services", counts, () -> filter, next -> filter = next);
-panel.child(LiveElement.of(label("Service ")).child(menu));
+panel.child(label("Service ").child(menu));
 ```
 
 Omit `counts` for plain labels. With counts, the menu includes zeroes for missing options.
@@ -451,8 +451,7 @@ var cursor = live.cursor();
 
 // During render, use view.visible() and the shared cursor for all the plots and rows.
 panel.child(live.watch("feed", panelRef, Duration.ofSeconds(1), brush::dragging));
-panel.child(LiveElement.of(button(view.following() ? "Pause" : "Follow live"))
-    .onClick(root.update(live::toggle)));
+panel.child(button(view.following() ? "Pause" : "Follow live").onClick(live::toggle));
 ```
 
 Bind `panelRef` to a stable element. Omit the last argument if there is no brush. The effect reads the source on entry and on each visible tick. Holding the brush skips reads. Moving the plot cursor with the arrows, Home or End pauses the display so the chosen report cannot expire between keys. Focusing a sample row, navigating the viewport or calling `view.pause()` also removes the timer. Hovering or tabbing onto a plot keeps the feed running. Resuming reads the current window immediately, clears the cursor and keeps application pins separate. The step describes timestamps and the period controls how often the display checks for a change. Keep the same key while those dependencies stay the same.

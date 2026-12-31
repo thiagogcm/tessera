@@ -4,7 +4,6 @@ import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContext;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
@@ -53,20 +52,20 @@ final class LifetimeDemo {
     return BrowserRoot.mount(
         host,
         _ ->
-            LiveElement.of(Elements.nav().ariaLabel("Panel toolbar"))
+            Elements.nav()
+                .ariaLabel("Panel toolbar")
                 .children(Ui.button("Reopen panel", () -> mount(this.host))));
   }
 
   private Content view(LiveContext context, PreferencePanel preferences) {
     var root = context.root();
     var current = generation;
-    return LiveElement.of(
-            Elements.section()
-                .ariaLabel("Panel")
-                .children(
-                    Elements.h2(title.value().isBlank() ? "Panel" : title.value()),
-                    Elements.p(note.value()),
-                    Elements.p().role(Role.STATUS).text("Refreshed " + ticks + " times")))
+    return Elements.section()
+        .ariaLabel("Panel")
+        .children(
+            Elements.h2(title.value().isBlank() ? "Panel" : title.value()),
+            Elements.p(note.value()),
+            Elements.p().role(Role.STATUS).text("Refreshed " + ticks + " times"))
         .child(preferences.view(root))
         .children(
             Live.effect("open", services -> open(root, services, preferences)),
@@ -74,21 +73,20 @@ final class LifetimeDemo {
                 ? Live.effect("refresh-" + current, effect -> refresh(effect, current))
                 : Elements.fragment(),
             preview ? Live.effect("preview", this::loadPreview) : Elements.fragment(),
-            Ui.button("Start auto-refresh", root.update(() -> refreshing = true)),
-            Ui.button("Restart auto-refresh", root.update(() -> generation++)),
-            Ui.button("Stop auto-refresh", root.update(() -> refreshing = false)),
-            Ui.button("Load preview", root.update(() -> preview = true)),
-            Ui.button("Cancel preview", root.update(() -> preview = false)),
+            Ui.button("Start auto-refresh", () -> refreshing = true),
+            Ui.button("Restart auto-refresh", () -> generation++),
+            Ui.button("Stop auto-refresh", () -> refreshing = false),
+            Ui.button("Load preview", () -> preview = true),
+            Ui.button("Cancel preview", () -> preview = false),
             Ui.button("Load report", () -> loadReport(root)),
             Ui.button("Open settings", () -> root.services().element(settings).showModal()),
-            LiveElement.of(
-                    Elements.dialog()
-                        .id(settings)
-                        .ariaLabel("Panel settings")
-                        .child(Elements.h2("Panel settings")))
+            Elements.dialog()
+                .id(settings)
+                .ariaLabel("Panel settings")
+                .child(Elements.h2("Panel settings"))
                 .children(
-                    title.editor(root, root.services().localStorage(), "Across visits"),
-                    note.editor(root, root.services().sessionStorage(), "Only in this tab"),
+                    title.editor(root.services().localStorage(), "Across visits"),
+                    note.editor(root.services().sessionStorage(), "Only in this tab"),
                     Ui.button("Copy settings", () -> copySettings(root.services())),
                     Ui.button("Done", () -> root.services().element(settings).close()),
                     Ui.button("Close panel", root::close)),

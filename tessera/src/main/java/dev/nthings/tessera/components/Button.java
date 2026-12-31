@@ -143,6 +143,13 @@ public final class Button extends BuiltinComponent
     return this;
   }
 
+  /// Runs `action` when the button is pressed in a browser root, as [TagElement#onClick(Runnable)]
+  /// does.
+  public Button onClick(Runnable action) {
+    button.onClick(action);
+    return this;
+  }
+
   /// Binds `ref` to the `<button>` element, so other elements can reference it. The ref binds in
   /// the enclosing id scope, so `ElementRef.scoped("save")` inside an id scope with id `toolbar`
   /// emits `toolbar--save`. Binding several refs aliases them, as [TagElement#id(ElementRef)] does.
@@ -173,9 +180,8 @@ public final class Button extends BuiltinComponent
     return this;
   }
 
-  /// The `<button>` element this configuration renders, built now. Wrapping this button directly in
-  /// `LiveElement.of(...)` calls this method automatically through [TagHost]. Later setters do not
-  /// change the returned element.
+  /// The `<button>` element this configuration renders, built now. Later setters do not change the
+  /// returned element.
   @Override
   public TagElement toTagElement() {
     var element = button.toTagElement();

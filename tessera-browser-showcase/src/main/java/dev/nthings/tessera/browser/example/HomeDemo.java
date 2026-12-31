@@ -6,7 +6,6 @@ import static dev.nthings.tessera.core.Elements.p;
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.LiveContext;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.components.Badge;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Field;
@@ -47,22 +46,21 @@ final class HomeDemo {
 
   private Content view(LiveContext context) {
     var root = context.root();
-    return LiveElement.of(
-            Elements.main()
-                .flex()
-                .flexCol()
-                .gap(Tokens.SPACE_4)
-                .p(Tokens.SPACE_6)
-                .maxInlineSize(CssLength.rem(36))
-                .children(
-                    h1().text("Java in the browser"),
-                    count % 2 == 0
-                        ? Field.of("Name", name).hint("Rendered by shared Java components")
-                        : Field.of("Name", name).error("Enter a name"),
-                    new Counter(count),
-                    badge ? Badge.of("Saved").tone(Tone.SUCCESS) : Elements.empty()))
-        .child(Ui.button("Increment", root.update(() -> count++)))
-        .child(Ui.button("Show badge", root.update(() -> badge = true)))
+    return Elements.main()
+        .flex()
+        .flexCol()
+        .gap(Tokens.SPACE_4)
+        .p(Tokens.SPACE_6)
+        .maxInlineSize(CssLength.rem(36))
+        .children(
+            h1().text("Java in the browser"),
+            count % 2 == 0
+                ? Field.of("Name", name).hint("Rendered by shared Java components")
+                : Field.of("Name", name).error("Enter a name"),
+            new Counter(count),
+            badge ? Badge.of("Saved").tone(Tone.SUCCESS) : Elements.empty())
+        .child(Ui.button("Increment", () -> count++))
+        .child(Ui.button("Show badge", () -> badge = true))
         // A value that changes every frame, declared live so it never produces a new rule.
         .child(
             Elements.div()
@@ -72,7 +70,7 @@ final class HomeDemo {
                 .blockSize(CssLength.px(4))
                 .bg(Tokens.ACCENT_PRIMARY))
         .child(Ui.button("Animate progress", () -> animate(root.services(), 120)))
-        .child(Ui.button(Button.of("Unmount").variant(Variant.OUTLINE), root::close));
+        .child(Button.of("Unmount").variant(Variant.OUTLINE).onClick(root::close));
   }
 
   /// Advances the live meter once per frame for `frames` frames.

@@ -21,17 +21,23 @@ import java.util.Map;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
-/// A host element with live behavior: Java event handlers and controlled form properties. Wrapping
-/// does not change the original element, which stays valid for static pages; the live behavior
-/// belongs to this wrapper. The host keeps its own attributes, styles and children; children added
-/// here follow them.
+/// An element that handles any browser event or controls form properties one by one. A click
+/// handler or a bound value needs no wrapper: see [TagElement#onClick(Runnable)] and
+/// [TagElement#bindValue(String, Consumer)]. Where the element and this wrapper handle one event,
+/// the element's handler runs first, and the options given here apply to both. Wrapping does not
+/// change the original element, which stays valid for static pages; the live behavior belongs to
+/// this wrapper. The host keeps its own attributes, styles and children; children added here follow
+/// them.
 ///
 /// ```java
-/// LiveElement.of(Button.of("Save")).onClick(root.update(this::save));
-/// LiveElement.of(Forms.input("name", InputType.TEXT)).bindValue(name).onValueChange(value -> name = value);
+/// LiveElement.of(Elements.textarea().bindValue(draft, text -> draft = text))
+///     .on(Events.KEYDOWN, event -> submitOnEnter(event));
 /// ```
 public final class LiveElement
     implements Content, ParentElement<LiveElement>, FluentBuilder<LiveElement> {
+
+  private static final EventListener.Key CLICK =
+      EventListener.of(Events.CLICK, _ -> {}, null).key();
 
   private final TagElement host;
   private final Map<EventListener.Key, EventListener> events = new LinkedHashMap<>();
@@ -72,10 +78,12 @@ public final class LiveElement
     return this;
   }
 
-  /// Runs `handler` synchronously when the host is clicked, within the click's user activation, so
-  /// it may open a modal dialog.
-  public LiveElement onClick(Runnable handler) {
-    return on(Events.CLICK, _ -> handler.run());
+  /// Runs `action` when the host is clicked and then renders the root again, as
+  /// [TagElement#onClick(Runnable)] does. To handle a click without a render, use `on(Events.CLICK,
+  /// handler)`.
+  public LiveElement onClick(Runnable action) {
+    host.onClick(action);
+    return this;
   }
 
   /// Binds the current value of a value-editable input, textarea or single select to application
@@ -150,7 +158,29 @@ public final class LiveElement
 
   @Override
   public Element intoElement() {
-    return new LiveTree(capture()).intoElement();
+    return new LiveTree(capture(), this::still).intoElement();
+  }
+
+  /// The host without its handlers. A button that waits for them is disabled, and a bound control
+  /// shows its state.
+  private Content still() {
+    var still = host.copy();
+    if (events.containsKey(CLICK)) {
+      still.onClick(() -> {});
+    }
+    var value = controls.value();
+    if (value != null) {
+      still.initialValue(value);
+    }
+    var checked = controls.checked();
+    if (checked != null) {
+      still.initialChecked(checked);
+    }
+    var selected = controls.selectedValues();
+    if (selected != null) {
+      still.initialSelectedValues(selected);
+    }
+    return still;
   }
 
   Placement.Host<LiveContext, LiveBehavior> capture() {

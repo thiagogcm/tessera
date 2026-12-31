@@ -53,7 +53,8 @@ public final class TabsDemo {
                 section = key;
               }
             });
-    return LiveElement.of(Elements.section().ariaLabel("Tabs"))
+    return Elements.section()
+        .ariaLabel("Tabs")
         // A background sync archives the inbox and adds a spam folder a minute after mounting.
         .child(
             Live.effect(
@@ -80,8 +81,8 @@ public final class TabsDemo {
         .children(
             Elements.p().role(Role.STATUS).text("Requested: " + requested),
             Ui.checkbox("Allow switching", allowSwitching, value -> allowSwitching = value),
-            Ui.button("Restore a removed section", root.update(() -> section = "privacy")),
-            Ui.button("Reset settings", root.update(() -> section = "account")));
+            Ui.button("Restore a removed section", () -> section = "privacy"),
+            Ui.button("Reset settings", () -> section = "account"));
   }
 
   /// The mailbox tabs, browser-owned with Drafts selected first; the static tabs route compiles

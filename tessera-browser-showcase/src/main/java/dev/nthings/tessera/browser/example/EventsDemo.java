@@ -37,9 +37,9 @@ final class EventsDemo {
     // listener stays bound until the reward is offered again.
     var reward =
         LiveElement.of(
-            Elements.button()
-                .onlyIf(!armed, button -> button.boolAttr("disabled"))
-                .text(!armed ? "Preparing reward" : claimed ? "Reward claimed" : "Claim reward"));
+            Elements.button(
+                    !armed ? "Preparing reward" : claimed ? "Reward claimed" : "Claim reward")
+                .onlyIf(!armed, button -> button.boolAttr("disabled")));
     if (armed) {
       reward.on(
           Events.CLICK,
@@ -62,7 +62,8 @@ final class EventsDemo {
                     .attr("width", "100")
                     .attr("height", "50")
                     .attr("fill", "teal"));
-    return LiveElement.of(Elements.section(Elements.h2("Events")).ariaLabel("Events"))
+    return Elements.section(Elements.h2("Events"))
+        .ariaLabel("Events")
         .child(
             LiveElement.of(Elements.div().ariaLabel("Toolbar"))
                 .on(
@@ -77,7 +78,7 @@ final class EventsDemo {
                 .child(Ui.button("Delete", () -> log(root, "deleted"))))
         .children(
             Ui.checkbox("Read-only", readOnly, value -> readOnly = value),
-            LiveElement.of(Elements.label())
+            Elements.label()
                 .child(
                     LiveElement.of(Elements.input(InputType.CHECKBOX))
                         .on(

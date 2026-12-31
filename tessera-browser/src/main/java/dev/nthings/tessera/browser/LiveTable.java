@@ -35,20 +35,23 @@ public final class LiveTable extends BuiltinLiveComponent {
   }
 
   @Override
+  Content still() {
+    return table;
+  }
+
+  @Override
   Content expand(LiveContext context) {
-    var root = context.root();
     return table.sortHeaders((label, next) ->
-        LiveElement.of(
-                Elements.button(label)
-                    .fontInherit()
-                    .textColor(Tokens.TEXT_PRIMARY)
-                    .cursor(Cursor.POINTER)
-                    .bg(CssColor.transparent())
-                    .border(Border.none())
-                    .py(Tokens.SPACE_1)
-                    .px(Tokens.SPACE_2)
-                    .on(State.HOVER, s -> s.underline())
-                    .on(State.FOCUS_VISIBLE, s -> s.focusRing(Tokens.ACCENT_PRIMARY)))
-            .onClick(root.update(() -> onOrder.accept(next))));
+        Elements.button(label)
+            .fontInherit()
+            .textColor(Tokens.TEXT_PRIMARY)
+            .cursor(Cursor.POINTER)
+            .bg(CssColor.transparent())
+            .border(Border.none())
+            .py(Tokens.SPACE_1)
+            .px(Tokens.SPACE_2)
+            .on(State.HOVER, s -> s.underline())
+            .on(State.FOCUS_VISIBLE, s -> s.focusRing(Tokens.ACCENT_PRIMARY))
+            .onClick(() -> onOrder.accept(next)));
   }
 }

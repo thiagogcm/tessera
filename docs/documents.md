@@ -27,6 +27,7 @@ The content expands where it appears, in the ID scope of that place.
 | Emit pre-sanitized HTML verbatim | `Documents.rawHtml(trustedHtml)` |
 | Emit a `<script>` element with trusted source | `Documents.script(type, source)` |
 | Mount a compiled WebAssembly bundle with static fallback | `Documents.wasmMount(id, view, bundle, fallback)`, with a [`WasmActivation`](browser-rendering.md#choose-when-the-application-starts) to delay the download |
+| Show a browser view in its initial state on a page that never starts it | `Documents.still(content)`; see [Show the view before it starts](browser-rendering.md#show-the-view-before-it-starts) |
 
 ### Placement order and trust boundaries
 

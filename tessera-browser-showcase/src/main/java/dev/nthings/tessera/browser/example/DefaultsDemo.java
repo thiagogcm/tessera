@@ -1,9 +1,8 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveContext;
+import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
@@ -15,31 +14,31 @@ import java.util.List;
 /// A browser-owned form declared with portable initial values. The static form route compiles the
 /// same form, so both submit the same data. Each edit is reported to Java, which re-renders the
 /// form around the user's values; replacing the form applies the other set of defaults.
-final class DefaultsDemo implements SharedView {
+final class DefaultsDemo {
   private boolean alternate;
   private int generation;
   private String lastChange = "none";
 
   static BrowserRoot mount(String host) {
-    return BrowserRoot.mount(host, new DefaultsDemo()::view);
+    var demo = new DefaultsDemo();
+    return BrowserRoot.mount(host, _ -> demo.view());
   }
 
-  private Content view(LiveContext context) {
-    var root = context.root();
-    return LiveElement.of(Elements.section().ariaLabel("Defaults"))
+  private Content view() {
+    return Elements.section()
+        .ariaLabel("Defaults")
         .child(Elements.p().role(Role.STATUS).text("Last change: " + lastChange))
         .child(
             Ui.button(
                 "Replace with alternate defaults",
-                root.update(() -> {
+                () -> {
                   alternate = !alternate;
                   generation++;
-                })))
-        .child(live().key("form-" + generation));
+                }))
+        .child(form().key("form-" + generation));
   }
 
-  @Override
-  public Content render(Controls controls) {
+  TagElement form() {
     return Elements.form()
         .ariaLabel("Defaults form")
         .children(
@@ -48,19 +47,16 @@ final class DefaultsDemo implements SharedView {
                 .initialValue("a\r\nb\rc" + (char) 0 + "d"),
             Elements.button().attr("type", "reset").text("Reset browser defaults"),
             reported(
-                controls,
                 "text",
                 Elements.input(InputType.TEXT)
                     .ariaLabel("Default text")
                     .initialValue(alternate ? "Replacement" : "Portable <value>")),
             reported(
-                controls,
                 "notes",
                 Elements.textarea()
                     .ariaLabel("Default notes")
                     .initialValue(alternate ? "Replacement notes" : "\r\nPortable & notes")),
             reported(
-                controls,
                 "check",
                 Elements.input(InputType.CHECKBOX)
                     .ariaLabel("Default check")
@@ -71,7 +67,6 @@ final class DefaultsDemo implements SharedView {
                 .ariaLabel("Default choice")
                 .initialValue(alternate ? "c" : "b"),
             reported(
-                controls,
                 "choices",
                 Ui.options("choices", true)
                     .ariaLabel("Default choices")
@@ -79,9 +74,9 @@ final class DefaultsDemo implements SharedView {
   }
 
   /// `control`, submitted as `name`, whose edits Java hears about without owning its value.
-  private Content reported(Controls controls, String name, TagElement control) {
+  private Content reported(String name, TagElement control) {
     control.attr("name", name);
-    return controls.bind(
+    return Live.when(
         () -> control,
         root ->
             LiveElement.of(control)

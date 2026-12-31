@@ -39,26 +39,25 @@ final class ControlledFormDemo {
 
   private Content view(LiveContext context) {
     var root = context.root();
-    return LiveElement.of(
-            Elements.section()
-                .ariaLabel("Profile")
-                .children(
-                    Elements.h2().text("Profile"),
-                    Elements.p()
-                        .role(Role.STATUS)
-                        .ariaLabel("Preview")
-                        .text(
-                            "Text: "
-                                + text
-                                + "; notes: "
-                                + notes
-                                + "; checked: "
-                                + checked
-                                + "; choice: "
-                                + choice
-                                + "; choices: "
-                                + String.join(",", choices)),
-                    Elements.p().text("Autosaved " + autosaves + " times")))
+    return Elements.section()
+        .ariaLabel("Profile")
+        .children(
+            Elements.h2().text("Profile"),
+            Elements.p()
+                .role(Role.STATUS)
+                .ariaLabel("Preview")
+                .text(
+                    "Text: "
+                        + text
+                        + "; notes: "
+                        + notes
+                        + "; checked: "
+                        + checked
+                        + "; choice: "
+                        + choice
+                        + "; choices: "
+                        + String.join(",", choices)),
+            Elements.p().text("Autosaved " + autosaves + " times"))
         .children(
             Live.effect(
                 "autosave",
@@ -66,7 +65,7 @@ final class ControlledFormDemo {
             Ui.checkbox("Lock form", locked, value -> locked = value),
             Ui.checkbox(
                 "Let the browser own the fields", !controlled, value -> controlled = !value),
-            Ui.button("Clear form", root.update(this::clear)),
+            Ui.button("Clear form", this::clear),
             fields(root));
   }
 
@@ -86,7 +85,8 @@ final class ControlledFormDemo {
                         root.invalidate();
                       }
                     }));
-    return LiveElement.of(Elements.form().ariaLabel("Profile form"))
+    return Elements.form()
+        .ariaLabel("Profile form")
         .children(
             field(
                 root,

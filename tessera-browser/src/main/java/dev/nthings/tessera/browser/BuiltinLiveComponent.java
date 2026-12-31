@@ -8,8 +8,11 @@ abstract class BuiltinLiveComponent implements Content {
 
   abstract Content expand(LiveContext context);
 
+  /// The widget that this one adapts, which works on a page by itself.
+  abstract Content still();
+
   @Override
   public final Element intoElement() {
-    return LiveTree.component(getClass(), this::expand).intoElement();
+    return LiveTree.component(getClass(), this::expand, this::still).intoElement();
   }
 }

@@ -56,24 +56,23 @@ final class WorkerDemo {
                     .bindValue(draft.text())
                     .onValueChange(value -> draft = LatencyInput.read(value)));
     var actions =
-        LiveElement.of(div().flex().flexWrap().gap(px(8)))
+        div()
+            .flex()
+            .flexWrap()
+            .gap(px(8))
             .children(
-                Ui.button(
-                    Button.of("Estimate").onlyIf(invalid, Button::disabled),
-                    root.update(() -> begin(false))),
-                Ui.button(
-                    Button.of("Keep refining")
-                        .variant(Variant.OUTLINE)
-                        .onlyIf(invalid, Button::disabled),
-                    root.update(() -> begin(true))),
-                Ui.button(
-                    Button.of("Cancel")
-                        .variant(Variant.GHOST)
-                        .onlyIf(current == null, Button::disabled),
-                    root.update(() -> {
+                Button.of("Estimate").onlyIf(invalid, Button::disabled).onClick(() -> begin(false)),
+                Button.of("Keep refining")
+                    .variant(Variant.OUTLINE)
+                    .onlyIf(invalid, Button::disabled)
+                    .onClick(() -> begin(true)),
+                Button.of("Cancel")
+                    .variant(Variant.GHOST)
+                    .onlyIf(current == null, Button::disabled)
+                    .onClick(() -> {
                       run = null;
                       status = "Cancelled";
-                    })));
+                    }));
     var input =
         LiveElement.of(
                 div()
@@ -87,16 +86,24 @@ final class WorkerDemo {
             .ifPresent(draft.preview(), LiveElement::child)
             .child(actions);
     var footer =
-        LiveElement.of(div().flex().flexWrap().justifyBetween().itemsCenter().gap(px(8)))
+        div()
+            .flex()
+            .flexWrap()
+            .justifyBetween()
+            .itemsCenter()
+            .gap(px(8))
             .child(Elements.small("Calculations stay in this tab.").textColor(Tokens.TEXT_MUTED))
             .child(
-                Ui.button(
-                    Button.of("Reset sampler").variant(Variant.GHOST),
-                    () -> {
+                Button.of("Reset sampler")
+                    .variant(Variant.GHOST)
+                    .onClick(() -> {
                       root.close();
                       mount(host);
                     }));
-    return LiveElement.of(Elements.section().ariaLabel("Latency sample").grid().gap(px(16)))
+    return Elements.section()
+        .ariaLabel("Latency sample")
+        .grid()
+        .gap(px(16))
         .child(input)
         .child(result())
         .child(

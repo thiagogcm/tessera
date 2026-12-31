@@ -39,12 +39,7 @@ public final class BrowserRoot implements AutoCloseable {
   private ViewSnapshot<LiveBehavior> render(
       String hostId, LiveComponent view, StyleSheet committed) {
     return ViewRenderer.<LiveContext, LiveBehavior>render(
-        view::expand,
-        hostId,
-        committed,
-        base -> new RootContext(base, this),
-        LiveTree::placement,
-        LiveBehavior::validate);
+        view::expand, hostId, committed, new LiveBackend(this));
   }
 
   /// Mounts with [Theme#defaults()].

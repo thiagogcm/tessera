@@ -109,20 +109,16 @@ public final class PublishedWeb implements SiteProject {
                 mount("forms", demo, p("The profile form is loading.")),
                 mount("defaults", demo, p("The defaults form is loading.")),
                 mount("shipping", demo, p("Shipping is loading."))),
-            page("/forms/static", "Static forms", new DefaultsDemo().fallback()),
+            page("/forms/static", "Static forms", Documents.still(new DefaultsDemo().form())),
             page("/lists", "Lists", mount("lists", demo, p("Loading."))),
             page("/lists/static", "Static lists", KeyedListDemo.content()),
-            page("/tables", "Service health", mount("tables", demo, new TableDemo().fallback())),
-            page("/tables/static", "Service health", new TableDemo().fallback()),
+            page("/tables", "Service health", mount("tables", demo, new TableDemo().report())),
+            page("/tables/static", "Service health", Documents.still(new TableDemo().report())),
             page(
                 "/tables/explore",
                 "Service explorer",
                 Documents.wasmMount(
-                    "tables",
-                    "tables",
-                    demo,
-                    WasmActivation.PRESS,
-                    new TableDemo().explorer().fallback()),
+                    "tables", "tables", demo, WasmActivation.PRESS, new TableDemo().explorer()),
                 a("/tables/static/", "Read the static report")),
             page("/tabs", "Tabs", mount("tabs", demo, p("Loading."))),
             page("/tabs/static", "Static tabs", TabsDemo.mailboxes(TabsDemo.MAILBOXES)),
@@ -181,7 +177,7 @@ public final class PublishedWeb implements SiteProject {
                 mount("toolbar", demo, p("Loading.")),
                 mount("lifetime", demo, p("Loading.")),
                 mount("activity", demo, p("Loading."))),
-            page("/handoff", "Handoff", mount("handoff", demo, new HandoffDemo().fallback())))
+            page("/handoff", "Handoff", mount("handoff", demo, new HandoffDemo().render())))
         .withAssets(
             List.of(
                 Asset.text("/greeting.txt", "hello from tessera"),

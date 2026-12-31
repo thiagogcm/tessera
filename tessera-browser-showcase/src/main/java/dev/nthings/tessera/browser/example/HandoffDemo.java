@@ -1,7 +1,7 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.SharedView;
+import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
@@ -19,23 +19,23 @@ import java.util.List;
 /// the fallback keeps their place when the live view replaces it. The note field is left to the
 /// browser and keeps what the reader typed; the bookmark field is bound to application state, which
 /// it shows instead.
-final class HandoffDemo implements SharedView {
+final class HandoffDemo {
   private static final int CHAPTERS = 8;
   private static final String FIRST_BOOKMARK = "Chapter 1";
 
   private String bookmark = FIRST_BOOKMARK;
 
   static BrowserRoot mount(String host) {
-    return BrowserRoot.mount(host, new HandoffDemo().live());
+    var demo = new HandoffDemo();
+    return BrowserRoot.mount(host, _ -> demo.render());
   }
 
-  @Override
-  public Content render(Controls controls) {
+  Content render() {
     return Elements.article()
         .child(note())
-        .child(controls.input(bookmark(), bookmark, value -> bookmark = value))
+        .child(bookmark().bindValue(bookmark, value -> bookmark = value))
         .child(
-            controls.bind(
+            Live.when(
                 () -> Elements.p("Loading the reading tools."),
                 _ ->
                     Elements.aside()

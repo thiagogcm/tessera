@@ -1,9 +1,11 @@
 package dev.nthings.tessera.compiler;
 
 import static dev.nthings.tessera.core.Elements.button;
+import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
+import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.core.Elements.template;
 import static dev.nthings.tessera.core.Elements.textarea;
 import static dev.nthings.tessera.document.Documents.wasmMount;
@@ -15,6 +17,7 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
+import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
@@ -42,8 +45,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
@@ -349,6 +354,37 @@ class WasmPublicationTest {
     assertThat(fallbackIds)
         .contains("notes--intro", "pinned")
         .containsExactlyInAnyOrderElementsOf(Snapshots.render(content, "notes").ids());
+  }
+
+  @Test
+  @DisplayName("a view shows its state without handlers, as a fallback and on a static page")
+  void showsTheInitialStateOfAView() {
+    Supplier<Content> view =
+        () ->
+            section(
+                Button.of("Save").onClick(() -> {}),
+                button("Close"),
+                Forms.input("name", InputType.TEXT).ariaLabel("Name").bindValue("Ada", _ -> {}),
+                Forms.input("news", InputType.CHECKBOX)
+                    .ariaLabel("News")
+                    .bindChecked(true, _ -> {}),
+                Documents.late(_ -> button("Clear").onClick(() -> {})));
+    var page =
+        RenderedPage.of(
+            Compiler.forPage()
+                .compile(
+                    PageDocument.of(
+                        "Profile",
+                        main(
+                            wasmMount("profile", "profile", bundle(), view.get()),
+                            div(Documents.still(view.get())).id(ElementRef.page("static"))))));
+
+    for (var id : List.of("profile", "static")) {
+      var shown = page.elementById(id);
+      assertThat(shown.select("button[disabled]").eachText()).containsExactly("Save", "Clear");
+      assertThat(shown.selectFirst("input[name=name]")).hasAttribute("value", "Ada");
+      assertThat(shown.selectFirst("input[name=news]").hasAttr("checked")).isTrue();
+    }
   }
 
   static Stream<Arguments> misplacedMounts() {

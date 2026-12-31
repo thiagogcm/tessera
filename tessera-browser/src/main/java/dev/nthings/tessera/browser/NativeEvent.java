@@ -8,7 +8,7 @@ import org.graalvm.webimage.api.JSObject;
 /// reads as its default. The element the handler is bound on is the event's current target, which
 /// the browser clears once dispatch ends.
 record NativeEvent(JSObject event)
-    implements BasicEvent,
+    implements BrowserEvent,
         PointerEvent,
         WheelEvent,
         KeyboardEvent,

@@ -249,9 +249,10 @@ LiveElement.of(Elements.div())
 
 - Handlers execute synchronously within native browser dispatch and user activation, so `preventDefault()`, `stopPropagation()`, and gesture-gated operations such as `showModal()` work immediately.
 - Each `Events` key determines which event type the handler receives. The sealed `BrowserEvent`
-  hierarchy includes mouse, pointer, wheel, keyboard, control and motion events. Use
-  `Events.custom(name)` for a `BasicEvent`. An exhaustive switch over `BrowserEvent` must
-  now handle `MotionEvent` or both `AnimationEvent` and `TransitionEvent`.
+  hierarchy includes mouse, pointer, wheel, keyboard, control and motion events. Other events,
+  including those of `Events.custom(name)`, arrive as a plain `BrowserEvent`. Compare `type()` when
+  several event types share a handler. A type pattern matches every event, because one object
+  implements the whole hierarchy.
 - `Events.POINTERDOWN` supplies pointer ID, type, contact size, tilt, pressure and pressed buttons. Match updates by ID and handle `POINTERCANCEL` and `LOSTPOINTERCAPTURE`. Mouse and wheel events share coordinates and modifiers. Wheel deltas use `PIXEL`, `LINE` or `PAGE` units. Preserve browser zoom on Ctrl+wheel.
 
 - `KeyboardEvent.composing()` is `true` for keys that belong to an input method composition, such as the Enter that confirms a candidate. Skip shortcuts while it is `true`.

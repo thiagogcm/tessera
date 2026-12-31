@@ -22,7 +22,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Browser cascade diagnostics")
-class BrowserStylesIT {
+class BrowserStyleReportIT {
   private static BrowserStyleReport report(Page page, String selector, String property) {
     return BrowserStyleReport.from(
         page.locator(selector).evaluate(BrowserStyleReport.script(), property));
@@ -220,7 +220,7 @@ class BrowserStylesIT {
         """;
     var before = page.evaluate(snapshot);
     var report = probe(page, "color");
-    assertThat(report.nodes().stream().limit(3).map(BrowserStylesIT::values))
+    assertThat(report.nodes().stream().limit(3).map(BrowserStyleReportIT::values))
         .containsExactly(List.of(), List.of("teal", "blue"), List.of("green", "teal", "blue"));
     assertThat(report.computed()).isEqualTo("rgb(0, 128, 128)");
     assertThat(page.evaluate(snapshot)).isEqualTo(before);

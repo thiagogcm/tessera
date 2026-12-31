@@ -6,11 +6,9 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.text;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.document.components.Footnotes;
 import dev.nthings.tessera.document.components.TableOfContents;
@@ -35,7 +33,7 @@ class OutlineTest {
   void separatesVisibleTitleFromNavLabel() {
     var install = ElementRef.page("install");
     var page =
-        renderDocumentMain(
+        renderMain(
             TableOfContents.of("Contents"),
             Heading.of(2, "Install", code().text("mvn"), text(" verify"))
                 .id(install)
@@ -64,12 +62,12 @@ class OutlineTest {
   void outlinesOnlyOptedInHeadings() {
     var real = ElementRef.page("real");
     var page =
-        renderDocumentMain(
+        renderMain(
             TableOfContents.of("Contents"),
             h2().text("Toolbar"),
             Card.of("Widget").headingLevel(2),
             Footnotes.of().title("Notes"),
-            DocumentElement.of(p()).child(Footnote.of("A detail.").reference()),
+            p().child(Footnote.of("A detail.").reference()),
             Heading.of(2, "Real").id(real).outline(real),
             Section.of("sec", "Section"));
 
@@ -82,7 +80,7 @@ class OutlineTest {
   @DisplayName("a section keeps its page id inside a component and is outlined under it")
   void keepsPageIdOnTheSection() {
     var page =
-        renderDocumentMain(
+        renderMain(
             TableOfContents.of("Contents"),
             Prose.of(Section.of("install", "Install").child(p().text("Run it."))).scopeId("docs"));
 

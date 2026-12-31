@@ -4,12 +4,11 @@ import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.visualization.LinkedMarks;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.visualization.LinkedSelection;
 import dev.nthings.tessera.visualization.TimeNavigation;
@@ -28,7 +27,7 @@ final class WaterfallDemo {
     selection = links.selection;
   }
 
-  static IntoElement fallback(String host) {
+  static Content fallback(String host) {
     var data = new Checkout(host);
     var panel =
         data.panel()
@@ -44,7 +43,7 @@ final class WaterfallDemo {
     return BrowserRoot.mount(host, new WaterfallDemo(host)::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var marks = new LinkedMarks<>(root, selection);
     var window = navigation.viewport().window();
@@ -79,13 +78,12 @@ final class WaterfallDemo {
                         longest ? "Order by start" : "Longest first",
                         root.update(() -> longest = !longest))))
         .child(
-            Live.compose(at ->
-                checkout.rows(
-                    window,
-                    selected,
-                    selection.highlighted(),
-                    longest,
-                    (key, link) -> at.place(marks.bind(link, key)))))
+            checkout.rows(
+                window,
+                selected,
+                selection.highlighted(),
+                longest,
+                (key, link) -> marks.bind(link, key)))
         .child(inspector)
         .child(Live.effect("selection", services -> links.follow(root, services)));
   }

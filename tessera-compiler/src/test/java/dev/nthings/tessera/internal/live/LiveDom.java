@@ -1,6 +1,6 @@
 package dev.nthings.tessera.internal.live;
 
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.support.RenderedPage;
 import java.util.HashMap;
@@ -24,7 +24,7 @@ final class LiveDom {
   }
 
   /// The compiled page of `content`.
-  static Document page(DocumentContent content) {
+  static Document page(Content content) {
     return RenderedPage.render(content).dom();
   }
 

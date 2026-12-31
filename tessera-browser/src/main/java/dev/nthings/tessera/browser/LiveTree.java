@@ -1,33 +1,28 @@
 package dev.nthings.tessera.browser;
 
+import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.engine.Placement;
 import dev.nthings.tessera.internal.mount.LiveBehavior;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
-/// Live content lowered at the place that authored it, ready for a parent or a browser root. Only
-/// the live builders of this package create one; a custom live builder implements [LiveContent] and
-/// returns the tree of the content it builds.
-public final class LiveTree implements LiveContent {
-  private final Placement<LiveContext, LiveBehavior> node;
+/// Content that only a browser root lowers, as the shared tree carries it.
+record LiveTree(Placement<LiveContext, LiveBehavior> node) implements BackendContent {
 
-  LiveTree(Placement<LiveContext, LiveBehavior> node) {
-    this.node = node;
-  }
-
-  static Placement<LiveContext, LiveBehavior> capture(LiveContent content) {
-    return content.intoLiveTree().node;
+  /// The placement in `content`, or null when it belongs to a document.
+  static @Nullable Placement<LiveContext, LiveBehavior> placement(BackendContent content) {
+    return content instanceof LiveTree(var node) ? node : null;
   }
 
   /// Places a component of class `type` whose body `expand` builds in the root's live context.
-  static LiveTree component(Class<?> type, Function<LiveContext, LiveContent> expand) {
-    return new LiveTree(
-        new Placement.OfComponent<>(
-            type, SourceProvenance.capture(), context -> capture(expand.apply(context))));
+  static LiveTree component(Class<?> type, Function<LiveContext, ? extends Content> expand) {
+    return new LiveTree(new Placement.OfComponent<>(type, SourceProvenance.capture(), expand));
   }
 
   @Override
-  public LiveTree intoLiveTree() {
-    return this;
+  public String describe() {
+    return node.describe();
   }
 }

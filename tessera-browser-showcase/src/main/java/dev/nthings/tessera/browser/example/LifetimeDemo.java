@@ -3,9 +3,9 @@ package dev.nthings.tessera.browser.example;
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
@@ -57,7 +57,7 @@ final class LifetimeDemo {
                 .children(Ui.button("Reopen panel", () -> mount(this.host))));
   }
 
-  private LiveContent view(LiveContext context, PreferencePanel preferences) {
+  private Content view(LiveContext context, PreferencePanel preferences) {
     var root = context.root();
     var current = generation;
     return LiveElement.of(
@@ -72,8 +72,8 @@ final class LifetimeDemo {
             Live.effect("open", services -> open(root, services, preferences)),
             refreshing
                 ? Live.effect("refresh-" + current, effect -> refresh(effect, current))
-                : Live.fragment(),
-            preview ? Live.effect("preview", this::loadPreview) : Live.fragment(),
+                : Elements.fragment(),
+            preview ? Live.effect("preview", this::loadPreview) : Elements.fragment(),
             Ui.button("Start auto-refresh", root.update(() -> refreshing = true)),
             Ui.button("Restart auto-refresh", root.update(() -> generation++)),
             Ui.button("Stop auto-refresh", root.update(() -> refreshing = false)),

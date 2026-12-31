@@ -12,10 +12,10 @@ import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.components.TableColumn;
 import dev.nthings.tessera.components.TableColumns;
 import dev.nthings.tessera.components.TableOrder;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.TableLayout;
 import dev.nthings.tessera.document.Documents;
 import java.util.List;
@@ -76,7 +76,7 @@ final class TableDemo implements SharedView {
   }
 
   @Override
-  public IntoElement render(Controls controls) {
+  public Content render(Controls controls) {
     var rows =
         READINGS.stream()
             .filter(row ->

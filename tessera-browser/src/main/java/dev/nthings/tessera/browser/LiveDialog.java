@@ -3,8 +3,8 @@ package dev.nthings.tessera.browser;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Modal;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.components.WidgetBridge;
@@ -21,7 +21,7 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
     NON_MODAL
   }
 
-  private final IntoElement dialog;
+  private final Content dialog;
   private final Function<String, Button> trigger;
   private @Nullable Mode mode;
   private @Nullable Boolean open;
@@ -29,7 +29,7 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
   private Runnable opening = () -> {};
   private Runnable dismissal = () -> {};
 
-  private LiveDialog(IntoElement dialog, Function<String, Button> trigger) {
+  private LiveDialog(Content dialog, Function<String, Button> trigger) {
     this.dialog = dialog;
     this.trigger = trigger;
   }
@@ -88,7 +88,7 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
   }
 
   @Override
-  LiveContent expand(LiveContext context) {
+  Content expand(LiveContext context) {
     var portable = WidgetBridge.scope(dialog);
     return new WidgetScope(
         portable,

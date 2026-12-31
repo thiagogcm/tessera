@@ -422,7 +422,7 @@ public final class TagElement
   /// Appends `child`. Throws IllegalStateException if this is a void element, which cannot have
   /// children.
   @Override
-  public TagElement child(IntoElement child) {
+  public TagElement child(Content child) {
     var node = child.intoElement();
     data.requireChildren();
     data.children.add(node);

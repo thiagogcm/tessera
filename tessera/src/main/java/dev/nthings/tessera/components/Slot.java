@@ -1,6 +1,6 @@
 package dev.nthings.tessera.components;
 
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 
 /// Supplies portable content inside a component-owned element. Each component exposes the data
 /// available at that position through the type of its slot. The component keeps its host,
@@ -13,5 +13,5 @@ import dev.nthings.tessera.core.IntoElement;
 @FunctionalInterface
 public interface Slot<T> {
   /// Renders the supplied value at this position.
-  IntoElement render(T value);
+  Content render(T value);
 }

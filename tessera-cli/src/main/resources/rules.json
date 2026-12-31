@@ -70,9 +70,14 @@
     "fix": "Match the command to its required host, such as a dialog for a modal command."
   },
   {
-    "code": "foreign-placement",
-    "when": "A place made by `Live.compose` or `Documents.compose` is used outside the layout of that composition",
-    "fix": "Return the placed content inside the same composition that called `place`."
+    "code": "document-only-content",
+    "when": "A browser root holds content that works only in a static page, such as raw HTML or a table of contents",
+    "fix": "Place it in the page around the browser root, or build it from elements."
+  },
+  {
+    "code": "live-outside-root",
+    "when": "A page holds content that works only in a browser root, such as an element with a handler or an effect",
+    "fix": "Return it from the view passed to `BrowserRoot.mount`."
   },
   {
     "code": "image-alt",

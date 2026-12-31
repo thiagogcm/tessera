@@ -2,7 +2,7 @@ package dev.nthings.tessera.document.components;
 
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
+import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.css.CssLength;
@@ -15,7 +15,7 @@ class CodeControlsTest {
     var block = CodeBlock.of("a\r\n\r \n\t<&\"</script>\n").plain().annotate(0, 1, a("/"));
     var expected = "a\n\n \n\t<&\"</script>\n";
     assertThat(block.source()).isEqualTo(expected);
-    var page = renderDocumentMain(CodeControls.of(block).copyButton(), block);
+    var page = renderMain(CodeControls.of(block).copyButton(), block);
     var copy = page.element(".code-header button");
     assertThat(copy).hasAttribute("data-tessera-copy", expected);
     assertThat(page.elements("button")).hasSize(1);
@@ -33,7 +33,7 @@ class CodeControlsTest {
             .scopeStyles(s -> s.part(CodeBlock.TOOLBAR, t -> t.gap(CssLength.px(17))));
     assertThat(block.source()).isEqualTo("a\nb\n \n");
     var controls = CodeControls.of(block).wrapButton().separateToolbar();
-    var page = renderDocumentMain(controls, controls);
+    var page = renderMain(controls, controls);
     assertThat(page.elements("[data-tessera-copy], .code-header")).isEmpty();
     assertThat(page.css()).contains("gap:17px");
     assertThat(page.element(".code-toolbar").className()).doesNotContain("u-");
@@ -50,7 +50,7 @@ class CodeControlsTest {
   @Test
   void noControlsAddsNoScriptOrExtraMarkup() {
     var block = CodeBlock.of("x");
-    var page = renderDocumentMain(CodeControls.of(block));
+    var page = renderMain(CodeControls.of(block));
     assertThat(page.element("code").text()).isEqualTo("x");
     assertThat(page.elements("button,script[type=module]")).isEmpty();
   }

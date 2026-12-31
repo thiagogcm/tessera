@@ -44,6 +44,6 @@ public class WorkerClient {
 
   public static void main(String[] args) {
     // The JVM builds the view. The browser starts its effect after the first commit.
-    new WorkerClient().view().intoLiveTree();
+    new WorkerClient().view().intoElement();
   }
 }

@@ -2,6 +2,7 @@ package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.components.DataTable;
 import dev.nthings.tessera.components.TableOrder;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
@@ -34,22 +35,20 @@ public final class LiveTable extends BuiltinLiveComponent {
   }
 
   @Override
-  LiveContent expand(LiveContext context) {
+  Content expand(LiveContext context) {
     var root = context.root();
-    return Live.compose(at ->
-        table.sortHeaders((label, next) ->
-            at.place(
-                LiveElement.of(
-                        Elements.button(label)
-                            .fontInherit()
-                            .textColor(Tokens.TEXT_PRIMARY)
-                            .cursor(Cursor.POINTER)
-                            .bg(CssColor.transparent())
-                            .border(Border.none())
-                            .py(Tokens.SPACE_1)
-                            .px(Tokens.SPACE_2)
-                            .on(State.HOVER, s -> s.underline())
-                            .on(State.FOCUS_VISIBLE, s -> s.focusRing(Tokens.ACCENT_PRIMARY)))
-                    .onClick(root.update(() -> onOrder.accept(next))))));
+    return table.sortHeaders((label, next) ->
+        LiveElement.of(
+                Elements.button(label)
+                    .fontInherit()
+                    .textColor(Tokens.TEXT_PRIMARY)
+                    .cursor(Cursor.POINTER)
+                    .bg(CssColor.transparent())
+                    .border(Border.none())
+                    .py(Tokens.SPACE_1)
+                    .px(Tokens.SPACE_2)
+                    .on(State.HOVER, s -> s.underline())
+                    .on(State.FOCUS_VISIBLE, s -> s.focusRing(Tokens.ACCENT_PRIMARY)))
+            .onClick(root.update(() -> onOrder.accept(next))));
   }
 }

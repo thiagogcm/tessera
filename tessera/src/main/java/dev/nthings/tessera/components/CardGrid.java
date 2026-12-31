@@ -1,8 +1,8 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -11,9 +11,9 @@ import dev.nthings.tessera.css.Tokens;
 import java.util.ArrayList;
 import java.util.List;
 
-/// Responsive grid of [Card]s, created with [#of(CssLength, IntoElement...)]. It fits as many
-/// columns as are at least the minimum card width. Cards in the same row align their media, header,
-/// body, and footer regions, so their footers line up.
+/// Responsive grid of [Card]s, created with [#of(CssLength, Content...)]. It fits as many columns
+/// as are at least the minimum card width. Cards in the same row align their media, header, body,
+/// and footer regions, so their footers line up.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `card-grid-<n>`.
 public final class CardGrid extends BuiltinScope<CardGrid> implements ParentElement<CardGrid> {
@@ -28,7 +28,7 @@ public final class CardGrid extends BuiltinScope<CardGrid> implements ParentElem
 
   /// Creates a grid of `cards` whose columns are at least `minCardWidth` wide. Add more cards as
   /// children.
-  public static CardGrid of(CssLength minCardWidth, IntoElement... cards) {
+  public static CardGrid of(CssLength minCardWidth, Content... cards) {
     return new CardGrid(minCardWidth).children(cards);
   }
 
@@ -38,7 +38,7 @@ public final class CardGrid extends BuiltinScope<CardGrid> implements ParentElem
   }
 
   @Override
-  public CardGrid child(IntoElement child) {
+  public CardGrid child(Content child) {
     cards.add(child.intoElement());
     return this;
   }

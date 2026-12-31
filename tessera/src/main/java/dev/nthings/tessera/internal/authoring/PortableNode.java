@@ -15,8 +15,8 @@ public sealed interface PortableNode {
 
   record Text(String content) implements PortableNode {}
 
-  /// The place a [Composition] fills with content of its own family, found by `identity`.
-  record Place(Object identity) implements PortableNode {}
+  /// Content that only one backend lowers, such as raw HTML or an element with Java handlers.
+  record BackendPlacement(BackendContent content) implements PortableNode {}
 
   record Keyed(String key, Element content) implements PortableNode {
     public Keyed {

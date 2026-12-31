@@ -1,14 +1,13 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.browser.event.Events;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import java.util.List;
@@ -25,7 +24,7 @@ final class DefaultsDemo implements SharedView {
     return BrowserRoot.mount(host, new DefaultsDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     return LiveElement.of(Elements.section().ariaLabel("Defaults"))
         .child(Elements.p().role(Role.STATUS).text("Last change: " + lastChange))
@@ -40,7 +39,7 @@ final class DefaultsDemo implements SharedView {
   }
 
   @Override
-  public IntoElement render(Controls controls) {
+  public Content render(Controls controls) {
     return Elements.form()
         .ariaLabel("Defaults form")
         .children(
@@ -80,7 +79,7 @@ final class DefaultsDemo implements SharedView {
   }
 
   /// `control`, submitted as `name`, whose edits Java hears about without owning its value.
-  private IntoElement reported(Controls controls, String name, TagElement control) {
+  private Content reported(Controls controls, String name, TagElement control) {
     control.attr("name", name);
     return controls.bind(
         () -> control,

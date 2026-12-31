@@ -5,13 +5,12 @@ import static dev.nthings.tessera.browser.example.ServiceStyle.linkButton;
 import static dev.nthings.tessera.core.Elements.*;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
 import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.core.AriaPopup;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -24,14 +23,14 @@ final class ServiceSamples {
   private final ServiceInspector inspector;
   private boolean expanded;
   private @Nullable ServiceChart rendered;
-  private @Nullable LiveContent rows;
+  private @Nullable Content rows;
 
   ServiceSamples(LiveSeries<Report> live, ServiceInspector inspector) {
     this.live = live;
     this.inspector = inspector;
   }
 
-  LiveContent render(BrowserRoot root, ServiceChart chart) {
+  Content render(BrowserRoot root, ServiceChart chart) {
     var details =
         LiveElement.of(chart.observations().id(disclosure))
             .on(
@@ -55,29 +54,26 @@ final class ServiceSamples {
     return details.child(rows);
   }
 
-  private LiveContent table(BrowserRoot root, ServiceChart chart) {
+  private Content table(BrowserRoot root, ServiceChart chart) {
     var buttons = live.cursor().rows(root);
     var hint = ElementRef.scoped("sample-keys");
-    return Live.compose(at ->
-        fragment(
-            small(
-                    "Use Up and Down to move through reported seconds, Home and End to jump to the first or last row, and Enter to inspect.")
-                .id(hint),
-            chart.samples(
-                Optional.of(hint),
-                sample -> {
-                  long time = sample.time();
-                  var pair = sample.value();
-                  var report = pair.current().or(pair::reference).orElseThrow();
-                  var button =
-                      linkButton(text(clock(time)))
-                          .ariaHasPopup(AriaPopup.DIALOG)
-                          .ariaLabel(
-                              (pair.current().isPresent()
-                                      ? "Inspect "
-                                      : "Inspect previous period for ")
-                                  + chart.reading(sample));
-                  return at.place(buttons.button(time, button, () -> inspector.open(report)));
-                })));
+    return fragment(
+        small(
+                "Use Up and Down to move through reported seconds, Home and End to jump to the first or last row, and Enter to inspect.")
+            .id(hint),
+        chart.samples(
+            Optional.of(hint),
+            sample -> {
+              long time = sample.time();
+              var pair = sample.value();
+              var report = pair.current().or(pair::reference).orElseThrow();
+              var button =
+                  linkButton(text(clock(time)))
+                      .ariaHasPopup(AriaPopup.DIALOG)
+                      .ariaLabel(
+                          (pair.current().isPresent() ? "Inspect " : "Inspect previous period for ")
+                              + chart.reading(sample));
+              return buttons.button(time, button, () -> inspector.open(report));
+            }));
   }
 }

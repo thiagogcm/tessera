@@ -5,10 +5,10 @@ import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Effect;
 import dev.nthings.tessera.browser.FetchResult;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.components.Modal;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
@@ -46,7 +46,7 @@ final class ServicesDemo {
     return BrowserRoot.mount(host, new ServicesDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var services = root.services();
     var owned =

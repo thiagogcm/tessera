@@ -3,10 +3,10 @@ package dev.nthings.tessera.components;
 import dev.nthings.tessera.components.TableGrid.Anchor;
 import dev.nthings.tessera.components.TableGrid.Kind;
 import dev.nthings.tessera.core.AriaSort;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -70,8 +70,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
   /// application. A static site can return a link to a published order. In the browser, use
   /// `LiveTable.of(table, onOrder)` for native buttons and an automatic render after activation.
   /// The original table remains usable without controls.
-  public IntoElement sortHeaders(
-      BiFunction<IntoElement, TableOrder, ? extends IntoElement> control) {
+  public Content sortHeaders(BiFunction<Content, TableOrder, ? extends Content> control) {
     if (sortKeys.isEmpty()) {
       throw new IllegalStateException(
           "No sortable columns. Use TableColumn.sortable on a TableColumns table");
@@ -123,7 +122,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
   /// Makes flat body rows into cards below `width`. Requires one head row of column headers, no
   /// spans, and only data or row-header cells in body groups. Other grids throw
   /// IllegalArgumentException. Rich headers supply their card label through
-  /// [TableGrid#columnHeader(String, IntoElement)].
+  /// [TableGrid#columnHeader(String, Content)].
   public DataTable stackBelow(CssLength width) {
     if (!grid.supportsCards()) {
       throw new IllegalArgumentException(

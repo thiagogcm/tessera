@@ -1,7 +1,5 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.div;
-
 import dev.nthings.tessera.components.Breadcrumbs;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.CodeBlock;
@@ -19,11 +17,6 @@ class Rejected {
   // try LiveElement.of(button).onClick(handler) for Java events. See tessera api Button.onClick
   void liveActionOnPortableButton() {
     Button.of("Save").onClick(() -> {});
-  }
-
-  // try DocumentElement.of(div(), outline) for document children. See tessera api outline
-  void wrongParent() {
-    div().child(TableOfContents.of("Contents"));
   }
 
   // try ContentTabs.TAB.styles(t -> t.underline()) to keep the owner. See tessera api metric

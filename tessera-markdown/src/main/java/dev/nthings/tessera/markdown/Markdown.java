@@ -2,7 +2,7 @@ package dev.nthings.tessera.markdown;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.components.CodeBlock;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -65,8 +65,8 @@ public final class Markdown {
 
   /// The options of one [Markdown], assigned only before the value that holds them exists.
   static final class Settings {
-    Map<String, Function<Fence, ? extends DocumentContent>> fences = Map.of();
-    Function<Fence, ? extends DocumentContent> code = Markdown::codeBlock;
+    Map<String, Function<Fence, ? extends Content>> fences = Map.of();
+    Function<Fence, ? extends Content> code = Markdown::codeBlock;
     UnaryOperator<String> urlResolver = UnaryOperator.identity();
     boolean permalinks;
     boolean smartPunctuation;
@@ -110,7 +110,7 @@ public final class Markdown {
   /// against the first word of the info string, ignoring case. A later renderer for the same
   /// language replaces the earlier one. Throws IllegalArgumentException if `language` is blank.
   @CheckReturnValue
-  public Markdown withFence(String language, Function<Fence, ? extends DocumentContent> renderer) {
+  public Markdown withFence(String language, Function<Fence, ? extends Content> renderer) {
     if (language.isBlank()) {
       throw new IllegalArgumentException("Fence language cannot be blank");
     }
@@ -124,7 +124,7 @@ public final class Markdown {
   /// or to add a copy button. An indented block has an empty language. Renderers set with
   /// [#withFence(String, Function)] still come first.
   @CheckReturnValue
-  public Markdown withCode(Function<Fence, ? extends DocumentContent> renderer) {
+  public Markdown withCode(Function<Fence, ? extends Content> renderer) {
     return with(s -> s.code = renderer);
   }
 

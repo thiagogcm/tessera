@@ -18,8 +18,8 @@ import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.TableGrid;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.TextWrap;
@@ -48,7 +48,7 @@ final class OverviewPage {
   }
 
   private static Element content(List<Page> areas) {
-    var cards = new ArrayList<IntoElement>();
+    var cards = new ArrayList<Content>();
     for (var target : areas) {
       var card =
           Card.of(target.navLabel())

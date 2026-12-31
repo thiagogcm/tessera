@@ -8,14 +8,13 @@ import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.page.PageDocument;
 
 public class Outline {
   public static void main(String[] args) {
     var body =
-        DocumentElement.of(Elements.main(h1("Guide")))
+        Elements.main(h1("Guide"))
             .child(
                 TableOfContents.of("On this page")
                     .initiallyCollapsed()

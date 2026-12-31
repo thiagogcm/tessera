@@ -1,9 +1,9 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Native HTML heading, `h1` through `h6`, with phrasing content and an optional document-outline
 /// entry. Create one with [#of(int, String)] when the visible text and the navigation label are the
-/// same plain string, or [#of(int, String, IntoElement...)] when the visible title is rich and the
+/// same plain string, or [#of(int, String, Content...)] when the visible title is rich and the
 /// table of contents needs a separate plain label. Levels outside 1 through 6 throw
 /// IllegalArgumentException. This primitive does not represent heading levels above 6.
 ///
@@ -54,7 +54,7 @@ public final class Heading extends BuiltinComponent
 
   /// A level-`level` heading. `label` is the plain navigation label. `content` is the visible
   /// phrasing and is not copied into the outline.
-  public static Heading of(int level, String label, IntoElement... content) {
+  public static Heading of(int level, String label, Content... content) {
     return new Heading(level, label).children(content);
   }
 
@@ -105,13 +105,13 @@ public final class Heading extends BuiltinComponent
   }
 
   @Override
-  public Heading child(IntoElement child) {
+  public Heading child(Content child) {
     heading.child(child);
     return this;
   }
 
   @Override
-  IntoElement expand(ViewContext context) {
+  Content expand(ViewContext context) {
     var tag = heading.toTagElement();
     if (anchor != null) {
       tag.id(anchor);

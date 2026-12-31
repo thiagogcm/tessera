@@ -3,11 +3,10 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.document.Documents.deferred;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import java.util.stream.Stream;
 import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.DisplayName;
@@ -38,8 +37,8 @@ class DialogTest {
   @ParameterizedTest
   @MethodSource("dialogs")
   @DisplayName("its trigger opens a dialog named by its title, which its close button closes")
-  void triggerAndCloseTargetTheDialog(IntoElement dialog, Button trigger) {
-    var page = renderDocumentMain(trigger, deferred(dialog, 10));
+  void triggerAndCloseTargetTheDialog(Content dialog, Button trigger) {
+    var page = renderMain(trigger, deferred(dialog, 10));
 
     var open = page.element("main button");
     assertThat(open).hasText("Deploy").hasAttribute("command", "show-modal");
@@ -63,7 +62,7 @@ class DialogTest {
   @ParameterizedTest
   @MethodSource("openedDialogs")
   @DisplayName("an opened dialog is open on load")
-  void openedDialogIsOpen(IntoElement dialog) {
+  void openedDialogIsOpen(Content dialog) {
     var shown = renderMain(dialog).element("dialog");
 
     assertThat(shown).hasAttribute("open");

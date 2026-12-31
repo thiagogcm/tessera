@@ -3,13 +3,13 @@ package example;
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.components.Button;
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 
 public class Counter implements SharedView {
   private int count;
 
   @Override
-  public IntoElement render(Controls controls) {
+  public Content render(Controls controls) {
     return controls.button(Button.of("Count: " + count), () -> count++);
   }
 

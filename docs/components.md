@@ -13,7 +13,7 @@ var content =
     Elements.main(Elements.h1("Build status"), Elements.p("All checks passed."));
 ```
 
-Element builders, portable components, and scopes all implement `IntoElement`, so you can pass them directly to any parent. Use `Elements.fragment(...)` to group siblings without emitting a wrapper tag:
+Use `Elements.fragment(...)` to group siblings without emitting a wrapper tag:
 
 ```java
 Elements.ul(Elements.fragment(Elements.li("One"), Elements.li("Two")));
@@ -28,19 +28,38 @@ Special tags and namespaces follow strict validation rules:
 - **Line icons**: `Icon.stroked(size, shapes...)` builds a Lucide-style icon on a 24-unit grid, stroked in `currentColor` and hidden from assistive technology, from `Icon.path`, `circle`, `ellipse`, `line`, `rect`, `polyline`, and `polygon`. Pass a Lucide icon's shapes to define your own set. Name an icon that carries meaning with `.ariaHidden(false).role(Role.IMG).ariaLabel(...)`.
 - **Script safety**: Portable builders have no `<script>` factory, reject inline event handlers (`on*`) and `srcdoc` attributes in any letter case, and report `javascript:` URLs as `script-url`.
 
+### Place any content in any parent
+
+Elements, components, scopes, [document content](documents.md) and [live content](browser-rendering.md) are all `Content`. Pass any of them to any element or component, without an adapter:
+
+```java
+Callout.of(Callout.Kind.NOTE, Footnote.of("Tested on Linux.").reference());
+Card.of("Order").actions(LiveElement.of(Button.of("Cancel")).onClick(cancel));
+```
+
+Where content can run is checked when the page or browser root is built:
+
+| Content | Static page | Browser root |
+| --- | --- | --- |
+| Elements, `Component`, `Scope`, and the built-in components of this guide | Yes | Yes |
+| `Documents`, `DocumentComponent`, `DocumentScope`, and `document.components` | Yes | Reports [`document-only-content`](rules.md#document-only-content) |
+| `LiveElement`, `LiveComponent`, `LiveScope`, `Live.effect`, and live adapters | Reports [`live-outside-root`](rules.md#live-outside-root) | Yes |
+
+A value passed to a parent is read when the page or root is built, so later edits to an element still show. Use `copy()` to keep a version apart from later edits, as in the [capture example](../examples/static/example/Capture.java).
+
 ## Choose a component contract
 
-Content in Tessera belongs to three compile-time placement families: portable, document, and live. Portable builders accept only `IntoElement`, which guarantees that portable components remain valid in both backends.
+A contract decides which context a component receives and where the component can run. Whatever the contract, its [content goes into any parent](#place-any-content-in-any-parent).
 
 | Contract | Package | Context | Expansion result | Purpose |
 | --- | --- | --- | --- | --- |
-| `Component` | `core` | `ViewContext` | Any `IntoElement` | Portable composition in the caller's identity scope |
+| `Component` | `core` | `ViewContext` | Any `Content` | Portable composition in the caller's identity scope |
 | `Scope` | `core` | `ViewContext` | One `TagElement` host | Portable component with its own CSS scope and identity namespace |
 | `ScopedComponent<C>` | `components` | `ViewContext` | One `TagElement` host | Fluent portable builder with typed defaults and caller overrides |
-| `DocumentComponent` | `document` | `DocumentContext` | `DocumentContent` | Static document assembly; see [Documents](documents.md) |
-| `DocumentScope` | `document` | `DocumentContext` | One `DocumentElement` host | Scoped component holding document content |
-| `LiveComponent` | `browser` | `LiveContext` | `LiveContent` | Browser view with live handlers, bindings, or effects; see [Browser rendering](browser-rendering.md) |
-| `LiveScope` | `browser` | `LiveContext` | One `LiveElement` host | Scoped browser component holding live content |
+| `DocumentComponent` | `document` | `DocumentContext` | Any `Content` | Static document assembly; see [Documents](documents.md) |
+| `DocumentScope` | `document` | `DocumentContext` | One `TagElement` host | Scoped component for static document assembly |
+| `LiveComponent` | `browser` | `LiveContext` | Any `Content` | Browser view with live handlers, bindings, or effects; see [Browser rendering](browser-rendering.md) |
+| `LiveScope` | `browser` | `LiveContext` | One `LiveElement` host | Scoped browser component with a live host |
 
 A `Component` can be a concise lambda:
 
@@ -98,7 +117,7 @@ Built-in portable components are final classes with static factories for require
 | Data and cards | `DataTable`, `TableColumn`, `TableColumns`, `TableOrder`, `TableGrid`, `Card`, `CardGrid` |
 | Layout and disclosure | `Grid`, `Image`, [`Picture`](sites.md#change-composition-with-the-viewport), `Lists`, `DescriptionList`, `StepList`, `Accordion`, `ContentTabs`, `Carousel` |
 
-Document-only components (`CodeControls`, `DocLayout`, `DocumentSection`, `Footnote`, `Footnotes`, `HeroImage`, `SocialMeta`, `TableOfContents`) live in `dev.nthings.tessera.document.components` and are covered in [Documents](documents.md).
+Document-only components (`CodeControls`, `DocLayout`, `Footnote`, `Footnotes`, `HeroImage`, `SocialMeta`, `TableOfContents`) live in `dev.nthings.tessera.document.components` and are covered in [Documents](documents.md).
 
 `CodeBlock.language(name)` labels the block and colors its syntax for Java, JavaScript, TypeScript, JSON, CSS, HTML and XML, shell, YAML, Python, and SQL. The lexer runs at compile time, so the page ships colored `<span>` elements and no script; other languages stay plain. `plain()` leaves out the line numbers and the language label for a short sample, and `wrapped()` breaks long lines instead of scrolling them.
 
@@ -421,9 +440,9 @@ var close =
 
 For a decorative icon before the visible label, use `tab(key, label, icon, content)` or `disabledTab(key, label, icon, content)`. The icon must be non-interactive. The text label names both the tab and its panel.
 
-Buttons are portable and carry no Java event handlers. Wrap a configured button directly in `LiveElement.of(button)` or `DocumentElement.of(button)`. For example, disable a trigger before wrapping it. Calling `disabled()` later only affects future conversions.
+Buttons are portable and carry no Java event handlers. Wrap a configured button in `LiveElement.of(button)` to add one. For example, disable a trigger before wrapping it. Calling `disabled()` later only affects future conversions.
 
-`TagElement`, `Button`, `Image` and `Picture` all implement `TagHost`. Each call to `toTagElement()` produces an independently editable tag with the current settings. Both wrappers call it once. The [capture example](../examples/static/example/Capture.java) shows which edits carry through to a wrapper.
+`TagElement`, `Button`, `Image` and `Picture` all implement `TagHost`. Each call to `toTagElement()` produces an independently editable tag with the current settings. `LiveElement.of` calls it once.
 
 ## Link elements with identity references
 

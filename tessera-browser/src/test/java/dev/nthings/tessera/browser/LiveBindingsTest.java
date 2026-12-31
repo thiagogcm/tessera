@@ -8,9 +8,9 @@ import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Select;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.engine.LinkedNode;
@@ -18,7 +18,6 @@ import dev.nthings.tessera.internal.live.ViewException;
 import dev.nthings.tessera.internal.live.ViewRenderer;
 import dev.nthings.tessera.internal.live.ViewSnapshot;
 import dev.nthings.tessera.internal.mount.LiveBehavior;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -31,17 +30,18 @@ import org.junit.jupiter.params.provider.MethodSource;
 class LiveBindingsTest {
 
   /// Renders `content` as a mounted view with page-level ids, outside a browser.
-  private static ViewSnapshot<LiveBehavior> render(LiveContent content) {
+  private static ViewSnapshot<LiveBehavior> render(Content content) {
     return ViewRenderer.<LiveContext, LiveBehavior>render(
-        _ -> LiveTree.capture(content),
+        _ -> content,
         "",
         new StyleSheet(),
         base -> new RootContext(base, null),
+        LiveTree::placement,
         LiveBehavior::validate);
   }
 
   /// The rules a render of `content` reports; fails if it renders.
-  private static List<String> rules(LiveContent content) {
+  private static List<String> rules(Content content) {
     try {
       render(content);
     } catch (ViewException failure) {
@@ -154,13 +154,7 @@ class LiveBindingsTest {
   void composesLiveContent() {
     var clicked = LiveElement.of(Button.of("Cancel")).onClick(() -> {});
     var content =
-        Live.compose(at ->
-            Card.of("Order")
-                .scopeId("order")
-                .body(
-                    at.place(
-                        Live.compose(
-                            inner -> div().children(inner.place(clicked), Elements.p("Open"))))));
+        Card.of("Order").scopeId("order").body(div().children(clicked, Elements.p("Open")));
 
     var clickable =
         tags(content).filter(tag -> !LiveBehavior.bindings(tag).events().isEmpty()).toList();
@@ -168,20 +162,7 @@ class LiveBindingsTest {
     assertThat(clickable.getFirst().tag().tagName()).isEqualTo("button");
   }
 
-  private static Stream<LinkedNode.Tag<LiveBehavior>> tags(LiveContent content) {
+  private static Stream<LinkedNode.Tag<LiveBehavior>> tags(Content content) {
     return render(content).roots().stream().flatMap(LinkedNode::tags);
-  }
-
-  @Test
-  @DisplayName("a place used in a later composition is reported")
-  void reportsForeignPlacement() {
-    var leaked = new ArrayList<IntoElement>();
-    Live.compose(at -> {
-      leaked.add(at.place(LiveContent.of(div())));
-      return div();
-    });
-
-    assertThat(rules(Live.compose(_ -> div().child(leaked.getFirst()))))
-        .containsExactly("foreign-placement");
   }
 }

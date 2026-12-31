@@ -9,10 +9,10 @@ import static dev.nthings.tessera.core.Elements.span;
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ClosedBy;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -108,7 +108,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   private @Nullable Slot<Result> resultSlot;
   private @Nullable Slot<String> triggerSlot;
   private @Nullable Slot<String> emptySlot;
-  private @Nullable IntoElement footerContent;
+  private @Nullable Content footerContent;
 
   /// Replaces the inside of each authored result link. The title, description and badge remain its
   /// accessible name, including those the slot omits. Results fetched from an index use the browser
@@ -131,7 +131,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   /// Replaces the keyboard hints at the bottom of the palette.
-  public SearchPalette footerContent(IntoElement content) {
+  public SearchPalette footerContent(Content content) {
     footerContent = content;
     return this;
   }
@@ -278,7 +278,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
       return opener(
           Button.of(triggerLabel, triggerSlot).tone(Tone.NEUTRAL).variant(Variant.OUTLINE));
     }
-    var content = new ArrayList<IntoElement>();
+    var content = new ArrayList<Content>();
     content.add(Icons.search());
     content.add(span().text(triggerLabel));
     if (!shortcuts.isEmpty()) {
@@ -294,7 +294,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
       content.add(hint.ariaHidden(true));
     }
     return opener(
-            Button.showing(content.toArray(IntoElement[]::new))
+            Button.showing(content.toArray(Content[]::new))
                 .tone(Tone.NEUTRAL)
                 .variant(Variant.OUTLINE))
         .justifyStart()

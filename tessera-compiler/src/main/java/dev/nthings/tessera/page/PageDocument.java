@@ -1,15 +1,15 @@
 package dev.nthings.tessera.page;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import java.util.Locale;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// An HTML document to compile with [Compiler][dev.nthings.tessera.compiler.Compiler]: its BCP 47
 /// `lang` [Locale], its `<title>`, the content of its `<body>`, and its page metadata. Create one
-/// with [#of(String, DocumentContent)] (defaulting to [Locale#ENGLISH]) and refine it with the
-/// `with` methods, each of which returns a new document.
+/// with [#of(String, Content)] (defaulting to [Locale#ENGLISH]) and refine it with the `with`
+/// methods, each of which returns a new document.
 ///
 /// - [#withLang(Locale)] sets `<html lang>`.
 /// - [#withDescription(String)] emits `<meta name="description">` and feeds `search-index.json` and
@@ -23,16 +23,12 @@ import org.jspecify.annotations.Nullable;
 public final class PageDocument {
   private final Locale lang;
   private final String title;
-  private final DocumentContent bodyRoot;
+  private final Content bodyRoot;
   private final @Nullable String description;
   private final SeoMetadata seo;
 
   private PageDocument(
-      Locale lang,
-      String title,
-      DocumentContent bodyRoot,
-      @Nullable String description,
-      SeoMetadata seo) {
+      Locale lang, String title, Content bodyRoot, @Nullable String description, SeoMetadata seo) {
     if (lang.toLanguageTag().equals("und")) {
       throw new IllegalArgumentException("Document language locale must specify a language");
     }
@@ -47,7 +43,7 @@ public final class PageDocument {
   }
 
   /// Creates an English document whose body is `bodyRoot`.
-  public static PageDocument of(String title, DocumentContent bodyRoot) {
+  public static PageDocument of(String title, Content bodyRoot) {
     return new PageDocument(Locale.ENGLISH, title, bodyRoot, null, SeoMetadata.defaults());
   }
 
@@ -80,7 +76,7 @@ public final class PageDocument {
     return title;
   }
 
-  public DocumentContent bodyRoot() {
+  public Content bodyRoot() {
     return bodyRoot;
   }
 

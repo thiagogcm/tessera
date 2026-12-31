@@ -1,8 +1,8 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridTrack;
@@ -39,13 +39,13 @@ public final class DescriptionList extends BuiltinComponent
   }
 
   /// Adds `term` described by `description`, which may contain markup.
-  public DescriptionList term(String term, IntoElement description) {
+  public DescriptionList term(String term, Content description) {
     terms.add(new Term(term, description.intoElement()));
     return this;
   }
 
   @Override
-  IntoElement expand(ViewContext context) {
+  Content expand(ViewContext context) {
     var dl =
         Elements.dl()
             .grid()

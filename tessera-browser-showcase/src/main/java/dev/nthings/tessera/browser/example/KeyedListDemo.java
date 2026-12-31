@@ -3,7 +3,6 @@ package dev.nthings.tessera.browser.example;
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveComponent;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.event.Events;
@@ -13,11 +12,11 @@ import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.Component;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -48,7 +47,7 @@ public final class KeyedListDemo {
     return BrowserRoot.mount(host, new KeyedListDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var actions = new Actions(root, revision);
     return LiveElement.of(
@@ -73,7 +72,7 @@ public final class KeyedListDemo {
                     services ->
                         services.interval(
                             Duration.ofMinutes(1), () -> keys.addFirst("item-" + nextKey++)))
-                : Live.fragment())
+                : Elements.fragment())
         .child(
             LiveElement.of(Elements.div().flex().gap(Tokens.SPACE_2))
                 .children(
@@ -138,11 +137,11 @@ public final class KeyedListDemo {
     return section.child(details());
   }
 
-  private static LiveContent content(
+  private static Content content(
       List<String> keys, boolean details, boolean alternate, Actions actions) {
     var section = LiveElement.of(section());
     for (var key : keys) {
-      LiveContent row =
+      Content row =
           alternate && key.equals("b")
               ? new LiveReplacementEntry(key, actions)
               : new LiveEntry(key, actions);
@@ -176,7 +175,7 @@ public final class KeyedListDemo {
 
   private record Entry(String key) implements Component {
     @Override
-    public IntoElement expand(ViewContext context) {
+    public Content expand(ViewContext context) {
       var parts = new RowParts(key, "Description");
       return Elements.fragment()
           .children(parts.label(), parts.input(), parts.hint(), Button.of("Choose " + key));
@@ -185,24 +184,24 @@ public final class KeyedListDemo {
 
   private record LiveEntry(String key, Actions actions) implements LiveComponent {
     @Override
-    public LiveContent expand(LiveContext context) {
+    public Content expand(LiveContext context) {
       return row(new RowParts(key, "Description"), actions);
     }
   }
 
   private record LiveReplacementEntry(String key, Actions actions) implements LiveComponent {
     @Override
-    public LiveContent expand(LiveContext context) {
+    public Content expand(LiveContext context) {
       return row(new RowParts(key, "Replacement"), actions);
     }
   }
 
-  private static LiveContent row(RowParts parts, Actions actions) {
+  private static Content row(RowParts parts, Actions actions) {
     var key = parts.key();
-    return Live.fragment(
-        LiveContent.of(parts.label()),
+    return Elements.fragment(
+        parts.label(),
         LiveElement.of(parts.input()).on(Events.KEYDOWN, event -> actions.keydown(key, event)),
-        LiveContent.of(parts.hint()),
+        parts.hint(),
         Ui.button("Choose " + key, () -> actions.choose(key)));
   }
 

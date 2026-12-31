@@ -5,7 +5,6 @@ import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.SiteProject;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.page.PageDocument;
@@ -24,7 +23,7 @@ public final class Site implements SiteProject {
         .id(Checkout.REFRESH));
     var shell = main(h1("Checkout latency"), p("One reading per minute, in milliseconds."))
         .maxInlineSize(rem(46)).mx(auto()).px(rem(1)).py(rem(2));
-    var content = DocumentElement.of(shell).child(Documents.wasmMount(
+    var content = shell.child(Documents.wasmMount(
         "checkout", "latency", entry, WasmActivation.PRESS, sample));
     return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Checkout latency", content)));
   }

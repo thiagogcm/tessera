@@ -2,11 +2,11 @@ package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveSearchPalette;
 import dev.nthings.tessera.components.SearchPalette;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import java.time.Duration;
@@ -20,7 +20,7 @@ final class SearchDemo {
     return BrowserRoot.mount(host, new SearchDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var palette =
         SearchPalette.of()
             .triggerLabel("Find pages")

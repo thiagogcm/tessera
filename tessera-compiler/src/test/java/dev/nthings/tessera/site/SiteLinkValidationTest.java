@@ -17,9 +17,9 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Card;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Background;
 import dev.nthings.tessera.css.CssColor;
@@ -114,7 +114,7 @@ class SiteLinkValidationTest {
 
   /// A docs site whose route at `source` also holds `link`: `/guide` has an `install` anchor and
   /// `/guides/café` a `café+intro` anchor, and one PDF is registered.
-  private static SiteDefinition site(String source, IntoElement link) {
+  private static SiteDefinition site(String source, Content link) {
     var routes = new ArrayList<SiteRoute>();
     for (var path : PATHS) {
       var body = main();
@@ -225,7 +225,7 @@ class SiteLinkValidationTest {
   @ParameterizedTest
   @MethodSource("brokenLinks")
   @DisplayName("a link that resolves to nothing is reported at its route and element")
-  void reportsBrokenLinks(String source, IntoElement link, String rule, String tag) {
+  void reportsBrokenLinks(String source, Content link, String rule, String tag) {
     var site = site(source, link);
 
     assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))
@@ -311,7 +311,7 @@ class SiteLinkValidationTest {
   @ParameterizedTest
   @MethodSource("brokenStyleImages")
   @DisplayName("an unregistered style image is reported once, at the element it styles")
-  void reportsBrokenStyleImages(IntoElement styled, String tag) {
+  void reportsBrokenStyleImages(Content styled, String tag) {
     var site = site("/guide", styled);
 
     assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))

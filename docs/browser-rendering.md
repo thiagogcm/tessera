@@ -2,7 +2,7 @@
 
 Build the experimental `tessera-browser` module from source with the opt-in `wasm` profile. It compiles portable Tessera components to WebAssembly through GraalVM Web Image and mounts them as live browser roots. When asked to render, a mounted root reads application state and reconciles the native DOM while preserving focus, selection, and uncontrolled form edits.
 
-A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
+A browser root renders the same [`Content`](components.md#place-any-content-in-any-parent) as a page, plus live handlers, form bindings, widget adapters, and effects. A render reports document-only content, such as raw HTML, deferred or late nodes, and document components, as `document-only-content`.
 
 Import live authoring types such as `BrowserEntry`, `BrowserRoot`, `LiveElement` and
 `BrowserServices` from `dev.nthings.tessera.browser`, which also contains the live widget adapters.
@@ -153,7 +153,7 @@ public final class Editor {
     BrowserEntry.start(args, Map.of("editor", host -> BrowserRoot.mount(host, editor::view)));
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var input = Forms.input("name", InputType.TEXT);
     return LiveElement.of(Elements.main().child(Elements.label().labelFor(input.ref()).text("Name")))
@@ -222,9 +222,7 @@ slot and clear its override on cancellation too. If a render can replace the tar
 ## Mount details
 
 - `LiveElement.of(host)` captures the host's current attributes, styles, refs and child list. Existing child objects stay shared. Bind refs before wrapping, as with `input.ref()` above. To reflect changing state on the host, create the wrapper inside the render function.
-- To put live content inside a portable component, see [Place live content in portable components](#place-live-content-in-portable-components).
 - Pass a theme as the third argument, `BrowserRoot.mount(host, view, theme)`, to replace `Theme.defaults()`. The mount applies the static compiler's [theme contrast check](diagnostics.md#theme-contrast) and throws `IllegalArgumentException` for a failing theme; inside a `BrowserEntry` mount, the failure is reported as a failed mount and the host keeps its fallback content.
-- Portable content is accepted directly as a child of live builders; use `LiveContent.of(...)` where a `LiveContent` return value is required.
 - Multiple entries can share a page. Each launcher executes once per attempt for all its participating hosts.
 - The first committed render replaces the host's static fallback. A rejected first render preserves the fallback, releases ownership and throws from `mount`. `BrowserEntry` reports it and continues mounting siblings. A rejected update leaves the last committed tree interactive. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again. A call made while the root renders, as from an effect or a cleanup, takes effect when that render turn ends.
 - The replacement keeps the reader's place when fallback and live content render the same IDs. The fallback is compiled in the root's ID scope, so generated and `ElementRef.scoped` IDs carry the host prefix in both: a live control keeps what the user typed, checked, or selected in the fallback control with the same ID, focus on a fallback element moves to the live element with the same ID, and a window scrolled into the host keeps the first visible fallback element with an ID at the same height. A control property bound with `bindValue`, `bindChecked`, or `bindSelectedValues` shows application state instead of what the user entered in the fallback. See [First-commit fallback handoff](browser-internals.md#first-commit-fallback-handoff).
@@ -314,26 +312,19 @@ stateDiagram-v2
 - **IME composition**: Controlled text writes pause while an input method composes text. When composition ends, the control dispatches one more `input` event, so its `input` handlers and `onValueChange` receive the committed text with `composing()` set to `false`.
 - **Native form reset**: Reset restores the portable insertion defaults, and the next render reapplies any live bindings. Update application state in the form's `reset` handler when reset should clear bound state too.
 
-## Place live content in portable components
+## Place live content in components
 
-`Card`, `Modal`, `ContentTabs`, and other portable components accept only portable children. `Live.compose` builds a portable layout and passes it a placer, whose `place(...)` turns live content into a portable child:
+Pass live elements, adapters and effects to `Card`, `Modal`, `ContentTabs` and other components as you pass any content:
 
 ```java
-private LiveContent order(BrowserRoot root) {
-  return Live.compose(
-      at ->
-          Card.of("Order")
-              .body(Elements.p("Status: " + status))
-              .actions(
-                  at.place(
-                      LiveElement.of(Button.of("Cancel")).onClick(root.update(this::cancel)))));
+private Content order(BrowserRoot root) {
+  return Card.of("Order")
+      .body(Elements.p("Status: " + status))
+      .actions(LiveElement.of(Button.of("Cancel")).onClick(root.update(this::cancel)));
 }
 ```
 
-- The placed content expands where it appears: it takes the ID scope of that place, and keyed content keeps its node, focus, and text when it moves among siblings. Set `scopeId(...)` on each component around keyed content.
-- Adapters can be placed too, so `at.place(LiveTabs.of(...))` puts live tabs in a card. The panels of those tabs can hold places of the same composition.
-- The result is `LiveContent`, so it cannot enter a static page. [`Documents.compose`](documents.md#place-document-content-in-portable-components) does the same for document content.
-- Call `place` while the callback builds the layout, and return the place in that layout. A place used anywhere else reports `foreign-placement`.
+The content takes the ID scope of the place where it appears. Keyed content keeps its node, focus, and text when it moves among siblings. Set `scopeId(...)` on each component around keyed content. A page reports live content as [`live-outside-root`](rules.md#live-outside-root).
 
 ## Share a layout across activation
 
@@ -344,7 +335,7 @@ final class Filter implements SharedView {
   private String query = "";
 
   @Override
-  public IntoElement render(Controls controls) {
+  public Content render(Controls controls) {
     return Elements.section(
         controls.input(Elements.input(InputType.SEARCH).ariaLabel("Filter"), query, text -> query = text),
         controls.button(Elements.button("Clear"), () -> query = ""));
@@ -397,14 +388,14 @@ return LiveElement.of(Elements.div()).child(dialog.triggerButton("Discard")).chi
 
 ## Preserve identity across updates
 
-Call `key(String)` on elements, components, scopes, or `Live.fragment(...)` children whose sibling positions change:
+Call `key(String)` on elements, components, scopes, or `Elements.fragment(...)` children whose sibling positions change:
 
 ```java
 var entries = LiveElement.of(Elements.div());
 for (var item : items) {
   entries.child(
-      Live.fragment(
-              LiveContent.of(Field.of(item.label(), Forms.input(item.id(), InputType.TEXT))),
+      Elements.fragment(
+              Field.of(item.label(), Forms.input(item.id(), InputType.TEXT)),
               LiveElement.of(Button.of("Choose " + item.label()))
                   .onClick(() -> choose(item)))
           .key(item.id()));
@@ -554,7 +545,7 @@ final class Discard {
   String saved = "";
   String error = "";
 
-  LiveContent view(LiveContext context) {
+  Content view(LiveContext context) {
     var services = context.root().services();
     return LiveElement.of(
             Elements.main(

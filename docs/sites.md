@@ -490,8 +490,7 @@ DocumentComponent layout =
           Stream.of("/", "/guide/")
               .map(href -> here.isCurrent(href) ? a(href, href).ariaCurrent(AriaCurrent.PAGE) : a(href, href))
               .toList();
-      return DocumentElement.of(Elements.main().children(nav))
-          .child(SiteNavigation.docPager(site.routes(), here));
+      return Elements.main().children(nav).child(SiteNavigation.docPager(site.routes(), here));
     };
 ```
 
@@ -519,8 +518,7 @@ var search =
                 .withDescription("Upload the generated site")
                 .withBadge("New"));
 
-DocumentElement.of(Elements.main().child(search.triggerButton()))
-    .child(Documents.deferred(search, 10));
+Elements.main(search.triggerButton(), Documents.deferred(search, 10));
 ```
 
 For a narrow bar, use `triggerIcon()`. The trigger label names the icon. It advertises the same shortcuts as `triggerButton()` and leaves out the visible key hint.

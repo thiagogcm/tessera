@@ -2,12 +2,12 @@ package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.event.AnimationEvent;
 import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.browser.event.MotionEvent;
 import dev.nthings.tessera.browser.event.TransitionEvent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Animatable;
@@ -41,7 +41,7 @@ final class MotionDemo {
   private boolean moving;
   private boolean instant;
 
-  LiveContent view(BrowserRoot root) {
+  Content view(BrowserRoot root) {
     return LiveElement.of(Elements.section(Elements.h3("Review card")))
         .children(
             Live.effect(

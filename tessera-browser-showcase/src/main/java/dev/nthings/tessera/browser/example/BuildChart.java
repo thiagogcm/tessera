@@ -14,8 +14,8 @@ import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.tessera.browser.example.BuildRun.Task;
 import dev.nthings.tessera.core.AriaCurrent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgPath;
 import dev.nthings.tessera.core.SvgTag;
@@ -112,7 +112,7 @@ final class BuildChart {
   }
 
   TagElement graph(
-      String selected, String highlighted, BiFunction<String, TagElement, IntoElement> bind) {
+      String selected, String highlighted, BiFunction<String, TagElement, Content> bind) {
     var tip =
         el(SvgTag.MARKER)
             .attr("viewBox", "0 0 8 8")
@@ -256,7 +256,7 @@ final class BuildChart {
       String selected,
       String highlighted,
       boolean critical,
-      BiFunction<String, TagElement, IntoElement> bind) {
+      BiFunction<String, TagElement, Content> bind) {
     var cols = TrackList.of(px(92), GridTrack.minmax(zero(), GridTrack.fr(1)), px(38));
     var ticks = PlotFrame.labels(window.ticks(6, n -> n + "s"));
     var scale =

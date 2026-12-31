@@ -2,9 +2,9 @@ package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserEntry;
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import java.util.Map;
 
@@ -19,7 +19,7 @@ public final class SecondEntry {
     BrowserEntry.start(args, Map.of("counter", host -> BrowserRoot.mount(host, entry::view)));
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     return LiveElement.of(
             Elements.section()

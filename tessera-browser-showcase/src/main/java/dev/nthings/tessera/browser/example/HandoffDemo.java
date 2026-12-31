@@ -1,13 +1,12 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Tokens;
@@ -31,7 +30,7 @@ final class HandoffDemo implements SharedView {
   }
 
   @Override
-  public IntoElement render(Controls controls) {
+  public Content render(Controls controls) {
     return Elements.article()
         .child(note())
         .child(controls.input(bookmark(), bookmark, value -> bookmark = value))
@@ -39,12 +38,11 @@ final class HandoffDemo implements SharedView {
             controls.bind(
                 () -> Elements.p("Loading the reading tools."),
                 _ ->
-                    LiveContent.of(
-                        Elements.aside()
-                            .ariaLabel("Reading tools")
-                            .blockSize(CssLength.px(320))
-                            .p(Tokens.SPACE_4)
-                            .text("Reading tools"))))
+                    Elements.aside()
+                        .ariaLabel("Reading tools")
+                        .blockSize(CssLength.px(320))
+                        .p(Tokens.SPACE_4)
+                        .text("Reading tools")))
         .children(chapters());
   }
 

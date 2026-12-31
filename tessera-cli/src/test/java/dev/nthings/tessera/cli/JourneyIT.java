@@ -320,7 +320,7 @@ class JourneyIT extends CommandLineSuite {
       return SiteDefinition.of(
           SiteRoute.of("/", PageDocument.of("Home", Elements.h1("Home"))),
           SiteRoute.of(
-              "/search", PageDocument.of("Search", Documents.fragment(host, Elements.output()))));
+              "/search", PageDocument.of("Search", Elements.fragment(host, Elements.output()))));
     }
   }
 

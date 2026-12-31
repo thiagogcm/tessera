@@ -158,7 +158,7 @@ var preview = brush.overlay().bg(accent);
 var range = new TimeControls(root, navigation, n -> n + " s").endpoints("Start", "End");
 ```
 
-The [brush example](../examples/live/example/Brush.java) shows the complete mount. Pass a labelled `TagElement` directly and place the returned `LiveElement` using `Live.compose` when a portable layout needs it.
+The [brush example](../examples/live/example/Brush.java) shows the complete mount. Pass a labelled `TagElement` and place the returned `LiveElement` in the layout.
 
 Keep one brush per stable host. Pass an `IntervalPlot` to receive a picked row, or a zero-based SVG width in user units to receive a local point. The SVG band is optional. To show it, place `brush.overlay()` beside the bound SVG in a positioned container. For an HTML overview use `TimeBrush.html()` and read `START` and `WIDTH` on a child with `CssNumber.property`. Label the host. Binding installs the internal refs, focusability, vertical scrolling and pinch zoom policy, and preview properties. You can still add your own ref for resize observation.
 
@@ -468,7 +468,7 @@ For pushed snapshots, use [SeriesView](../tessera/src/main/java/dev/nthings/tess
 
 ### Link a table and an anchored reading
 
-Use a shared `TimeCursor` across a chart and a native table. Inside `Live.compose`, create
+Use a shared `TimeCursor` across a chart and a native table. Create
 one group per table and register buttons in reading order. Each button uses a distinct time.
 
 ```java
@@ -477,14 +477,14 @@ var body = tbody();
 for (var sample : data.samples().reversed()) {
   var open = button(clock(sample.time())).ariaLabel("Inspect " + describe(sample));
   var control = rows.button(sample.time(), open, () -> inspect(sample));
-  body.child(tr(th(at.place(control)).attr("scope", "row"), td(rate.reading(sample.value()))));
+  body.child(tr(th(control).attr("scope", "row"), td(rate.reading(sample.value()))));
 }
 return table(caption("Reports, newest first"), body);
 ```
 
 Tab enters at the current time or the newest visible report. Up and Down follow the displayed
 order, Home and End reach the first and last buttons, and Enter or Space activates a button.
-The application chooses when to pause the feed. Reuse the composed table while the snapshot
+The application chooses when to pause the feed. Reuse the table while the snapshot
 and row actions are unchanged. Rebuild the group when filtering or sorting changes its rows.
 
 For independent controls use `cursor.seek(sample.time())` inside a root update. Move focus separately with
@@ -493,7 +493,7 @@ or clearing the cursor leaves the application’s saved pin alone. Save the obse
 for the tab stop and any actionable controls. It follows the latest report until focus or activation. Click, touch and Enter commit the time before invoking the selector. The slider exposes this navigation target even during hover. A pointer can change `cursor.preview(series)`
 without moving that tab stop. Use `cursor.current(series)` when the latest report is a useful default.
 
-Pass the shared report series to `cursor.link` inside `Live.compose`. Plot paths can omit
+Pass the shared report series to `cursor.link`. Plot paths can omit
 undefined measurements while keyboard navigation and selection still cover every report.
 The binding places a CSS anchor alongside the SVG and keeps hints aligned through scrolling
 and resizing.

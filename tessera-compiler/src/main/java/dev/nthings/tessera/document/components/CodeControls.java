@@ -7,7 +7,7 @@ import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.CopyButton;
 import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.Variant;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.document.DocumentContext;
@@ -61,7 +61,7 @@ public final class CodeControls extends BuiltinDocumentComponent
   }
 
   @Override
-  DocumentContent expand(DocumentContext context) {
+  Content expand(DocumentContext context) {
     if (!copy && !wrap) {
       return block;
     }

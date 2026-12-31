@@ -6,9 +6,9 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.span;
 
 import dev.nthings.tessera.core.Command;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -130,7 +130,7 @@ public final class Carousel extends BuiltinScope<Carousel> {
   }
 
   /// Adds a slide whose body is `content`.
-  public Carousel slide(IntoElement content) {
+  public Carousel slide(Content content) {
     slides.add(content.intoElement());
     return this;
   }

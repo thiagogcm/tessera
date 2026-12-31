@@ -2,33 +2,26 @@
 
 Compose static HTML pages that need document-level capabilities: head contributions, deferred overlays, late callbacks, document outlines, footnotes, hero image preloads, and page scripts.
 
-Document APIs live in `tessera-compiler` under `dev.nthings.tessera.document` and `dev.nthings.tessera.document.components`. Every document builder takes one content type, `dev.nthings.tessera.core.DocumentContent`, and portable `IntoElement` content is already `DocumentContent`, so elements, components and scopes go into document builders as they are. Portable builders never accept `DocumentContent`, keeping portable components reusable in [browser roots](browser-rendering.md).
+Document APIs live in `tessera-compiler` under `dev.nthings.tessera.document` and `dev.nthings.tessera.document.components`. What they create is ordinary [`Content`](components.md#place-any-content-in-any-parent), which any element or component accepts. It works only in a page: a [browser root](browser-rendering.md) reports it as [`document-only-content`](rules.md#document-only-content).
 
-## Mix portable and document content
+## Add document content to a page
 
-A `PageDocument` body is any `DocumentContent`, portable or not. To mix portable markup with document-only children, wrap a portable `TagElement` with `DocumentElement.of(...)`:
+A `PageDocument` body is any `Content`. Place document content next to elements and inside components:
 
 ```java
 var engine = Footnote.of("latest Chromium and Firefox.");
 var body =
-    DocumentElement.of(
-        Elements.main(Elements.h1("Guide")),
-        DocumentElement.of(Elements.p("Supported engines"), engine.reference()),
+    Elements.main(
+        Elements.h1("Guide"),
+        Elements.p("Supported engines").child(engine.reference()),
+        Card.of("Notice").body(Documents.rawHtml(trustedHtml)),
         Documents.deferred(Modal.of("Help").scopeId("help"), 10));
 ```
 
-Use `DocumentElement.of(host, first, second)` when the children are ready together. It has the same effect as `DocumentElement.of(host).children(first, second)`. For a collection or stream, use `.children(...)`.
-
-In Kotlin, `hosts.map(DocumentElement::of)` infers the one-argument overload. When storing the reference on its own, give it a type with `val wrap: (TagHost) -> DocumentElement = DocumentElement::of`.
-
-Configure the host and bind any refs before calling `DocumentElement.of(host)`. It captures the attributes, styles, refs and child list at that call. Existing child objects remain shared. Added document children follow them, and `Documents.late` still runs during expansion. Wrap the host again to include later edits. Passing a portable tag directly as a child keeps that tag until expansion.
-
-Run `tessera examples check capture` to see [two wrappers made from one host](../examples/static/example/Capture.java).
+The content expands where it appears, in the ID scope of that place.
 
 | Need | Document API |
 | --- | --- |
-| Wrap a portable element to hold document children | `DocumentElement.of(tag).child(...)` |
-| Group document siblings without a wrapper | `Documents.fragment(...)` |
 | Move content to the end of `<body>` while keeping its lexical ID scope | `Documents.deferred(content, priority)` |
 | Resolve content after body expansion finishes | `Documents.late(context -> ...)` |
 | Emit pre-sanitized HTML verbatim | `Documents.rawHtml(trustedHtml)` |
@@ -40,19 +33,6 @@ Run `tessera examples check capture` to see [two wrappers made from one host](..
 - **Deferred content**: `Documents.deferred(content, priority)` expands in its lexical identity scope and emits at the end of `<body>`. Lower priority numbers come first (default `0`), and equal priorities keep placement order. Use it for modals, drawers, and search palettes that should sit outside constrained ancestors.
 - **Late callbacks**: `Documents.late(context -> ...)` resolves first in, first out after body expansion completes, before document-end sections and head contributions. Use it when content depends on data collected from the rest of the body, such as headings. Inside a document-end section, a late callback runs after the other sections are expanded.
 - **Raw HTML and inline scripts**: `Documents.rawHtml(...)` bypasses escaping and compiler validation of IDs, links, and accessibility. Pass only trusted, pre-sanitized HTML; use `text(...)` for user-controlled input. `Documents.script(type, source)` escapes `</script` sequences in `source` but does not validate script code.
-- **Document sections**: A portable `Section` accepts only portable children. Wrap it with `DocumentSection.of(section, ...)` when its body includes footnotes or other document content.
-
-### Place document content in portable components
-
-`Card`, `Callout`, and other portable components accept only portable children. `Documents.compose` builds a portable layout and passes it a placer, whose `place(...)` turns document content into a portable child:
-
-```java
-var notice =
-    Documents.compose(
-        at -> Card.of("Notice").body(at.place(Documents.rawHtml(trustedHtml))));
-```
-
-The placed content expands where it appears, in the ID scope of that place. Call `place` while the callback builds the layout, and return the place in that layout; a place used anywhere else reports `foreign-placement`.
 
 ## Implement document components and scopes
 
@@ -68,7 +48,7 @@ Implement `DocumentComponent` or `DocumentScope` when a reusable component needs
 | `canonicalUrl()` | Returns the explicit canonical URL, otherwise the absolute published URL when there is one |
 | `headings()` | Returns a snapshot of collected outline headings (complete inside `Documents.late`) |
 
-A `DocumentScope` returns a single `DocumentElement` host and follows the same naming and identity rules as portable [`Scope`](components.md#scope-hosts-names-and-state).
+A `DocumentScope` returns a single `TagElement` host and follows the same naming and identity rules as [`Scope`](components.md#scope-hosts-names-and-state).
 
 ## Outline headings and build a table of contents
 
@@ -123,18 +103,17 @@ Run `tessera examples check outline` for the [compact version](../examples/stati
 
 ## Place footnotes
 
-A `Footnote` defines one note. Use `reference()` to place an inline reference as `DocumentContent`. The first reference on a page assigns the note number. Every reference gets its own marker and backlink, while the note body expands once inside `Footnotes`.
+A `Footnote` defines one note. Use `reference()` to place an inline reference. The first reference on a page assigns the note number. Every reference gets its own marker and backlink, while the note body expands once inside `Footnotes`.
 
 ```java
 var engine = Footnote.of("latest Chromium and Firefox.").id("engine");
-DocumentElement.of(Elements.p().text("Tessera targets current browsers"))
-    .child(engine.reference());
+Elements.p("Tessera targets current browsers").child(engine.reference());
 Footnotes.of().title("Notes");
 ```
 
 Both Java and Markdown produce a `section` with `role="doc-endnotes"`, named by its visible heading. References point to ordinary list items in an ordered list. For custom styles, target `[role=doc-endnotes] > ol > li`. Reserve `doc-footnote` for standalone notes outside that collection.
 
-- **Previews**: Plain-text notes automatically generate a text preview. Notes with markup bodies have no preview unless you call `preview(String)` or `preview(IntoElement)`. Because an element preview is inserted at each reference, keep IDs out of reusable preview elements and prefer a string preview when referencing a note multiple times.
+- **Previews**: Plain-text notes automatically generate a text preview. Notes with markup bodies have no preview unless you call `preview(String)` or `preview(Content)`. Because an element preview is inserted at each reference, keep IDs out of reusable preview elements and prefer a string preview when referencing a note multiple times.
 - **Placement and IDs**: `Footnotes.of()` may appear before or after references; if omitted, the list is appended automatically at the end of the document. Placing a second `Footnotes` list repeats entries and reports `duplicate-id`. Call `id(...)` before the first reference to name the endnote `fn-<id>` in the footnotes scope.
 
 ## Copy and wrap code
@@ -179,7 +158,7 @@ SocialMeta.of(title)
     .withArticle();
 ```
 
-Place it once per page, for example with `Documents.fragment(preview, body)`. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
+Place it once per page, for example with `Elements.fragment(preview, body)`. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
 
 ## Contribute a page script
 

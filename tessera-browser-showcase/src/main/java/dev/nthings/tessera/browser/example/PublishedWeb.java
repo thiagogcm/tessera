@@ -12,16 +12,14 @@ import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.BuiltinCommand;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
@@ -215,7 +213,7 @@ public final class PublishedWeb implements SiteProject {
             .mx(CssLength.auto())
             .px(CssLength.px(18))
             .py(CssLength.rem(2));
-    return PageDocument.of("Response times", DocumentElement.of(shell).child(calculator));
+    return PageDocument.of("Response times", shell.child(calculator));
   }
 
   /// Compiles one inline page that holds both entries built in `build`, and a page script that
@@ -233,7 +231,7 @@ public final class PublishedWeb implements SiteProject {
     DocumentComponent body =
         context -> {
           context.contributeScript(script);
-          return DocumentElement.of(Elements.main(h1("Embedded application")))
+          return Elements.main(h1("Embedded application"))
               .child(p("Waiting").id(ElementRef.page("greeting")))
               .children(
                   Documents.wasmMount(
@@ -255,7 +253,7 @@ public final class PublishedWeb implements SiteProject {
   }
 
   /// A host named after the view it mounts.
-  private static DocumentContent mount(String view, WasmBundle bundle, IntoElement fallback) {
+  private static Content mount(String view, WasmBundle bundle, Content fallback) {
     return Documents.wasmMount(view, view, bundle, fallback);
   }
 
@@ -281,14 +279,14 @@ public final class PublishedWeb implements SiteProject {
     return wav.array();
   }
 
-  private static SiteRoute page(String path, String title, DocumentContent... content) {
-    var document = DocumentElement.of(Elements.main(h1(title))).children(content);
+  private static SiteRoute page(String path, String title, Content... content) {
+    var document = Elements.main(h1(title)).children(content);
     return SiteRoute.of(path, PageDocument.of(title, document));
   }
 
   /// A page whose content brings its own heading.
-  private static SiteRoute application(String path, String title, DocumentContent content) {
-    var document = DocumentElement.of(Elements.main()).child(content);
+  private static SiteRoute application(String path, String title, Content content) {
+    var document = Elements.main().child(content);
     return SiteRoute.of(path, PageDocument.of(title, document));
   }
 }

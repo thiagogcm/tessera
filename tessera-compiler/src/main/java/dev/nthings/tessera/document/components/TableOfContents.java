@@ -10,7 +10,7 @@ import static dev.nthings.tessera.core.Elements.summary;
 
 import dev.nthings.tessera.components.ComponentPart;
 import dev.nthings.tessera.components.ComponentStyle;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
@@ -162,7 +162,7 @@ public final class TableOfContents extends BuiltinDocumentComponent
   }
 
   @Override
-  DocumentContent expand(DocumentContext context) {
+  Content expand(DocumentContext context) {
     var fixed = headings;
     return fixed != null ? links(fixed) : Documents.late(late -> links(late.headings()));
   }

@@ -1,12 +1,13 @@
 package dev.nthings.tessera.components;
 
-import dev.nthings.tessera.core.AriaSort;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.foundation.FluentBuilder;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -34,8 +35,10 @@ public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>>
   private TableGrid.Align align = TableGrid.Align.START;
   private @Nullable CssLength width;
   private boolean rowHeader;
-  private @Nullable String sortKey;
-  private @Nullable Comparator<? super V> comparator;
+  private @Nullable Sort<V> sort;
+
+  /// The key that names a sortable column in a [TableOrder], and the order of its values.
+  private record Sort<V>(String key, Comparator<? super V> compare) {}
 
   private TableColumn(String label, Function<R, @Nullable V> extract) {
     if (label.isBlank()) {
@@ -97,54 +100,56 @@ public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>>
     if (key.isBlank()) {
       throw new IllegalArgumentException("A sortable column needs a nonblank key");
     }
-    sortKey = key;
-    comparator = Objects.requireNonNull(compare);
+    sort = new Sort<>(key, Objects.requireNonNull(compare));
     return this;
   }
 
   /// An ascending order for this sortable column.
   public TableOrder ascending() {
-    return new TableOrder(requiredKey(), AriaSort.ASCENDING);
+    return new TableOrder(requiredSort().key(), false);
   }
 
   /// A descending order for this sortable column.
   public TableOrder descending() {
-    return new TableOrder(requiredKey(), AriaSort.DESCENDING);
+    return new TableOrder(requiredSort().key(), true);
   }
 
-  private String requiredKey() {
-    if (sortKey == null) {
+  private Sort<V> requiredSort() {
+    if (sort == null) {
       throw new IllegalStateException("Column " + label + " has no comparator");
     }
-    return sortKey;
+    return sort;
   }
 
   @Nullable String sortKey() {
-    return sortKey;
+    return sort == null ? null : sort.key();
   }
 
   @Nullable CssLength width() {
     return width;
   }
 
-  Comparator<@Nullable V> compare(AriaSort direction) {
-    var order = Objects.requireNonNull(comparator);
-    return Comparator.nullsLast(direction == AriaSort.ASCENDING ? order : order.reversed());
+  private record Ranked<R, V>(R row, @Nullable V value) {}
+
+  /// A copy of `rows` in the order of this column. It extracts each value once, whatever the number
+  /// of comparisons.
+  List<R> sorted(Iterable<? extends R> rows, boolean descending) {
+    var ranked = new ArrayList<Ranked<R, V>>();
+    for (var row : rows) {
+      ranked.add(new Ranked<>(row, extract.apply(row)));
+    }
+    var compare = requiredSort().compare();
+    var order = Comparator.<@Nullable V>nullsLast(descending ? compare.reversed() : compare);
+    ranked.sort((left, right) -> order.compare(left.value(), right.value()));
+    return ranked.stream().map(Ranked::row).toList();
   }
 
   TableGrid.Cell heading() {
     return TableGrid.columnHeader(label).withAlign(align);
   }
 
-  @Nullable V value(R row) {
-    return extract.apply(row);
-  }
-
-  TableGrid.Cell read(R row) {
-    return cell(value(row));
-  }
-
-  TableGrid.Cell cell(@Nullable V value) {
+  TableGrid.Cell cell(R row) {
+    var value = extract.apply(row);
     var content = value == null ? Elements.empty() : render.apply(value);
     var cell =
         (rowHeader ? TableGrid.rowHeader(content) : TableGrid.data(content)).withAlign(align);

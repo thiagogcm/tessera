@@ -6,6 +6,8 @@ import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.resource.ModuleReferences.Reference;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -63,7 +65,7 @@ final class ModuleFiles {
     }
 
     @Nullable Asset resolve(Reference reference) {
-      var path = resolvePath(file.path().value(), reference.specifier());
+      var path = resolvePath(file.path().value(), unescaped(reference.specifier()));
       if (path == null) {
         report(
             reference,
@@ -120,6 +122,16 @@ final class ModuleFiles {
       limit--;
     }
     return CONTROL.matcher(text.substring(start, limit)).replaceAll(" ") + (limit < end ? "…" : "");
+  }
+
+  /// `specifier` as the file path it names. A malformed escape stays as written, as in a browser.
+  private static String unescaped(String specifier) {
+    try {
+      // This decoder is for form data, where a plus sign is a space.
+      return URLDecoder.decode(specifier.replace("+", "%2B"), StandardCharsets.UTF_8);
+    } catch (IllegalArgumentException malformed) {
+      return specifier;
+    }
   }
 
   /// A path above the module root is distinct from a missing file.

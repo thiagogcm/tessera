@@ -63,14 +63,11 @@ class SeriesTest {
     var list = new ArrayList<>(List.of(a, b));
     var all = new TimeSeries<>(new TimeWindow(end - 5, end), list);
     list.clear();
-    assertThat(all.nearest(Long.MIN_VALUE)).contains(a);
-    assertThat(all.nearest(end - 2)).contains(a);
-    assertThat(all.nearest(end - 1)).contains(b);
     assertThat(all.step(a.time(), 1)).contains(b);
     assertThat(all.step(b.time(), -1)).contains(a);
     assertThat(all.step(b.time(), 1)).isEmpty();
     assertThat(all.step(a.time(), -1)).isEmpty();
-    assertThat(all.slice(new TimeWindow(end - 3, end - 1)).nearest(end)).isEmpty();
+    assertThat(all.slice(new TimeWindow(end - 3, end - 1)).samples()).isEmpty();
     assertThat(all.slice(new TimeWindow(end - 1, end)).samples()).containsExactly(b);
     assertThatIllegalArgumentException()
         .isThrownBy(() -> new TimeSeries<>(all.window(), List.of(a, a)));

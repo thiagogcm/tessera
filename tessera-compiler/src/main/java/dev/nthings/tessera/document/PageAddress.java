@@ -105,12 +105,16 @@ public final class PageAddress {
     if (local.isEmpty()) {
       return false;
     }
-    var path = local.orElseThrow();
-    if (path.endsWith("/index.html")) {
-      path = path.substring(0, path.length() - "index.html".length());
-    }
-    var current = Objects.requireNonNull(documentUri.getPath());
+    var path = directoryOfIndex(local.orElseThrow());
+    var current = directoryOfIndex(Objects.requireNonNull(documentUri.getPath()));
     return path.equals(current) || (path + "/").equals(current);
+  }
+
+  /// The directory URL that serves `path` when it names an index file, otherwise `path`.
+  private static String directoryOfIndex(String path) {
+    return path.endsWith("/index.html")
+        ? path.substring(0, path.length() - "index.html".length())
+        : path;
   }
 
   /// Resolves a reference to its local decoded path, ignoring the query and fragment. References

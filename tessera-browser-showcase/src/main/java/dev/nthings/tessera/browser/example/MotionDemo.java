@@ -42,8 +42,6 @@ final class MotionDemo {
   private boolean instant;
 
   LiveContent view(BrowserRoot root) {
-    var entries = Elements.ol().ariaLabel("Motion log");
-    log.forEach(entry -> entries.child(Elements.li(entry)));
     return LiveElement.of(Elements.section(Elements.h3("Review card")))
         .children(
             Live.effect(
@@ -67,7 +65,7 @@ final class MotionDemo {
             Ui.button("Send to review", () -> move(root, true)),
             Ui.button("Return to draft", () -> move(root, false)),
             Ui.checkbox("Instant moves", instant, value -> instant = value))
-        .child(entries);
+        .child(Ui.log("Motion log", log));
   }
 
   private void startStamp(BrowserRoot root) {

@@ -25,7 +25,6 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTrack;
-import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.Interval;
@@ -178,9 +177,6 @@ final class Checkout {
                       .map(parent -> parent.value().service() != service)
                       .orElse(true))
               .toList();
-      if (entries.isEmpty()) {
-        continue;
-      }
       var first = entries.getFirst().value();
       var origin =
           trace
@@ -258,15 +254,7 @@ final class Checkout {
             .bg(srgb(0x293a50))
             .rounded(px(4))
             .blockSize(px(10));
-    window
-        .clip(row)
-        .ifPresent(mark ->
-            bar.child(
-                mark.bar()
-                    .bg(color)
-                    .rounded(px(4))
-                    .blockSize(px(10))
-                    .on(Media.FORCED_COLORS, s -> s.borderBlockStart(Border.solid(px(4), color)))));
+    window.clip(row).ifPresent(mark -> bar.child(Ui.paint(mark.bar(), color).rounded(px(4))));
     var link =
         a(span.detail())
             .id(ElementRef.scoped("row-" + row.key()))

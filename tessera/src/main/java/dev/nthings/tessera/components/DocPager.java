@@ -11,7 +11,6 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridPlacement;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
@@ -88,7 +87,7 @@ public final class DocPager extends CustomizableScope<DocPager> {
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {
+  void configureTheme(ComponentStyle<DocPager> scope) {
     scope
         .root(s ->
             s.grid()
@@ -100,9 +99,9 @@ public final class DocPager extends CustomizableScope<DocPager> {
             Container.unnamed(Container.Type.INLINE_SIZE).atLeast(CssLength.rem(36)),
             c ->
                 c.root(s -> s.gridColumns(TrackList.equal(2)))
-                    .select(NEXT.selector(), s -> s.gridColumn(GridPlacement.at(2))))
-        .select(
-            CARD.selector(),
+                    .part(NEXT, s -> s.gridColumn(GridPlacement.at(2))))
+        .part(
+            CARD,
             s ->
                 s.flex()
                     .flexCol()
@@ -120,12 +119,11 @@ public final class DocPager extends CustomizableScope<DocPager> {
                     .on(
                         State.HOVER,
                         h -> h.borderColor(Tokens.ACCENT_PRIMARY).bg(Tokens.SURFACE_SUBTLE)))
-        .select(NEXT.selector(), s -> s.textAlign(TextAlign.END))
-        .select(
-            HINT.selector(),
-            s -> s.fontSize(Tokens.FONT_SIZE_XS).fontWeight(500).textColor(Tokens.TEXT_MUTED))
-        .select(
-            TITLE.selector(),
+        .part(NEXT, s -> s.textAlign(TextAlign.END))
+        .part(
+            HINT, s -> s.fontSize(Tokens.FONT_SIZE_XS).fontWeight(500).textColor(Tokens.TEXT_MUTED))
+        .part(
+            TITLE,
             s -> s.fontSize(Tokens.FONT_SIZE_MD).fontWeight(600).textColor(Tokens.ACCENT_TEXT));
   }
 

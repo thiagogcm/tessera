@@ -1,6 +1,7 @@
 package dev.nthings.tessera.css;
 
 import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.css.CssAccess;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -8,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.SequencedMap;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
@@ -25,22 +27,25 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// The number of [State] constants: states rank first, then group states, then [Media] features.
   private static final int STATE_COUNT = State.values().length;
 
+  private static final String LIGHT_CHOSEN = beneath("html[data-color-scheme=light]");
+  private static final String DARK_CHOSEN = beneath("html[data-color-scheme=dark]");
+  private static final String LIGHT_NOT_CHOSEN = beneath("html:not([data-color-scheme=light])");
+
+  /// Matches the styled element when it is `root` or lies beneath it, without adding specificity.
+  private static String beneath(String root) {
+    return "&:where(" + root + "," + root + " *)";
+  }
+
   /// Preserve shorthand-before-longhand order without allocating or scanning every CSS property for
   /// each mark or table cell. Most elements set only a handful.
   private final Map<CssProperty, String> declarations = new TreeMap<>();
 
-  /// Custom properties (with --) and authored properties outside CssProperty.
-  private final Map<String, String> namedProperties = new LinkedHashMap<>();
+  /// Custom properties (with --) and authored properties outside CssProperty, in the order of their
+  /// last write, since any of them may be a shorthand of another.
+  private final SequencedMap<String, String> namedProperties = new LinkedHashMap<>();
 
-  /// Dark overrides for adaptive custom properties in a nested theme.
-  private @Nullable Map<String, String> darkProperties;
-
-  void darkProperty(String name, String value) {
-    if (darkProperties == null) {
-      darkProperties = new LinkedHashMap<>();
-    }
-    darkProperties.put(name, value);
-  }
+  /// The dark values of custom properties whose plain value applies in the light scheme.
+  private final Map<String, String> darkProperties = new LinkedHashMap<>(0);
 
   /// Nested rules in emission order: generated boxes, container queries, then states (in [State]
   /// order), then group states (in order of their [State]), then media features (in [Media] order),
@@ -57,8 +62,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// The conditions the enclosing rules already require.
   private final List<Condition> enclosing;
 
-  /// Whether the current `grid-template-columns` are those of a [ContentFrame] or one of its bands.
-  private boolean frameColumns;
+  /// The `grid-template-columns` a [ContentFrame] or one of its bands wrote. They count while they
+  /// are still the current ones.
+  private @Nullable String frameColumns;
 
   /// A conditional rule: the styles that apply while `condition` holds.
   private record Nested(Condition condition, Declarations style) {}
@@ -114,11 +120,10 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       history.record(
           this, property.cssName(), value, from, declarations.get(property), covered, declarations);
     }
-    covered.forEach(declarations::remove);
-    declarations.put(property, value);
-    if (property == CssProperty.GRID_TEMPLATE_COLUMNS) {
-      frameColumns = false;
+    for (var longhand : covered) {
+      declarations.remove(longhand);
     }
+    declarations.put(property, value);
     return this;
   }
 
@@ -155,9 +160,15 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     if (history != null) {
       history.record(this, name, value, from, namedProperties.get(name), List.of(), declarations);
     }
-    namedProperties.put(name, value);
-    if (darkProperties != null) {
-      darkProperties.remove(name);
+    namedProperties.putLast(name, value);
+    darkProperties.remove(name);
+  }
+
+  /// Sets the custom property `name`, with its dashes, to `value`, or to `dark` in the dark scheme.
+  void token(String name, String value, @Nullable String dark) {
+    writeNamed(name, value, null);
+    if (dark != null) {
+      darkProperties.put(name, dark);
     }
   }
 
@@ -176,11 +187,11 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       return this;
     }
     other.declarations.forEach((key, value) -> write(key, value, other));
-    frameColumns |= other.frameColumns;
-    other.namedProperties.forEach((name, value) -> writeNamed(name, value, other));
-    if (other.darkProperties != null) {
-      other.darkProperties.forEach(this::darkProperty);
+    if (other.frameColumns != null) {
+      frameColumns = other.frameColumns;
     }
+    other.namedProperties.forEach((name, value) -> writeNamed(name, value, other));
+    darkProperties.putAll(other.darkProperties);
     mergeConditionalFrom(other);
     return this;
   }
@@ -189,7 +200,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   private void mergeConditionalFrom(Declarations other) {
     other.nested.forEach(rule -> nested(rule.condition()).mergeFrom(rule.style()));
     keyframes.addAll(other.keyframes);
-    themes.addAll(other.themes);
+    other.themes.forEach(this::use);
   }
 
   /// The refinement holding the styles for `condition`, created on first use. Container queries can
@@ -202,7 +213,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     if ((condition instanceof Generated
             || condition instanceof State
             || condition instanceof StateMatch)
-        && enclosing.stream().anyMatch(Generated.class::isInstance)) {
+        && inGeneratedBox()) {
       throw new IllegalArgumentException(
           "Apply states to the host before selecting a single pseudo-element");
     }
@@ -218,6 +229,10 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     nested.add(new Nested(condition, style));
     nested.sort(Comparator.comparingInt(rule -> rank(rule.condition())));
     return style;
+  }
+
+  private boolean inGeneratedBox() {
+    return enclosing.stream().anyMatch(Generated.class::isInstance);
   }
 
   /// The container rule written last, or an empty list without one. Only generated boxes precede
@@ -272,7 +287,19 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   }
 
   void use(Theme theme) {
+    // The rules for a chosen scheme select the styled element, which a pseudo-element is not.
+    if (theme.colorScheme() == ColorScheme.LIGHT_DARK && inGeneratedBox()) {
+      throw new IllegalArgumentException(
+          "A generated box cannot follow the reader's color scheme. Set the theme on its host, or"
+              + " lock the theme to one ColorScheme");
+    }
     themes.add(theme);
+  }
+
+  /// Passes the keyframes and themes of this style, without its conditional rules, to `uses`.
+  void reportTo(CssAccess.Uses uses) {
+    keyframes.forEach(uses::keyframes);
+    themes.forEach(uses::theme);
   }
 
   /// Compiler-facing: sets `view-transition-name` to `name` and, when `transitionClass` is not
@@ -307,19 +334,18 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     });
     namedProperties.forEach((property, value) -> {
       // An inline token would outrank its dark rule. Vary the two inputs instead.
-      var dark = darkProperties == null ? null : darkProperties.get(property);
+      var dark = darkProperties.get(property);
       if (dark != null) {
         var lightName = "--tl-light" + property;
         var darkName = "--tl-dark" + property;
         values.put(lightName, value);
         values.put(darkName, dark);
-        into.writeNamed(property, "var(" + lightName + ")", null);
-        into.darkProperty(property, "var(" + darkName + ")");
+        into.token(property, "var(" + lightName + ")", "var(" + darkName + ")");
       } else if (property.startsWith("--")) {
         values.put(property, value);
       } else {
         var name = "--tl-" + property;
-        into.namedProperties.put(property, "var(" + name + ")");
+        into.writeNamed(property, "var(" + name + ")", null);
         values.put(name, value);
         generated.accept(name);
       }
@@ -349,17 +375,18 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
         .anyMatch(rule -> rule.condition() instanceof Generated || rule.style().hasGeneratedBox());
   }
 
-  /// Marks the `grid-template-columns` just written as those of a [ContentFrame], until another
-  /// value replaces them.
+  /// Marks the current `grid-template-columns` as those of a [ContentFrame].
   Declarations markFrameColumns() {
-    frameColumns = true;
+    frameColumns = declarations.get(CssProperty.GRID_TEMPLATE_COLUMNS);
     return this;
   }
 
   /// Compiler-facing: whether this style, outside its conditional rules, lays out children on the
   /// columns of a [ContentFrame].
   boolean isContentFrame() {
-    return frameColumns && "grid".equals(declarations.get(CssProperty.DISPLAY));
+    return frameColumns != null
+        && frameColumns.equals(declarations.get(CssProperty.GRID_TEMPLATE_COLUMNS))
+        && "grid".equals(declarations.get(CssProperty.DISPLAY));
   }
 
   /// Compiler-facing: whether an element with this style takes a grid cell without choosing its
@@ -380,9 +407,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// Whether a column placement is declared here or in a conditional rule.
   boolean placesColumn() {
     return declarations.containsKey(CssProperty.GRID_COLUMN)
-        || namedProperties.containsKey("grid-column-start")
-        || namedProperties.containsKey("grid-column-end")
-        || namedProperties.containsKey("grid-area")
+        || declarations.containsKey(CssProperty.GRID_COLUMN_START)
+        || declarations.containsKey(CssProperty.GRID_COLUMN_END)
+        || declarations.containsKey(CssProperty.GRID_AREA)
         || nested.stream()
             .anyMatch(
                 rule -> !(rule.condition() instanceof Generated) && rule.style().placesColumn());
@@ -395,7 +422,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
         && nested.isEmpty()
         && keyframes.isEmpty()
         && themes.isEmpty()
-        && (darkProperties == null || darkProperties.isEmpty());
+        && darkProperties.isEmpty();
   }
 
   /// Writes the plain declarations and custom properties into `sink`.
@@ -405,27 +432,21 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   }
 
   /// Writes everything this style emits inside its rule into `sink`: the declarations, then the
-  /// conditional rules. Reports the keyframes and themes this style and its conditional rules use.
+  /// conditional rules.
   void writeBody(CssSink sink) {
-    if (sink instanceof InspectionSink inspection) {
-      inspection.owner(this);
-    }
+    sink.enter(this);
     writeDeclarations(sink);
     // Falling back to the initial transition-property (all) keeps an in-flight transition
     // running. Exclude motion when its media rule goes away. A plain list already does this,
     // and must survive even when it was written separately or merged from another style.
-    if (!nested.isEmpty()
-        && !declarations.containsKey(CssProperty.TRANSITION_PROPERTY)
-        && !namedProperties.containsKey("transition")) {
+    if (!nested.isEmpty() && !hasTransition()) {
       for (var rule : nested) {
-        if (rule.condition() == Media.MOTION_SAFE
-            && rule.style().declarations.containsKey(CssProperty.TRANSITION_PROPERTY)) {
+        if (rule.condition() == Media.MOTION_SAFE && rule.style().hasTransition()) {
           sink.declaration(CssProperty.TRANSITION_PROPERTY.cssName(), "none");
           break;
         }
       }
     }
-    sink.uses(keyframes, themes);
     writeSchemeRules(sink);
     for (var rule : nested) {
       sink.open(prelude(rule.condition()));
@@ -434,35 +455,32 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     }
   }
 
+  private boolean hasTransition() {
+    return declarations.containsKey(CssProperty.TRANSITION)
+        || declarations.containsKey(CssProperty.TRANSITION_PROPERTY);
+  }
+
   // Keep the specificity of the owning selector. An explicit page choice beats the OS
   // preference, and a locked theme has neither conditional values nor scheme overrides.
   private void writeSchemeRules(CssSink sink) {
     boolean dual =
         ColorScheme.LIGHT_DARK.toCss().equals(declarations.get(CssProperty.COLOR_SCHEME));
-    var dark = darkProperties;
-    if (!dual && (dark == null || dark.isEmpty())) {
-      return;
-    }
+    sink.open(LIGHT_CHOSEN);
     if (dual) {
-      sink.open("&:where(html[data-color-scheme=light] *)");
       sink.declaration("color-scheme", "light");
-      sink.close();
     }
-    sink.open("&:where(html[data-color-scheme=dark] *)");
+    sink.close();
+    sink.open(DARK_CHOSEN);
     if (dual) {
       sink.declaration("color-scheme", "dark");
     }
-    if (dark != null) {
-      dark.forEach(sink::declaration);
-    }
+    darkProperties.forEach(sink::declaration);
     sink.close();
-    if (dark != null && !dark.isEmpty()) {
-      sink.open("@media (prefers-color-scheme:dark)");
-      sink.open("&:where(html:not([data-color-scheme=light]) *)");
-      dark.forEach(sink::declaration);
-      sink.close();
-      sink.close();
-    }
+    sink.open("@media (prefers-color-scheme:dark)");
+    sink.open(LIGHT_NOT_CHOSEN);
+    darkProperties.forEach(sink::declaration);
+    sink.close();
+    sink.close();
   }
 
   /// The plain declarations and custom properties as a CSS block body, without braces.

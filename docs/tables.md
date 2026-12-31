@@ -38,7 +38,7 @@ routes and supply a link for each sortable heading.
 ```java
 var linked = report.sortHeaders((label, next) ->
     Elements.a("/services/" + next.key() + "/"
-        + (next.direction() == AriaSort.ASCENDING ? "up/" : "down/")).child(label));
+        + (next.descending() ? "down/" : "up/")).child(label));
 ```
 
 Header controls stay reachable on narrow cards. Empty results retain the column

@@ -1,15 +1,13 @@
 package dev.nthings.tessera.internal.engine;
 
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.diagnostic.Location;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /// Turns expanded `ViewNode<M>`s into [LinkedNode]s once every identity of the expansion is bound,
@@ -93,64 +91,59 @@ final class ReferenceLinker<M> {
   }
 
   private LinkedNode.Tag<M> linkTag(ViewNode.Tag<M> tag) {
-    var attrs = tag.attributes();
-    Set<String> unresolved = Set.of();
-    if (!tag.references().isEmpty()) {
-      var linked = new LinkedHashMap<>(attrs);
-      var missing = new LinkedHashSet<String>();
-      tag.references()
-          .forEach((name, targets) -> {
-            var usage = "<" + tag.tag().tagName() + " " + name + ">";
-            var ids = new ArrayList<String>(targets.size());
-            for (var target : targets) {
-              var id = state.boundId(target, usage, tag.location());
-              if (id != null) {
-                ids.add(id);
-              }
-            }
-            // Unresolved attributes cannot be validated; other nodes still can.
-            if (ids.size() == targets.size()) {
-              var value = String.join(" ", ids);
-              var formatted =
-                  name.equals("href")
-                      ? "#" + fragment(value)
-                      : switch (name) {
-                        case "fill",
-                            "stroke",
-                            "clip-path",
-                            "mask",
-                            "filter",
-                            "marker-start",
-                            "marker-mid",
-                            "marker-end" ->
-                            "url(#" + fragment(value) + ")";
-                        default -> value;
-                      };
-              linked.put(name, formatted);
-            } else {
-              linked.remove(name);
-              missing.add(name);
-            }
-          });
-      attrs = linked;
-      unresolved = missing;
-    }
-    var tooltip = attrs.get("data-tessera-tooltip");
-    if (tooltip != null && !unresolved.contains("aria-describedby")) {
-      attrs = new LinkedHashMap<>(attrs);
-      attrs.merge("aria-describedby", tooltip, (described, id) -> described + " " + id);
+    var attributes = tag.attributes();
+    var unresolvedLabel = false;
+    for (var reference : tag.references().entrySet()) {
+      var name = reference.getKey();
+      var value = resolve(tag, name, reference.getValue());
+      if (value != null) {
+        attributes.put(name, value);
+      } else {
+        // An unresolved attribute cannot be validated; other nodes still can.
+        attributes.remove(name);
+        unresolvedLabel |= name.equals("aria-labelledby");
+      }
     }
     var linked =
         new LinkedNode.Tag<>(
             tag.tag(),
             tag.location(),
             tag.payload(),
-            attrs,
-            unresolved,
+            attributes,
+            unresolvedLabel,
             linkChildren(tag.children()),
             tag.liveProperties(),
             LinkedNode.Defaults.NONE);
     return ControlLowerer.lower(linked, tag.initial(), state);
+  }
+
+  /// The value of the attribute `name` that references `targets`, or `null` if one is unresolved.
+  private @Nullable String resolve(ViewNode.Tag<M> tag, String name, List<ElementRef> targets) {
+    var ids = new ArrayList<String>(targets.size());
+    for (var target : targets) {
+      var id =
+          state.boundId(target, () -> "<" + tag.tag().tagName() + " " + name + ">", tag.location());
+      if (id != null) {
+        ids.add(id);
+      }
+    }
+    if (ids.size() != targets.size()) {
+      return null;
+    }
+    var value = String.join(" ", ids);
+    return switch (name) {
+      case "href" -> "#" + fragment(value);
+      case "fill",
+          "stroke",
+          "clip-path",
+          "mask",
+          "filter",
+          "marker-start",
+          "marker-mid",
+          "marker-end" ->
+          "url(#" + fragment(value) + ")";
+      default -> value;
+    };
   }
 
   /// `id` as a URL fragment, percent-encoded as UTF-8, which browsers decode before matching the

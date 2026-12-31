@@ -38,7 +38,7 @@ Run `tessera examples check capture` to see [two wrappers made from one host](..
 ### Placement order and trust boundaries
 
 - **Deferred content**: `Documents.deferred(content, priority)` expands in its lexical identity scope and emits at the end of `<body>`. Lower priority numbers come first (default `0`), and equal priorities keep placement order. Use it for modals, drawers, and search palettes that should sit outside constrained ancestors.
-- **Late callbacks**: `Documents.late(context -> ...)` resolves first in, first out after body expansion completes, before document-end sections and head contributions. Use it when content depends on data collected from the rest of the body, such as headings.
+- **Late callbacks**: `Documents.late(context -> ...)` resolves first in, first out after body expansion completes, before document-end sections and head contributions. Use it when content depends on data collected from the rest of the body, such as headings. Inside a document-end section, a late callback runs after the other sections are expanded.
 - **Raw HTML and inline scripts**: `Documents.rawHtml(...)` bypasses escaping and compiler validation of IDs, links, and accessibility. Pass only trusted, pre-sanitized HTML; use `text(...)` for user-controlled input. `Documents.script(type, source)` escapes `</script` sequences in `source` but does not validate script code.
 - **Document sections**: A portable `Section` accepts only portable children. Wrap it with `DocumentSection.of(section, ...)` when its body includes footnotes or other document content.
 
@@ -63,6 +63,7 @@ Implement `DocumentComponent` or `DocumentScope` when a reusable component needs
 | `contributeHead(content)` | Appends elements to `<head>` in registration order; use `StateKey` state to deduplicate |
 | `atDocumentEnd(owner, callback)` | Registers an end-of-body section; the first registration per owner wins |
 | `contributeScript(script)` | Registers a [`PageScript`](#contribute-a-page-script); each script ID emits once per page |
+| `contributeWorker(module)` | Publishes a [`ScriptModule`](#dedicated-module-workers) as a dedicated worker; each name is declared once per page |
 | `address()` | Returns the page's [`PageAddress`](sites.md#know-the-current-page-in-a-shared-layout) in a compiled site, or empty for a standalone page |
 | `canonicalUrl()` | Returns the explicit canonical URL, otherwise the absolute published URL when there is one |
 | `headings()` | Returns a snapshot of collected outline headings (complete inside `Documents.late`) |
@@ -85,7 +86,7 @@ Heading.of(2, "Install", Elements.code().text("mvn"), Elements.text(" verify"))
 - `Section.of(id, title)` binds a page-level ID on `<section>` and outlines that ID automatically for heading levels `2` through `4`. Use `Heading` directly for levels `1`, `5`, `6`, or rich heading phrasing.
 - Ordinary HTML headings, dialog titles, and the footnotes heading are not outlined. If two headings outline the same target, the first is kept.
 
-`TableOfContents.of(title)` uses a late callback to render the page's collected outline in document order, so you can place it before the sections. Heading levels 3 through 6 indent progressively. Call `.levels(min, max)` (within `1` through `6`) to filter entries to a heading level range, use `TableOfContents.headings(list)` for a fixed list, or use `DocLayout.of(sections...)` to pair sections with a sticky table of contents.
+`TableOfContents.of(title)` uses a late callback to render the page's collected outline in the order it was collected, so you can place it before the sections. Heading levels 3 through 6 indent progressively. Call `.levels(min, max)` (within `1` through `6`) to filter entries to a heading level range, use `TableOfContents.headings(list)` for a fixed list, or use `DocLayout.of(sections...)` to pair sections with a sticky table of contents.
 
 The title also names the navigation landmark by default. To keep the same visible title on two responsive outlines, give each landmark a distinct name with `TableOfContents.of("On this page").label("On this page, sidebar")` and `TableOfContents.of("On this page").label("On this page, compact")`. Keep the visible words in the accessible name.
 
@@ -178,7 +179,7 @@ SocialMeta.of(title)
     .withArticle();
 ```
 
-You can also attach the component through `document.withSeo(SeoMetadata.defaults().withSocial(preview))`. Choose one placement per page. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
+Place it once per page, for example with `Documents.fragment(preview, body)`. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
 
 ## Contribute a page script
 
@@ -231,7 +232,7 @@ For generated files, use `ScriptModule.of("charts", "/main.mjs", files)` with a 
 - A vendored module that imports another vendored module by name works when the page script declares both, since the import map covers every module on the page.
 - Under inline output, the import map holds each module as `data:` URLs. Name every file the module loads with a literal, as in `import("./chunk.js")` or `new URL("./image.wasm", import.meta.url)`; a computed path reports `unembeddable-module`. A script loaded by URL must resolve its own dependencies without a page import map. Bundle it into one file or publish the complete directory externally.
 - Two different sources under one name on one page report `script-module-conflict`. Pages of a site may use different sources under the same name.
-- On a page with a [browser bundle](browser-rendering.md) under external output, the deployment `Content-Security-Policy` allows the inline import map by its SHA-256 hash.
+- On a page with a [browser bundle](browser-rendering.md) under external output, the deployment `Content-Security-Policy` allows the inline import map, each `Documents.script(...)` and each authored `<style>` by its SHA-256 hash. It does not allow a script or style inside `Documents.rawHtml(...)`, which the compiler does not parse.
 
 The `unembeddable-module` diagnostic identifies the importing file, one-based line and column, the offending expression and the first path from the entry. The compiler scans reachable modules without evaluating branches. Inline publication recognizes `import.meta.url` as the base of a literal `new URL(...)` and cannot evaluate `import.meta.resolve(...)`. A missing file or a path outside the module requires correcting the browser build even if the external publisher can copy the directory.
 

@@ -1,15 +1,14 @@
 package dev.nthings.tessera.browser;
 
-import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.TagName;
 import org.graalvm.webimage.api.JSObject;
 
-/// The JavaScript event behind every [BrowserEvent], dispatched to a handler bound on `target`, an
-/// element with tag `tag`. The [EventType] of the handler selects the interface it receives.
-/// Accessors read the native event when called, so a handler pays only for the properties it uses;
-/// a property the event lacks, as when a script dispatches a plain `Event`, reads as its default.
-record NativeEvent(JSObject event, JSObject target, TagName tag)
-    implements BasicEvent,
+/// The JavaScript event behind every [BrowserEvent]. The [EventType] of the handler selects the
+/// interface it receives. Accessors read the native event when called, so a handler pays only for
+/// the properties it uses; a property the event lacks, as when a script dispatches a plain `Event`,
+/// reads as its default. The element the handler is bound on is the event's current target, which
+/// the browser clears once dispatch ends.
+record NativeEvent(JSObject event)
+    implements BrowserEvent,
         PointerEvent,
         WheelEvent,
         KeyboardEvent,
@@ -19,7 +18,7 @@ record NativeEvent(JSObject event, JSObject target, TagName tag)
 
   @Override
   public boolean directTarget() {
-    return Dom.same(Dom.object(event, "target"), target);
+    return Dom.same(Dom.object(event, "target"), Dom.object(event, "currentTarget"));
   }
 
   @Override
@@ -203,10 +202,12 @@ record NativeEvent(JSObject event, JSObject target, TagName tag)
 
   @Override
   public ControlState control() {
-    if (tag != HtmlTag.INPUT && tag != HtmlTag.TEXTAREA && tag != HtmlTag.SELECT) {
+    var state = Dom.controlState(event);
+    if (state == null) {
       throw new IllegalStateException(
-          "Form state requires an input, textarea or select current target");
+          "Form state requires an input, textarea or select current target; read it while the"
+              + " handler runs");
     }
-    return ControlCodec.state(Dom.controlState(target, event));
+    return ControlCodec.state(state);
   }
 }

@@ -75,10 +75,7 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
 
   /// A unitless line height, a finite, nonnegative multiple of the font size.
   default SELF lineHeight(double multiple) {
-    if (!Double.isFinite(multiple) || multiple < 0) {
-      throw new IllegalArgumentException("Line height must be finite and nonnegative: " + multiple);
-    }
-    return lineHeight(CssNumber.of(multiple));
+    return put(this, CssProperty.LINE_HEIGHT, CssText.nonNegative("Line height", multiple, ""));
   }
 
   /// A unitless line height from a number or number token.
@@ -215,10 +212,7 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
   /// `font-stretch` as a finite, nonnegative percentage of normal width, such as 87.5 for
   /// semi-condensed. The font needs a width axis or faces of different widths.
   default SELF fontStretch(double percent) {
-    if (!Double.isFinite(percent) || percent < 0) {
-      throw new IllegalArgumentException("Font stretch must be finite and nonnegative: " + percent);
-    }
-    return put(this, CssProperty.FONT_STRETCH, CssLength.pct(percent));
+    return put(this, CssProperty.FONT_STRETCH, CssText.nonNegative("Font stretch", percent, "%"));
   }
 
   /// `letter-spacing`, the space added between characters. Negative values tighten large type.

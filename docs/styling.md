@@ -83,7 +83,8 @@ For a single property, `Elements.section().token(Tokens.RADIUS_MD, CssLength.px(
 writes only `--radius-md`. The value must match the token's category. This low-level
 override does not check contrast or recompute aliases inherited from an ancestor.
 Use a complete theme for density, color palettes and other changes with dependent tokens.
-Neither operation paints a background or selects a color scheme by itself.
+Neither operation paints a background. A complete theme also sets `color-scheme` to the schemes
+it supports.
 
 ### Style what no component owns
 
@@ -144,7 +145,7 @@ Elements.div()
 | Durations | `CssDuration.ms(double)` and `CssDuration.of(java.time.Duration)` |
 | Easings and motion | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)`; `Animatable` includes `GRID_TEMPLATE_ROWS` |
 | Colors | `CssColor`: `oklch`, `srgb(rgb[, alpha])`, `srgb(r, g, b[, alpha])`, `hex`, `parseHex`, `mix`, `mixTransparent`, `sameHue`, `lightDark`, `contrast` |
-| Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)` (including 5-arg `offsetX` overloads), `offsetX(...)`; `CssShadow.of(...)`, `none()`, `lightDark(...)`, and `DesignToken.Shadow`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
+| Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)`, `offsetX(...)`; `CssShadow.of(...)`, `none()`, `lightDark(...)`, and `DesignToken.Shadow`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
 | Transforms | `Transform`: `scale`, `scaleX`, `scaleY`, `scale(x, y)`, `rotate`, `rotateX`, `rotateY`, `skew`, `perspective`, `translateX`, `translateY`, `then`; `transformOrigin(TransformOrigin)` or `(CssLength, CssLength)` |
 | Images and shapes | `CssImage`: `linearGradient`, `radialGradient`, `conicGradient`, `url`, `solid`, `of`, `none`, `lightDark`, and `DesignToken.Image` for `backgroundImage(...)`; `CssShape.polygon(...)` for `clipPath(...)` |
 | SVG paint and refs | `fill`, `fillNone`, `stroke`, `strokeWidth`, `strokeDashes`, `strokeDashOffset` (accepting `CssLength` or unitless `double` for `pathLength="1"`); `TagElement` overloads `fill`, `stroke`, `clipPath`, `mask`, `filter` take `ElementRef` and emit `url(#id)`. `SvgTag` includes filter primitives (`FILTER`, `FE_GAUSSIAN_BLUR`, `FE_DROP_SHADOW`, `FE_MERGE`, ...) |
@@ -276,7 +277,7 @@ Later writes replace earlier declarations for the same property. A shorthand cle
 | `rowGap(...).gap(...)` | Gap shorthand only                |
 | `gap(...).rowGap(...)` | Gap shorthand and row gap         |
 
-The same rule applies to borders and merged `Declarations`. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
+The same rule applies to borders, to merged `Declarations` and to shorthands written with `css(...)`, such as `css("padding", "0").pt(...)`. `whiteSpace(...)` and `textWrap(...)` both decide whether lines wrap, so call `textWrap` last to keep it. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
 
 Tessera reserves a stable scrollbar gutter on the document root. For a full-width layout, use
 `document.root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO))` in `withDocumentStyles`.
@@ -307,11 +308,11 @@ div().rounded(CssLength.rem(1))
 ```
 
 `ImageLayer.of(image)` centers the image without tiling. Use `at(x, y)`, `size(width, height)`,
-`cover()`, `contain()` and `repeat(...)` to derive new layers. For the former `Background.Dot`,
+`cover()`, `contain()` and `repeat(...)` to derive new layers. For a dot,
 use `CssImage.radialGradient` with two stops and position that layer over the track color.
 `CssImage.url` takes a trusted URL. Use a root-relative path such as `/assets/tile.svg` and register
 the file as a site asset. The site compiler reports
-[`missing-route-or-asset`](diagnostics.md#widgets-mounts-and-sites) for a root-relative image that
+[`missing-route-or-asset`](rules.md#missing-route-or-asset) for a root-relative image that
 nothing serves. It does not check other relative URLs, which the browser resolves against the
 stylesheet, or URLs in authored CSS text.
 
@@ -345,7 +346,7 @@ and the overlay uses 1. For a host that must remain sticky or absolute, keep its
 `isolate()` and `before` or `after` directly.
 
 Browsers generate no boxes for an image. To tint a photo, apply the overlay to an element around
-it. The compiler reports [`image-generated-box`](diagnostics.md#identity-markup-and-security) for
+it. The compiler reports [`image-generated-box`](rules.md#image-generated-box) for
 decorations on the image itself.
 
 ```java
@@ -548,7 +549,7 @@ Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE)).child(
 Give every direct child of a frame or band a placement. Without one, the browser
 puts the child in the next free column, which is usually a gutter. Both the
 compiler and browser roots reject the child with
-[`frame-placement`](diagnostics.md#identity-markup-and-security). Wrap text in an
+[`frame-placement`](rules.md#frame-placement). Wrap text in an
 element, because text alone cannot have a placement.
 
 The check covers frames applied to an element with `styles`. It accepts:
@@ -610,7 +611,7 @@ Call `on(condition, styles)` to apply declarations while a `Condition` holds. Co
 | Condition, in emission order | Matches |
 | --- | --- |
 | Container query | Size, stuck-edge, or snapped-axis conditions on a `Container` handle, in call order. |
-| `State` | An element state, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `POPOVER_OPEN`, `SELECTED`, `CURRENT`, `PRESSED`, `EXPANDED`, `BUSY`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
+| `State` | An element state, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `POPOVER_OPEN`, `SELECTED`, `CURRENT`, `TARGET`, `PRESSED`, `EXPANDED`, `BUSY`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
 | `Group` state | An enclosing element marked with the `Group` in that state, in the same state order. |
 | `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
 
@@ -732,7 +733,7 @@ sanitize CSS, validate property grammars or limit URLs.
 
 - Pass a plain property name and a single value without a final semicolon or `!important`.
   Use `customProperty` for custom properties. Known properties share the typed setters'
-  slots and shorthand handling. Other properties follow them in first-use order. Tessera
+  slots and shorthand handling. Other properties follow them in the order you last wrote them. Tessera
   cannot infer the longhands of unknown shorthands.
 - `stylesheet` appends rules verbatim after typed selectors and before grouped queries.
   A call inside `scope.on` stays inside that query. Text and whitespace affect scope reuse.

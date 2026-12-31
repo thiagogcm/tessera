@@ -31,7 +31,7 @@ record Example(String example, String words, String guidance) {
               "Comparison",
               "comparison comparisons compare sparse periods period previous baseline delta changes align aligned series chart charts annotate annotations annotation event events anomaly",
               "Use regular(step).previous for adjacent periods. SeriesReference aligns equal"
-                  + " durations. Use current.align(previous) to reach reports from either period"
+                  + " durations. Use current.series().align(previous) to reach reports from either period"
                   + " by keyboard and in the table. TimePlot.annotation clips points and spans."),
           new Example(
               "Filters",
@@ -154,7 +154,7 @@ record Example(String example, String words, String guidance) {
           new Example(
               "Inspect",
               "inspect explain trace source tree computed cascade",
-              "Use PageTree for structure, Inspector.styles for Java writes and BrowserStyles for"
+              "Use PageTree for structure, Inspector.styles for Java writes and BrowserStyleReport for"
                   + " computed values. Use the Inspect example to compare them on a local page."),
           new Example(
               "Metric",

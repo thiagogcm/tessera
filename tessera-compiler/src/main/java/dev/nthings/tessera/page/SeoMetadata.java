@@ -1,12 +1,12 @@
 package dev.nthings.tessera.page;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import dev.nthings.tessera.document.components.SocialMeta;
 import java.net.URI;
 import java.time.LocalDate;
 import org.jspecify.annotations.Nullable;
 
-/// Search engine and link preview settings, independent of the site's internal search.
+/// Search engine settings, independent of the site's internal search. Link previews come from the
+/// [SocialMeta][dev.nthings.tessera.document.components.SocialMeta] component.
 @CheckReturnValue
 public final class SeoMetadata {
   private final @Nullable URI canonicalUrl;
@@ -14,25 +14,22 @@ public final class SeoMetadata {
   private final boolean follow;
   private final boolean sitemap;
   private final @Nullable LocalDate lastModified;
-  private final @Nullable SocialMeta social;
 
   private SeoMetadata(
       @Nullable URI canonicalUrl,
       boolean index,
       boolean follow,
       boolean sitemap,
-      @Nullable LocalDate lastModified,
-      @Nullable SocialMeta social) {
+      @Nullable LocalDate lastModified) {
     this.canonicalUrl = canonicalUrl;
     this.index = index;
     this.follow = follow;
     this.sitemap = sitemap;
     this.lastModified = lastModified;
-    this.social = social;
   }
 
   public static SeoMetadata defaults() {
-    return new SeoMetadata(null, true, true, true, null, null);
+    return new SeoMetadata(null, true, true, true, null);
   }
 
   public SeoMetadata withCanonicalUrl(URI url) {
@@ -43,27 +40,23 @@ public final class SeoMetadata {
       throw new IllegalArgumentException(
           "Canonical URL must be an absolute http(s) URL without user info or a fragment: " + url);
     }
-    return new SeoMetadata(url, index, follow, sitemap, lastModified, social);
+    return new SeoMetadata(url, index, follow, sitemap, lastModified);
   }
 
   public SeoMetadata withNoIndex() {
-    return new SeoMetadata(canonicalUrl, false, follow, sitemap, lastModified, social);
+    return new SeoMetadata(canonicalUrl, false, follow, sitemap, lastModified);
   }
 
   public SeoMetadata withNoFollow() {
-    return new SeoMetadata(canonicalUrl, index, false, sitemap, lastModified, social);
+    return new SeoMetadata(canonicalUrl, index, false, sitemap, lastModified);
   }
 
   public SeoMetadata withoutSitemap() {
-    return new SeoMetadata(canonicalUrl, index, follow, false, lastModified, social);
+    return new SeoMetadata(canonicalUrl, index, follow, false, lastModified);
   }
 
   public SeoMetadata withLastModified(LocalDate date) {
-    return new SeoMetadata(canonicalUrl, index, follow, sitemap, date, social);
-  }
-
-  public SeoMetadata withSocial(SocialMeta metadata) {
-    return new SeoMetadata(canonicalUrl, index, follow, sitemap, lastModified, metadata);
+    return new SeoMetadata(canonicalUrl, index, follow, sitemap, date);
   }
 
   public @Nullable URI canonicalUrl() {
@@ -72,10 +65,6 @@ public final class SeoMetadata {
 
   public @Nullable LocalDate lastModified() {
     return lastModified;
-  }
-
-  public @Nullable SocialMeta social() {
-    return social;
   }
 
   public boolean indexable() {

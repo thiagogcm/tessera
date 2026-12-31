@@ -19,7 +19,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
 
 /// Browser-owned mailbox tabs that a background sync and the Delete key change, and app-bound
 /// settings tabs that switch only when the application accepts the request.
@@ -29,7 +28,7 @@ public final class TabsDemo {
 
   private final List<String> mailboxes = new ArrayList<>(MAILBOXES);
   private String current = "Drafts";
-  private @Nullable String section = "account";
+  private String section = "account";
   private String requested = "none";
   private boolean allowSwitching;
 
@@ -47,7 +46,7 @@ public final class TabsDemo {
                     .activation(Activation.MANUAL)
                     .tab("account", "Account", p().text("Account settings"))
                     .tab("billing", "Billing", p().text("Billing settings")))
-            .bindSelection(Optional.ofNullable(section))
+            .bindSelection(Optional.of(section))
             .onSelectionRequest(key -> {
               requested = key;
               if (allowSwitching) {
@@ -72,7 +71,8 @@ public final class TabsDemo {
                     Events.KEYDOWN,
                     event -> {
                       if (event.key().equals("Delete")) {
-                        root.update(() -> mailboxes.remove(current)).run();
+                        mailboxes.remove(current);
+                        root.invalidate();
                       }
                     })
                 .child(LiveTabs.of(tabs).onSelectionRequest(key -> current = key)))

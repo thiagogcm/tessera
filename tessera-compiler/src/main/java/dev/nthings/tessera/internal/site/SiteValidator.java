@@ -15,6 +15,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
@@ -83,13 +84,17 @@ final class SiteValidator {
   /// relative to `/404.html` breaks at every other depth and is reported too.
   static void validateLinks(
       SiteDefinition site, List<SitePage> pages, OutputPaths paths, List<Diagnostic> diagnostics) {
-    var idsByRoute = new HashMap<SiteRoute, Set<String>>();
-    pages.forEach(page -> idsByRoute.put(page.route(), page.prepared().registeredDomIds()));
+    var idsByPath = new HashMap<String, Set<String>>();
+    pages.forEach(page -> idsByPath.put(page.path(), page.prepared().registeredDomIds()));
+    // Most links repeat on every page, as in a menu, and these mean the same on each of them.
+    var valid = new HashSet<String>();
     for (var page : pages) {
       var source = page.path();
       for (var link : page.prepared().outgoingLinks().entrySet()) {
         var href = link.getKey();
-        var location = page.prepared().locate(link.getValue());
+        if (valid.contains(href)) {
+          continue;
+        }
         var reference = URI.create(href);
         if (source.equals(SiteRoute.NOT_FOUND_PATH) && hasRelativePath(reference)) {
           diagnostics.add(
@@ -97,16 +102,12 @@ final class SiteValidator {
                   "not-found-relative-link",
                   "The not-found page links to \"" + href + "\" relative to its own URL",
                   "Start the link with / so it resolves from any URL the host serves the page at.",
-                  location,
+                  page.prepared().locate(link.getValue()),
                   null));
           continue;
         }
-        var local = page.address().resolvePath(reference).orElse(null);
-        if (local == null) {
-          continue;
-        }
-        var path = site.redirects().getOrDefault(local, local);
-        if (!paths.claimed().contains(path)) {
+        var path = page.address().resolvePath(reference).orElse(null);
+        if (path != null && !paths.claimed().contains(path)) {
           diagnostics.add(
               Diagnostic.error(
                   "missing-route-or-asset",
@@ -117,17 +118,17 @@ final class SiteValidator {
                       + "\"",
                   "Register the destination route or asset, or correct the URL relative to this page's published URL."
                       + Spelling.hint("path", path, paths.claimed()),
-                  location,
+                  page.prepared().locate(link.getValue()),
                   null));
           continue;
         }
-        var target = paths.route(path);
+        var target = path == null ? null : paths.page(site.redirects().getOrDefault(path, path));
         var fragment = reference.getFragment();
         if (target != null
             && fragment != null
             && !fragment.isEmpty()
             && !fragment.equalsIgnoreCase(TOP_FRAGMENT)
-            && !Objects.requireNonNull(idsByRoute.get(target)).contains(fragment)) {
+            && !Objects.requireNonNull(idsByPath.get(target.routePath())).contains(fragment)) {
           diagnostics.add(
               Diagnostic.error(
                   "missing-route-fragment",
@@ -136,34 +137,36 @@ final class SiteValidator {
                       + "\" links to missing target anchor #"
                       + fragment
                       + " on route \""
-                      + target.path()
+                      + target.routePath()
                       + "\"",
                   "Correct the fragment or add the matching ID to the destination page."
                       + Spelling.hint(
-                          "ID", fragment, Objects.requireNonNull(idsByRoute.get(target))),
-                  location,
+                          "ID",
+                          fragment,
+                          Objects.requireNonNull(idsByPath.get(target.routePath()))),
+                  page.prepared().locate(link.getValue()),
                   null));
+        } else if (href.startsWith("/") || reference.isAbsolute()) {
+          valid.add(href);
         }
       }
     }
   }
 
-  /// Reports each root-relative image URL that the document styles or the styles of a page load and
-  /// nothing answers. A URL reported for the document styles is not repeated for the pages.
+  /// Reports each root-relative image URL that nothing answers. `documentImages` are those of the
+  /// document styles and the theme, which are not repeated for the pages.
   static void validateStyleImages(
-      SiteDefinition site,
       Set<String> documentImages,
       List<SitePage> pages,
       OutputPaths paths,
       List<Diagnostic> diagnostics) {
     for (var url : documentImages) {
-      // Every page shares the document styles, and any address resolves a root-relative URL alike.
+      // Every page shares these, and any address resolves a root-relative URL alike.
       checkStyleImage(
-              site,
               url,
               pages.getFirst().address(),
               paths,
-              "The document styles",
+              "The theme or the document styles",
               () -> Location.ROOT)
           .ifPresent(diagnostics::add);
     }
@@ -175,7 +178,6 @@ final class SiteValidator {
           .forEach((url, rule) -> {
             if (!documentImages.contains(url)) {
               checkStyleImage(
-                      site,
                       url,
                       page.address(),
                       paths,
@@ -188,7 +190,6 @@ final class SiteValidator {
   }
 
   private static Optional<Diagnostic> checkStyleImage(
-      SiteDefinition site,
       String url,
       PageAddress address,
       OutputPaths paths,
@@ -208,7 +209,6 @@ final class SiteValidator {
     }
     return address
         .resolvePath(reference)
-        .map(local -> site.redirects().getOrDefault(local, local))
         .filter(path -> !paths.claimed().contains(path))
         .map(path ->
             Diagnostic.error(
@@ -225,7 +225,7 @@ final class SiteValidator {
   private static Location styledElement(PreparedPage page, StyleSheet.Rule rule) {
     return Stream.of(page.bodyNodes(), page.headNodes())
         .flatMap(List::stream)
-        .flatMap(SiteValidator::tags)
+        .flatMap(LinkedNode::tags)
         .filter(tag -> {
           var attributes = tag.attributes();
           return List.of(attributes.getOrDefault("class", "").split(" ")).contains(rule.key())
@@ -234,15 +234,6 @@ final class SiteValidator {
         .findFirst()
         .map(LinkedNode.Tag::location)
         .orElse(Location.ROOT);
-  }
-
-  private static Stream<LinkedNode.Tag<String>> tags(LinkedNode<String> node) {
-    return switch (node) {
-      case LinkedNode.Tag<String> tag ->
-          Stream.concat(Stream.of(tag), tag.children().stream().flatMap(SiteValidator::tags));
-      case LinkedNode.Group<String> group -> group.children().stream().flatMap(SiteValidator::tags);
-      case LinkedNode.Text<String> _, LinkedNode.Special<String> _ -> Stream.empty();
-    };
   }
 
   private static boolean hasRelativePath(URI reference) {

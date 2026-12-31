@@ -1,7 +1,6 @@
 package dev.nthings.tessera.publish;
 
 import dev.nthings.tessera.document.PageAddress;
-import dev.nthings.tessera.internal.resource.OutputPaths;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -14,21 +13,27 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.Comparator;
-import java.util.List;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /// Publishes a complete site on disk. Use a dedicated directory and a single writer per site.
 ///
 /// The writer leaves a `.tessera-site` file in each directory whose files are all its own, and
-/// replaces the contents of no other directory.
+/// replaces the contents of no other directory. The file lists the paths it published, one a line.
 public final class SiteWriter {
+  private static final String MARKER = CompiledSite.MARKER_PATH.substring(1);
+
   private SiteWriter() {}
 
   /// How to handle files outside the new build.
   public enum Cleanup {
-    /// Remove stale output, keeping top-level dot entries such as `.git`. The directory must be
-    /// new, hold only dot entries, or have been published by this writer.
+    /// Remove stale output, keeping top-level dot entries this writer did not publish, such as
+    /// `.git`. The directory must be new, hold only dot entries, or have been published by this
+    /// writer.
     REPLACE,
     /// Also retain other files, in any directory. A file/directory conflict aborts publication.
     PRESERVE
@@ -58,6 +63,7 @@ public final class SiteWriter {
       if (existing && !Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) {
         throw new IllegalArgumentException("Expected a real output directory: " + target);
       }
+      var published = existing ? published(target) : Set.<Path>of();
       var owned = !existing || isOwned(target);
       if (!owned && cleanup == Cleanup.REPLACE) {
         throw new IllegalArgumentException(
@@ -70,17 +76,22 @@ public final class SiteWriter {
       var backup = work.resolve("previous");
       try {
         var staged = Files.createDirectory(work.resolve("site"));
-        writeSite(site, staged);
-        var marker = staged.resolve(OutputPaths.PUBLICATION_MARKER);
-        if (owned) {
-          Files.createFile(marker);
-        } else if (!Files.notExists(marker, LinkOption.NOFOLLOW_LINKS)) {
+        var files = writeSite(site, staged);
+        var marker = staged.resolve(MARKER);
+        if (!Files.notExists(marker, LinkOption.NOFOLLOW_LINKS)) {
           // A case-insensitive filesystem may alias a distinct URL to the ownership marker.
-          throw new IllegalArgumentException(
-              "Reserved publication marker: " + OutputPaths.PUBLICATION_MARKER);
+          throw new IllegalArgumentException("Reserved publication marker: " + MARKER);
         }
         if (existing) {
-          preserve(target, staged, cleanup);
+          var retained = new Retention(target, staged, cleanup, published);
+          Files.walkFileTree(target, retained);
+          files.addAll(retained.kept);
+          owned &= !retained.foreign;
+        }
+        if (owned) {
+          Files.write(marker, files.stream().map(SiteWriter::line).sorted().toList());
+        }
+        if (existing) {
           Files.move(target, backup, StandardCopyOption.ATOMIC_MOVE);
         }
         try {
@@ -97,7 +108,13 @@ public final class SiteWriter {
           throw failure;
         }
         if (existing) {
-          deleteTree(backup);
+          try {
+            deleteTree(backup);
+          } catch (IOException failure) {
+            throw new IOException(
+                "Published " + target + ", but cannot delete the previous site at " + backup,
+                failure);
+          }
         }
       } finally {
         // Never discard the recovery copy after a failed rollback.
@@ -112,8 +129,12 @@ public final class SiteWriter {
 
   private static void checkCleanable(Path root) throws IOException {
     var home = Path.of(System.getProperty("user.home", "/")).toAbsolutePath().normalize();
+    var realHome = Files.exists(home) ? home.toRealPath() : home;
     var working = Path.of("").toRealPath();
-    if (root.getParent() == null || home.startsWith(root) || working.startsWith(root)) {
+    if (root.getParent() == null
+        || home.startsWith(root)
+        || realHome.startsWith(root)
+        || working.startsWith(root)) {
       throw new IllegalArgumentException(
           "Refusing to replace " + root + ": choose a dedicated output directory");
     }
@@ -122,8 +143,7 @@ public final class SiteWriter {
   /// Whether replacing the contents of `directory` can remove only earlier output: the marker says
   /// so, or there is nothing to remove, as dot entries are kept.
   private static boolean isOwned(Path directory) throws IOException {
-    if (Files.isRegularFile(
-        directory.resolve(OutputPaths.PUBLICATION_MARKER), LinkOption.NOFOLLOW_LINKS)) {
+    if (isMarked(directory)) {
       return true;
     }
     try (var entries = Files.list(directory)) {
@@ -131,60 +151,136 @@ public final class SiteWriter {
     }
   }
 
-  private static void writeSite(CompiledSite site, Path root) throws IOException {
-    for (var entry : site.pages().entrySet()) {
-      writeFile(
-          root,
-          PageAddress.of(entry.getKey()).outputPath().value(),
-          entry.getValue().getBytes(StandardCharsets.UTF_8));
-    }
-    for (var file : site.assets().values()) {
-      writeFile(root, file.path().value(), file.content());
-    }
+  private static boolean isMarked(Path directory) {
+    return Files.isRegularFile(directory.resolve(MARKER), LinkOption.NOFOLLOW_LINKS);
   }
 
-  private static void writeFile(Path root, String urlPath, byte[] content) throws IOException {
+  /// The files that the marker of `directory` lists, relative to it.
+  private static Set<Path> published(Path directory) throws IOException {
+    if (!isMarked(directory)) {
+      return Set.of();
+    }
+    return Files.readAllLines(directory.resolve(MARKER)).stream()
+        .map(directory.getFileSystem()::getPath)
+        .collect(Collectors.toSet());
+  }
+
+  /// `file` as the marker lists it.
+  private static String line(Path file) {
+    return file.toString().replace(file.getFileSystem().getSeparator(), "/");
+  }
+
+  /// Writes the site and returns its files, relative to `root`.
+  private static Set<Path> writeSite(CompiledSite site, Path root) throws IOException {
+    var files = new HashSet<Path>();
+    for (var entry : site.pages().entrySet()) {
+      files.add(
+          writeFile(
+              root,
+              PageAddress.of(entry.getKey()).outputPath().value(),
+              entry.getValue().getBytes(StandardCharsets.UTF_8)));
+    }
+    for (var file : site.assets().values()) {
+      files.add(writeFile(root, file.path().value(), file.content()));
+    }
+    return files;
+  }
+
+  private static Path writeFile(Path root, String urlPath, byte[] content) throws IOException {
     var target = root.resolve(urlPath.substring(1)).normalize();
     if (!target.startsWith(root)) {
       throw new IllegalArgumentException("Output escapes the site directory: " + urlPath);
     }
     Files.createDirectories(Objects.requireNonNull(target.getParent()));
     Files.write(target, content, StandardOpenOption.CREATE_NEW);
+    return root.relativize(target);
   }
 
-  private static void preserve(Path root, Path staged, Cleanup cleanup) throws IOException {
-    Files.walkFileTree(
-        root,
-        new SimpleFileVisitor<>() {
-          private boolean keep(Path path) {
-            return cleanup == Cleanup.PRESERVE
-                || root.relativize(path).getName(0).toString().startsWith(".");
-          }
+  /// Carries the files the new build does not replace from the old tree into the staged one.
+  private static final class Retention extends SimpleFileVisitor<Path> {
+    private final Path root;
+    private final Path staged;
+    private final Cleanup cleanup;
+    private final Set<Path> previous;
 
-          @Override
-          public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
-              throws IOException {
-            if (!dir.equals(root)) {
-              if (!keep(dir)) {
-                return FileVisitResult.SKIP_SUBTREE;
-              }
-              Files.createDirectories(staged.resolve(root.relativize(dir)));
-            }
-            return FileVisitResult.CONTINUE;
-          }
+    /// The retained files of earlier builds.
+    private final Set<Path> kept = new HashSet<>();
 
-          @Override
-          public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
-              throws IOException {
-            if (keep(file)) {
-              var destination = staged.resolve(root.relativize(file));
-              if (!Files.isRegularFile(destination, LinkOption.NOFOLLOW_LINKS)) {
-                retain(file, destination, attrs);
-              }
-            }
-            return FileVisitResult.CONTINUE;
-          }
-        });
+    /// Whether a retained file outside the dot entries is not from an earlier build.
+    private boolean foreign;
+
+    private Retention(Path root, Path staged, Cleanup cleanup, Set<Path> previous) {
+      this.root = root;
+      this.staged = staged;
+      this.cleanup = cleanup;
+      this.previous = previous;
+    }
+
+    private static boolean isDotEntry(Path relative) {
+      return relative.getName(0).toString().startsWith(".");
+    }
+
+    /// Creates only empty directories, which `.git` needs. A file creates the ones that hold it, so
+    /// none is left behind by the files of earlier builds.
+    @Override
+    public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
+        throws IOException {
+      if (dir.equals(root)) {
+        return FileVisitResult.CONTINUE;
+      }
+      var relative = root.relativize(dir);
+      if (cleanup == Cleanup.REPLACE && !isDotEntry(relative)) {
+        return FileVisitResult.SKIP_SUBTREE;
+      }
+      try (var entries = Files.list(dir)) {
+        if (entries.findAny().isEmpty()) {
+          Files.createDirectories(staged.resolve(relative));
+        }
+      }
+      return FileVisitResult.CONTINUE;
+    }
+
+    @Override
+    public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+      var relative = root.relativize(file);
+      if (relative.toString().equals(MARKER) && attrs.isRegularFile()) {
+        return FileVisitResult.CONTINUE;
+      }
+      var ours = previous.contains(relative);
+      if (cleanup == Cleanup.REPLACE && (ours || !isDotEntry(relative))) {
+        return FileVisitResult.CONTINUE;
+      }
+      var destination = staged.resolve(relative);
+      if (Files.isRegularFile(destination, LinkOption.NOFOLLOW_LINKS)) {
+        return FileVisitResult.CONTINUE;
+      }
+      Files.createDirectories(Objects.requireNonNull(destination.getParent()));
+      retain(file, destination, attrs);
+      if (ours) {
+        kept.add(relative);
+      } else {
+        foreign |= !isDotEntry(relative);
+      }
+      return FileVisitResult.CONTINUE;
+    }
+
+    /// Restores the permissions of the directory last, since they may forbid adding files.
+    @Override
+    public FileVisitResult postVisitDirectory(Path dir, @Nullable IOException failure)
+        throws IOException {
+      if (failure != null) {
+        throw failure;
+      }
+      var destination = staged.resolve(root.relativize(dir));
+      if (Files.isDirectory(destination, LinkOption.NOFOLLOW_LINKS) && hasPermissions(dir)) {
+        Files.setPosixFilePermissions(destination, Files.getPosixFilePermissions(dir));
+      }
+      return FileVisitResult.CONTINUE;
+    }
+  }
+
+  private static boolean hasPermissions(Path path) {
+    return path.getFileSystem().supportedFileAttributeViews().contains("posix");
   }
 
   /// Hard-links a retained regular file into the staged tree, so `.git` or a preserved site costs
@@ -203,12 +299,34 @@ public final class SiteWriter {
   }
 
   private static void deleteTree(Path root) throws IOException {
-    List<Path> tree;
-    try (var paths = Files.walk(root)) {
-      tree = paths.sorted(Comparator.reverseOrder()).toList();
-    }
-    for (var path : tree) {
-      Files.delete(path);
-    }
+    Files.walkFileTree(
+        root,
+        new SimpleFileVisitor<>() {
+          @Override
+          public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
+              throws IOException {
+            if (!Files.isWritable(dir) && hasPermissions(dir)) {
+              Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
+            }
+            return FileVisitResult.CONTINUE;
+          }
+
+          @Override
+          public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
+              throws IOException {
+            Files.delete(file);
+            return FileVisitResult.CONTINUE;
+          }
+
+          @Override
+          public FileVisitResult postVisitDirectory(Path dir, @Nullable IOException failure)
+              throws IOException {
+            if (failure != null) {
+              throw failure;
+            }
+            Files.delete(dir);
+            return FileVisitResult.CONTINUE;
+          }
+        });
   }
 }

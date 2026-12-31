@@ -2,6 +2,7 @@ package dev.nthings.tessera.showcase.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.ColorScheme;
@@ -15,31 +16,29 @@ import dev.nthings.tessera.css.Typography;
 import dev.nthings.tessera.css.UnderlineStyle;
 import dev.nthings.tessera.css.WritingMode;
 import dev.nthings.tessera.inspect.BrowserStyleReport;
-import dev.nthings.tessera.inspect.BrowserStyles;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.showcase.ShowcaseSite;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Browser cascade diagnostics")
-class BrowserStylesIT {
+class BrowserStyleReportIT {
   private static BrowserStyleReport report(Page page, String selector, String property) {
     return BrowserStyleReport.from(
-        page.locator(selector).evaluate(BrowserStyles.script(), property));
+        page.locator(selector).evaluate(BrowserStyleReport.script(), property));
   }
 
-  private static Object inspect(Page page, String property, String expression) {
-    return page.locator("#probe")
-        .evaluate(
-            "(el, p) => {const result = ("
-                + BrowserStyles.script()
-                + ")(el, p); return "
-                + expression
-                + ";}",
-            property);
+  private static BrowserStyleReport probe(Page page, String property) {
+    return report(page, "#probe", property);
   }
 
-  private static final String VALUES = "result.nodes[0].matches.map(m => m.value)";
+  private static List<String> values(BrowserStyleReport.Node node) {
+    return node.matches().stream().map(BrowserStyleReport.Match::value).toList();
+  }
+
+  private static List<String> values(Page page, String property) {
+    return values(probe(page, property).nodes().getFirst());
+  }
 
   @BrowserTest
   @DisplayName(
@@ -111,18 +110,59 @@ class BrowserStylesIT {
         </style>
         <span id="probe" style="color: teal">text</span>
         """);
-    assertThat(inspect(page, "color", "result.nodes[0].matches.map(m => m.path.join(' / '))"))
-        .isEqualTo(
-            List.of(
-                "@layer first / #probe",
-                "@layer first / span",
-                "@layer last / #probe",
-                "style attribute",
-                "span"));
+    assertThat(probe(page, "color").nodes().getFirst().matches())
+        .extracting(match -> String.join(" / ", match.path()))
+        .containsExactly(
+            "@layer first / #probe",
+            "@layer first / span",
+            "@layer last / #probe",
+            "style attribute",
+            "span");
     page.locator("#probe").evaluate("el => el.style.setProperty('color','green','important')");
-    assertThat(inspect(page, "color", VALUES))
-        .isEqualTo(List.of("green", "red", "purple", "red", "blue"));
-    assertThat(inspect(page, "color", "result.computed")).isEqualTo("rgb(0, 128, 0)");
+    assertThat(values(page, "color")).containsExactly("green", "red", "purple", "red", "blue");
+    assertThat(probe(page, "color").computed()).isEqualTo("rgb(0, 128, 0)");
+  }
+
+  @BrowserTest
+  @DisplayName("ranks a longhand set through a shorthand with a variable by that shorthand")
+  void shorthandVariables(Session session) {
+    var page = session.page();
+    page.setContent(
+        """
+        <style>
+          :root { --space: 12px; --line: 3px solid; --round: 5px }
+          span { padding-block: 4px; padding-block: 8px 1px }
+          #probe { padding-block: var(--space); border: var(--line); border-radius: var(--round) }
+        </style>
+        <span id="probe">text</span>
+        """);
+    var report = probe(page, "padding-block-start");
+    assertThat(report.computed()).isEqualTo("12px");
+    assertThat(report.nodes().getFirst().matches())
+        .extracting(BrowserStyleReport.Match::property, BrowserStyleReport.Match::value)
+        .containsExactly(
+            tuple("padding-block", "var(--space)"), tuple("padding-block-start", "8px"));
+    assertThat(report.tokens())
+        .singleElement()
+        .satisfies(token -> assertThat(token.name()).isEqualTo("--space"));
+    assertThat(values(page, "border-top-left-radius")).containsExactly("var(--round)");
+    assertThat(values(page, "border-top-width")).containsExactly("var(--line)");
+  }
+
+  @BrowserTest
+  @DisplayName("says that a shorthand leaves out rules for one of its parts")
+  void shorthandProperty(Session session) {
+    var page = session.page();
+    page.setContent(
+        """
+        <style>#probe { margin: 4px } #probe { margin-top: 9px }</style>
+        <div id="probe">text</div>
+        """);
+    var report = probe(page, "margin");
+    assertThat(report.nodes().getFirst().matches()).hasSize(1);
+    assertThat(report.warnings())
+        .singleElement()
+        .satisfies(warning -> assertThat(warning).contains("margin is a shorthand", "margin-top"));
   }
 
   @BrowserTest
@@ -143,16 +183,17 @@ class BrowserStylesIT {
         </style>
         <section data-scope="card-1"><div><button id="probe">focus</button></div></section>
         """);
-    assertThat(inspect(page, "font-weight", VALUES)).isEqualTo(List.of("500", "400", "300"));
+    assertThat(values(page, "font-weight")).containsExactly("500", "400", "300");
     page.locator("#probe").focus();
-    assertThat(inspect(page, "font-weight", VALUES)).isEqualTo(List.of("600", "500", "400", "300"));
-    assertThat(inspect(page, "font-weight", "result.nodes[0].matches[0].key")).isEqualTo("card-1");
+    assertThat(values(page, "font-weight")).containsExactly("600", "500", "400", "300");
+    assertThat(probe(page, "font-weight").nodes().getFirst().matches().getFirst().key())
+        .isEqualTo("card-1");
     page.locator("section").evaluate("el => el.style.width = '400px'");
-    assertThat(inspect(page, "font-weight", VALUES)).isEqualTo(List.of("500", "400", "300"));
+    assertThat(values(page, "font-weight")).containsExactly("500", "400", "300");
     session.width(390);
-    assertThat(inspect(page, "font-weight", VALUES)).isEqualTo(List.of("400", "300"));
+    assertThat(values(page, "font-weight")).containsExactly("400", "300");
     page.locator("div").evaluate("el => el.className = 'stop'");
-    assertThat(inspect(page, "font-weight", VALUES)).isEqualTo(List.of());
+    assertThat(values(page, "font-weight")).isEmpty();
   }
 
   @BrowserTest
@@ -178,10 +219,10 @@ class BrowserStylesIT {
           .map(s => Array.from(s.cssRules, r => r.cssText))]
         """;
     var before = page.evaluate(snapshot);
-    assertThat(
-            inspect(page, "color", "result.nodes.slice(0,3).map(n => n.matches.map(m => m.value))"))
-        .isEqualTo(List.of(List.of(), List.of("teal", "blue"), List.of("green", "teal", "blue")));
-    assertThat(inspect(page, "color", "result.computed")).isEqualTo("rgb(0, 128, 128)");
+    var report = probe(page, "color");
+    assertThat(report.nodes().stream().limit(3).map(BrowserStyleReportIT::values))
+        .containsExactly(List.of(), List.of("teal", "blue"), List.of("green", "teal", "blue"));
+    assertThat(report.computed()).isEqualTo("rgb(0, 128, 128)");
     assertThat(page.evaluate(snapshot)).isEqualTo(before);
   }
 

@@ -4,6 +4,8 @@ import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import dev.nthings.tessera.browser.example.PublishedWeb;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;
 import java.nio.file.Path;
@@ -58,11 +60,14 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
   /// Compiled sites, their servers, Playwright and one browser per engine.
   static final class Fixture implements AutoCloseable {
     private final Path build = Path.of(System.getProperty("wasm.build"));
+    private final boolean sources = Boolean.getBoolean("tessera.sources");
     private final Playwright playwright;
     private final Map<String, Browser> browsers = new HashMap<>();
     private final CompiledSite site;
     private final SitePreviewServer server;
     private @Nullable SitePreviewServer rootServer;
+    private @Nullable CompiledPage embedded;
+    private @Nullable CompiledPage embeddedSampler;
 
     Fixture() {
       PlaywrightAssertions.setDefaultAssertionTimeout(ASSERTION_TIMEOUT);
@@ -72,7 +77,7 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
     }
 
     private CompiledSite compile(String assetBase) {
-      return PublishedWeb.compile(build, assetBase, Boolean.getBoolean("tessera.sources"));
+      return PublishedWeb.compile(build, assetBase, sources);
     }
 
     /// The showcase as [#server()] serves it, with its bundle files under `/assets/demo`.
@@ -83,6 +88,31 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
     /// The directory the build wrote the images and the published site to.
     Path build() {
       return build;
+    }
+
+    /// A compiler for pages of a test's own, which accepts the images of this build.
+    Compiler pageCompiler() {
+      return Compiler.forPage().withSources(sources);
+    }
+
+    /// The inline page that holds both entries.
+    CompiledPage embedded() {
+      var compiled = embedded;
+      if (compiled == null) {
+        compiled = PublishedWeb.embedded(build, sources);
+        embedded = compiled;
+      }
+      return compiled;
+    }
+
+    /// The inline page that holds the sampler and its worker.
+    CompiledPage embeddedSampler() {
+      var compiled = embeddedSampler;
+      if (compiled == null) {
+        compiled = PublishedWeb.embeddedSampler(build, sources);
+        embeddedSampler = compiled;
+      }
+      return compiled;
     }
 
     /// The fixture site, publishing its bundle files under `/assets/demo`.

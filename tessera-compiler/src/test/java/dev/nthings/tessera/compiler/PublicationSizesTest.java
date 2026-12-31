@@ -16,8 +16,10 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
+import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.page.PublicationSizes;
@@ -83,6 +85,26 @@ class PublicationSizesTest {
             "/_redirects",
             "/sitemap.xml",
             "/search-index.json");
+  }
+
+  @Test
+  void inlineWorkersCountAsEmbeddedScripts() {
+    var worker = ScriptModule.of("sum", "onmessage = e => postMessage(e.data);");
+    var sizes =
+        Compiler.forPage()
+            .compileWithSizes(
+                PageDocument.of(
+                    "Sum",
+                    (DocumentComponent)
+                        context -> {
+                          context.contributeWorker(worker);
+                          return main(p("Computing"));
+                        }));
+    var data =
+        RenderedPage.of(sizes.output()).element("script[data-tessera-worker=sum]").data().length();
+
+    assertThat(sizes.sizes().embedded())
+        .contains(new Embedded(null, Kind.SCRIPT, "sum", data, data));
   }
 
   @Test

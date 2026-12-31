@@ -22,7 +22,9 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -35,6 +37,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("SitePreviewServer")
 @Timeout(10)
@@ -69,6 +72,7 @@ class SitePreviewServerTest {
     var response = get("/old?lang=pt");
     assertThat(response.statusCode()).isEqualTo(301);
     assertThat(response.headers().firstValue("Location")).hasValue("/guide/?lang=pt");
+    assertThat(response.headers().firstValue("Cache-Control")).hasValue("no-store");
     assertThat(site.assets().get("/_redirects").textContent()).isEqualTo("/old /guide/ 301\n");
   }
 
@@ -111,6 +115,45 @@ class SitePreviewServerTest {
 
     assertThat(response.statusCode()).isEqualTo(308);
     assertThat(response.headers().firstValue("Location")).hasValue("/guide/install/?q=a%2Bb");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/guide/", "/assets/logo.png", "/missing"})
+  @DisplayName("HEAD answers with the headers of GET and no body")
+  void answersHead(String url) throws Exception {
+    var full = get(url);
+    var request = HttpRequest.newBuilder(URI.create(server.baseUrl() + url)).HEAD().build();
+    var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+
+    assertThat(response.statusCode()).isEqualTo(full.statusCode());
+    assertThat(response.body()).isEmpty();
+    for (var header : List.of("Content-Length", "Content-Type", "Cache-Control")) {
+      assertThat(response.headers().firstValue(header))
+          .as(header)
+          .isEqualTo(full.headers().firstValue(header));
+    }
+  }
+
+  @Test
+  @DisplayName("a page header joins the site header of the same name, as in the published rules")
+  void combinesHeaders() throws Exception {
+    var policies =
+        new CompiledSite(
+            site.pages(),
+            site.stylesheets(),
+            site.assets(),
+            Map.of("/guide", Map.of("Content-Security-Policy", "script-src 'self'")),
+            new LinkedHashMap<>(Map.of("Content-Security-Policy", "img-src 'self'")),
+            Map.of(),
+            List.of(),
+            List.of());
+    try (var preview = SitePreviewServer.start(policies, 0)) {
+      var request = HttpRequest.newBuilder(URI.create(preview.baseUrl() + "/guide/")).build();
+      var response = client.send(request, HttpResponse.BodyHandlers.discarding());
+
+      assertThat(response.headers().allValues("Content-Security-Policy"))
+          .containsExactlyInAnyOrder("img-src 'self'", "script-src 'self'");
+    }
   }
 
   @Test
@@ -185,6 +228,78 @@ class SitePreviewServerTest {
       assertThat(published.tryAcquire(5, TimeUnit.SECONDS)).isTrue();
       assertThat(fetch(watching, "/")).contains("https://example.org/story");
     }
+  }
+
+  @Test
+  @DisplayName("a directory created while a rebuild misses events is still watched")
+  void watchesDirectoriesAfterOverflow(@TempDir Path sources) throws Exception {
+    var gate = new Semaphore(1);
+    var building = new Semaphore(0);
+    var published = new Semaphore(0);
+    Supplier<CompiledSite> build =
+        () -> {
+          building.release();
+          gate.acquireUninterruptibly();
+          gate.release();
+          return site;
+        };
+    try (var _ = SitePreviewServer.watch(0, build, published::release, failure -> {}, sources)) {
+      assertThat(building.tryAcquire(5, TimeUnit.SECONDS)).isTrue();
+      gate.acquireUninterruptibly();
+      Files.writeString(sources.resolve("first.txt"), "edit");
+      assertThat(building.tryAcquire(5, TimeUnit.SECONDS)).isTrue();
+      // The JDK drops the events of one directory beyond 512.
+      for (var i = 0; i < 700; i++) {
+        Files.createFile(sources.resolve("note" + i));
+      }
+      var posts = Files.createDirectory(sources.resolve("posts"));
+      gate.release();
+      awaitQuiet(published);
+
+      Files.writeString(posts.resolve("story.txt"), "edit");
+      assertThat(published.tryAcquire(5, TimeUnit.SECONDS)).isTrue();
+    }
+  }
+
+  @Test
+  @DisplayName("a callback that throws does not end the watch, and none runs after close")
+  void survivesCallbacks(@TempDir Path sources) throws Exception {
+    var gate = new Semaphore(1);
+    var building = new Semaphore(0);
+    var published = new Semaphore(0);
+    Supplier<CompiledSite> build =
+        () -> {
+          building.release();
+          gate.acquireUninterruptibly();
+          gate.release();
+          return site;
+        };
+    Runnable reloaded =
+        () -> {
+          published.release();
+          throw new IllegalStateException("callback");
+        };
+    try (var _ = SitePreviewServer.watch(0, build, reloaded, failure -> {}, sources)) {
+      for (var edit : List.of("first", "second")) {
+        Files.writeString(sources.resolve(edit), edit);
+        assertThat(published.tryAcquire(5, TimeUnit.SECONDS)).as(edit).isTrue();
+      }
+      awaitQuiet(published);
+      building.drainPermits();
+      gate.acquireUninterruptibly();
+      Files.writeString(sources.resolve("third"), "edit");
+      assertThat(building.tryAcquire(5, TimeUnit.SECONDS)).isTrue();
+    }
+    gate.release();
+    assertThat(published.tryAcquire(500, TimeUnit.MILLISECONDS)).isFalse();
+  }
+
+  /// Waits until `events` stops getting permits.
+  private static void awaitQuiet(Semaphore events) throws InterruptedException {
+    boolean active;
+    do {
+      active = events.tryAcquire(500, TimeUnit.MILLISECONDS);
+    } while (active);
   }
 
   private static String readString(Path file) {

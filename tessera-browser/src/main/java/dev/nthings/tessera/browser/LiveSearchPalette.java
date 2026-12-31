@@ -3,7 +3,6 @@ package dev.nthings.tessera.browser;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.internal.components.WidgetBridge;
-import dev.nthings.tessera.internal.components.WidgetBridge.SearchLink;
 import dev.nthings.tessera.internal.components.WidgetBridge.SearchParts;
 import dev.nthings.tessera.internal.components.WidgetBridge.SearchResult;
 import java.text.Normalizer;
@@ -31,7 +30,9 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
     return new LiveSearchPalette(palette);
   }
 
-  /// Creates the palette's native modal invoker.
+  /// Creates the palette's native modal invoker. A browser root does not handle the palette's
+  /// shortcuts, so call [SearchPalette#shortcuts] without arguments to keep the button from
+  /// advertising them.
   public TagElement triggerButton() {
     return palette.triggerButton();
   }
@@ -54,16 +55,12 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
   }
 
   /// A resolved result and its normalized search text.
-  private record Entry(SearchLink link, JSObject node, String text) {
-    Entry(SearchLink link, JSObject node) {
-      this(link, node, normalize(link.searchText()));
-    }
-  }
+  private record Entry(SearchPalette.Result result, JSObject node, String text) {}
 
   private static final class Controller extends WidgetController {
     private final JSObject input;
     private final JSObject empty;
-    private List<SearchLink> links;
+    private List<SearchPalette.Result> results;
     private List<Entry> entries;
     private List<Entry> visible = List.of();
     private @Nullable Entry focusedBeforePatch;
@@ -72,7 +69,7 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
       super(node, root);
       input = root.resolve(parts.input());
       empty = root.resolve(parts.empty());
-      links = links(parts);
+      results = results(parts);
       entries = entries(parts);
       listen(input, "input", _ -> filter());
       listen(node, "keydown", this::navigate);
@@ -88,19 +85,20 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
     @Override
     void update(WidgetBinding binding) {
       var parts = ((Binding) binding).parts();
-      var next = links(parts);
+      var next = results(parts);
       // The patch kept every result and the query.
-      if (next.equals(links)) {
+      if (next.equals(results)) {
         return;
       }
-      links = next;
+      results = next;
       entries = entries(parts);
       filter();
       // Results match by position, so the focused element can now show another link: focus follows
       // the link, or goes to the first match when it is gone.
       var before = focusToRestore(focusedBeforePatch, Entry::node);
       if (before != null) {
-        var same = visible.stream().filter(entry -> entry.link().equals(before.link())).findFirst();
+        var same =
+            visible.stream().filter(entry -> entry.result().equals(before.result())).findFirst();
         Dom.returnFocus(
             same.isPresent()
                 ? same.get().node()
@@ -108,13 +106,15 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
       }
     }
 
-    private static List<SearchLink> links(SearchParts parts) {
-      return parts.results().stream().map(SearchResult::link).toList();
+    private static List<SearchPalette.Result> results(SearchParts parts) {
+      return parts.results().stream().map(SearchResult::result).toList();
     }
 
     private List<Entry> entries(SearchParts parts) {
       return parts.results().stream()
-          .map(result -> new Entry(result.link(), root.resolve(result.ref())))
+          .map(result ->
+              new Entry(
+                  result.result(), root.resolve(result.ref()), normalize(result.searchText())))
           .toList();
     }
 

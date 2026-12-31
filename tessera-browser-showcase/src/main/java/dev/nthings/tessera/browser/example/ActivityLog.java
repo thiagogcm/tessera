@@ -30,8 +30,7 @@ final class ActivityLog {
   }
 
   private LiveContent view(LiveContext context) {
-    var list = Elements.ol().ariaLabel("Activity");
-    entries.forEach(entry -> list.child(Elements.li().text(entry)));
-    return LiveContent.of(Elements.section().children(Elements.h2().text("Activity"), list));
+    return LiveContent.of(
+        Elements.section().children(Elements.h2().text("Activity"), Ui.log("Activity", entries)));
   }
 }

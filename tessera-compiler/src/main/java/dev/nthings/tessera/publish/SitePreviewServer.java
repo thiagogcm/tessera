@@ -29,8 +29,9 @@ import org.jspecify.annotations.Nullable;
 /// It listens on `127.0.0.1` only. Responses carry `Cache-Control: no-store`. A route requested
 /// without its trailing slash gets a 308 redirect to its directory URL, keeping the query string,
 /// and `index.html` aliases are accepted. Every response carries the site's
-/// [CompiledSite#siteHeaders()], and each page its route's [CompiledSite#headers()]. Other paths
-/// return 404 with the site's [SiteRoute#notFound(PageDocument)] page when it has one.
+/// [CompiledSite#siteHeaders()], and each page also its route's [CompiledSite#headers()]. A name in
+/// both is sent twice, as Cloudflare Pages does for `_headers`, so two policies both apply. Other
+/// paths return 404 with the site's [SiteRoute#notFound(PageDocument)] page when it has one.
 ///
 /// [#start(CompiledSite, int)] serves a fixed snapshot. [#watch(int, Supplier, Path...)] rebuilds
 /// the site when files under the watched paths change and reloads open pages.
@@ -65,6 +66,7 @@ public final class SitePreviewServer implements AutoCloseable {
 
   private final HttpServer server;
   private final @Nullable WatchService watcher;
+  private volatile boolean closed;
 
   private SitePreviewServer(HttpServer server, @Nullable WatchService watcher) {
     this.server = server;
@@ -125,7 +127,7 @@ public final class SitePreviewServer implements AutoCloseable {
         Thread.ofPlatform()
             .daemon()
             .name("tessera-preview-watch")
-            .start(() -> rebuildOnChange(watcher, build, snapshot, reloaded, failed));
+            .start(() -> server.rebuildOnChange(watcher, build, snapshot, reloaded, failed));
         return server;
       } catch (IOException | RuntimeException | Error failure) {
         watcher.close();
@@ -160,7 +162,7 @@ public final class SitePreviewServer implements AutoCloseable {
     }
   }
 
-  private static void rebuildOnChange(
+  private void rebuildOnChange(
       WatchService watcher,
       Supplier<CompiledSite> build,
       AtomicReference<Snapshot> snapshot,
@@ -172,9 +174,11 @@ public final class SitePreviewServer implements AutoCloseable {
         do {
           var dir = (Path) key.watchable();
           for (var event : key.pollEvents()) {
-            if (event.context() instanceof Path name && Files.isDirectory(dir.resolve(name))) {
+            // An overflow names no file, so any directory below may be new.
+            var changed = event.context() instanceof Path name ? dir.resolve(name) : dir;
+            if (Files.isDirectory(changed)) {
               try {
-                register(watcher, dir.resolve(name));
+                register(watcher, changed);
               } catch (IOException | UncheckedIOException e) {
                 // Deleted again before it could be watched.
               }
@@ -183,15 +187,22 @@ public final class SitePreviewServer implements AutoCloseable {
           key.reset();
           key = watcher.poll(QUIET_MILLIS, TimeUnit.MILLISECONDS);
         } while (key != null);
+        Runnable outcome;
         try {
           var site = build.get();
           snapshot.updateAndGet(current -> new Snapshot(site, current.version() + 1));
+          outcome = reloaded;
         } catch (RuntimeException | Error e) {
-          // An error, such as a failed assertion, must not end this thread and the watch with it.
-          failed.accept(e);
-          continue;
+          outcome = () -> failed.accept(e);
         }
-        reloaded.run();
+        if (closed) {
+          return;
+        }
+        try {
+          outcome.run();
+        } catch (RuntimeException | Error e) {
+          e.printStackTrace();
+        }
       }
     } catch (InterruptedException | ClosedWatchServiceException e) {
       // Closed by close().
@@ -208,9 +219,11 @@ public final class SitePreviewServer implements AutoCloseable {
     return "http://localhost:" + port();
   }
 
-  /// Stops the server immediately, without waiting for in-flight requests, and stops watching.
+  /// Stops the server immediately, without waiting for in-flight requests, and stops watching. A
+  /// rebuild still running reports nothing.
   @Override
   public void close() {
+    closed = true;
     server.stop(0);
     if (watcher != null) {
       try {
@@ -237,7 +250,7 @@ public final class SitePreviewServer implements AutoCloseable {
       return;
     }
 
-    site.siteHeaders().forEach(exchange.getResponseHeaders()::set);
+    site.siteHeaders().forEach(exchange.getResponseHeaders()::add);
     var redirect = site.redirects().get(requestPath);
     if (redirect != null) {
       sendRedirect(exchange, 301, redirect);
@@ -268,20 +281,20 @@ public final class SitePreviewServer implements AutoCloseable {
       throws IOException {
     var query = exchange.getRequestURI().getRawQuery();
     exchange.getResponseHeaders().set("Location", target + (query == null ? "" : "?" + query));
-    exchange.sendResponseHeaders(status, -1);
-    exchange.close();
+    respond(exchange, status, new byte[0]);
   }
 
   private static void sendPage(
       HttpExchange exchange, Snapshot snapshot, boolean live, int status, String route)
       throws IOException {
-    var page = snapshot.site().page(route);
-    page.headers().forEach(exchange.getResponseHeaders()::set);
+    var site = snapshot.site();
+    site.headers().getOrDefault(route, Map.of()).forEach(exchange.getResponseHeaders()::add);
+    var html = Objects.requireNonNull(site.pages().get(route));
     sendResponse(
         exchange,
         status,
         "text/html; charset=utf-8",
-        live ? withLiveScript(page.html(), snapshot.version()) : page.html());
+        live ? withLiveScript(html, snapshot.version()) : html);
   }
 
   private static String withLiveScript(String page, long version) {
@@ -295,13 +308,21 @@ public final class SitePreviewServer implements AutoCloseable {
     sendBytes(exchange, status, contentType, body.getBytes(StandardCharsets.UTF_8));
   }
 
-  private static void sendBytes(HttpExchange exchange, int status, String contentType, byte[] bytes)
+  private static void sendBytes(HttpExchange exchange, int status, String contentType, byte[] body)
       throws IOException {
     exchange.getResponseHeaders().set("Content-Type", contentType);
+    respond(exchange, status, body);
+  }
+
+  private static void respond(HttpExchange exchange, int status, byte[] body) throws IOException {
     exchange.getResponseHeaders().set("Cache-Control", "no-store");
-    exchange.sendResponseHeaders(status, bytes.length);
-    try (var os = exchange.getResponseBody()) {
-      os.write(bytes);
+    exchange.getResponseHeaders().set("Content-Length", Integer.toString(body.length));
+    if (body.length == 0 || exchange.getRequestMethod().equals("HEAD")) {
+      exchange.sendResponseHeaders(status, -1);
+    } else {
+      exchange.sendResponseHeaders(status, body.length);
+      exchange.getResponseBody().write(body);
     }
+    exchange.close();
   }
 }

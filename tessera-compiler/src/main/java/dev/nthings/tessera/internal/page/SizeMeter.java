@@ -15,7 +15,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Collects sizes only for a measured compilation. Each route has its own counters during parallel
-/// preparation and painting. Merge in declaration order once the pages are complete.
+/// painting. Merge in declaration order once the pages are complete.
 public final class SizeMeter {
   private final List<File> files = new ArrayList<>();
   private final List<Embedded> embedded = new ArrayList<>();
@@ -45,9 +45,10 @@ public final class SizeMeter {
     }
   }
 
-  public void add(PreparedPage prepared, String html) {
-    var page = Objects.requireNonNull(prepared.sizes());
-    var bytes = utf8Length(html);
+  /// Adds `written`, the measured HTML of `prepared`.
+  public void add(PreparedPage prepared, PageHtml written) {
+    var page = Objects.requireNonNull(written.sizes());
+    var bytes = utf8Length(written.html());
     htmlBytes += bytes;
     files.add(new File(page.path, bytes, true));
     embedded.addAll(page.embedded);

@@ -14,11 +14,12 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Overflow;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.TableLayout;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -41,7 +42,10 @@ public final class DataTable extends BuiltinScope<DataTable> {
 
   private final String caption;
   private final TableGrid grid;
-  private final Map<Integer, TableOrder> sortable;
+
+  /// The keys of the sortable columns by column index.
+  private final Map<Integer, String> sortKeys;
+
   private final @Nullable TableOrder order;
   private @Nullable CssLength stackBelow;
   private List<CssLength> widths = List.of();
@@ -50,13 +54,10 @@ public final class DataTable extends BuiltinScope<DataTable> {
   private boolean stickyFirstColumn;
 
   DataTable(
-      String caption,
-      TableGrid grid,
-      Map<Integer, TableOrder> sortable,
-      @Nullable TableOrder order) {
+      String caption, TableGrid grid, Map<Integer, String> sortKeys, @Nullable TableOrder order) {
     this.caption = caption;
     this.grid = grid;
-    this.sortable = sortable;
+    this.sortKeys = sortKeys;
     this.order = order;
   }
 
@@ -71,29 +72,28 @@ public final class DataTable extends BuiltinScope<DataTable> {
   /// The original table remains usable without controls.
   public IntoElement sortHeaders(
       BiFunction<IntoElement, TableOrder, ? extends IntoElement> control) {
-    if (sortable.isEmpty()) {
+    if (sortKeys.isEmpty()) {
       throw new IllegalStateException(
           "No sortable columns. Use TableColumn.sortable on a TableColumns table");
     }
-    var headers = grid.groups().getFirst().rows().getFirst().cells();
+    var heads = grid.firstRow();
     var controls = new HashMap<Integer, Element>();
-    sortable.forEach((index, ascending) -> {
-      var next =
-          ascending.equals(order)
-              ? new TableOrder(ascending.key(), AriaSort.DESCENDING)
-              : ascending;
-      var content = marked(headers.get(index).cell().content(), ascending);
+    sortKeys.forEach((index, key) -> {
+      var current = orderOn(key);
+      var next = new TableOrder(key, current != null && !current.descending());
+      var content = marked(heads.get(index).cell().content(), current);
       controls.put(index, control.apply(content, next).intoElement());
     });
     return scoped(_ -> table(controls));
   }
 
-  private boolean active(TableOrder ascending) {
-    return order != null && order.key().equals(ascending.key());
+  /// The order of the table if it is by the column with `key`.
+  private @Nullable TableOrder orderOn(String key) {
+    return order != null && order.key().equals(key) ? order : null;
   }
 
-  private Element marked(Element label, TableOrder ascending) {
-    var arrow = !active(ascending) ? " ↕" : ascending.equals(order) ? " ↑" : " ↓";
+  private static Element marked(Element label, @Nullable TableOrder current) {
+    var arrow = current == null ? " ↕" : current.descending() ? " ↓" : " ↑";
     return Elements.fragment(label, Elements.span(arrow).ariaHidden(true));
   }
 
@@ -152,7 +152,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureScope(ComponentStyle<DataTable> scope) {
     scope
         .root(s ->
             s.overflow(Overflow.AUTO)
@@ -244,7 +244,17 @@ public final class DataTable extends BuiltinScope<DataTable> {
 
   private TagElement table(Map<Integer, Element> controls) {
     var captionRef = ElementRef.scoped("caption");
-    var references = new HashMap<Anchor, ElementRef>();
+    var references = new IdentityHashMap<Anchor, ElementRef>();
+    var cardLabels =
+        stackBelow == null
+            ? List.<TagElement>of()
+            : grid.firstRow().stream()
+                .map(head ->
+                    Elements.span()
+                        .attr("class", "table-cell-label")
+                        .ariaHidden(true)
+                        .text(head.cell().label() + ": "))
+                .toList();
     var table = Elements.table().child(Elements.caption().id(captionRef).text(caption));
     if (!widths.isEmpty()) {
       var columns = Elements.colgroup();
@@ -270,7 +280,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
       for (var row : group.rows()) {
         var tr = Elements.tr();
         for (var cell : row.cells()) {
-          tr.child(renderCell(cell, references, controls));
+          tr.child(renderCell(cell, references, cardLabels, controls));
         }
         var key = row.key();
         section.child(key == null ? tr : tr.key(groupNumber + "/" + key));
@@ -286,12 +296,15 @@ public final class DataTable extends BuiltinScope<DataTable> {
   }
 
   private TagElement renderCell(
-      Anchor anchor, Map<Anchor, ElementRef> references, Map<Integer, Element> controls) {
+      Anchor anchor,
+      Map<Anchor, ElementRef> references,
+      List<TagElement> cardLabels,
+      Map<Integer, Element> controls) {
     var cell = anchor.cell();
     var tag = cell.kind() == Kind.DATA ? Elements.td() : Elements.th();
     tag.ifPresent(cell.styles(), TagElement::styles);
     if (cell.align() != TableGrid.Align.START) {
-      tag.attr("data-align", CssNames.of(cell.align()));
+      tag.attr("data-align", Identifiers.fromConstant(cell.align().name()));
     }
     if (anchor.rowSpan() > 1) {
       tag.attr("rowspan", Integer.toString(anchor.rowSpan()));
@@ -326,25 +339,21 @@ public final class DataTable extends BuiltinScope<DataTable> {
     if (headers.length > 0) {
       tag.idRef("headers", headers);
     }
-    if (stackBelow != null && cell.kind() == Kind.DATA) {
-      var label =
-          grid.groups().getFirst().rows().getFirst().cells().get(anchor.column()).cell().label();
-      tag.child(
-          Elements.span().attr("class", "table-cell-label").ariaHidden(true).text(label + ": "));
+    if (!cardLabels.isEmpty() && cell.kind() == Kind.DATA) {
+      tag.child(cardLabels.get(anchor.column()));
     }
-    var ascending = anchor.row() == 0 ? sortable.get(anchor.column()) : null;
-    if (ascending != null) {
-      var control = controls.get(anchor.column());
-      if (order != null && active(ascending)) {
-        tag.ariaSort(order.direction());
-        if (control == null) {
-          return tag.child(marked(cell.content(), ascending));
-        }
-      }
-      if (control != null) {
-        return tag.boolAttr("data-sort").child(control);
-      }
+    var key = anchor.row() == 0 ? sortKeys.get(anchor.column()) : null;
+    if (key == null) {
+      return tag.child(cell.content());
     }
-    return tag.child(cell.content());
+    var current = orderOn(key);
+    if (current != null) {
+      tag.ariaSort(current.descending() ? AriaSort.DESCENDING : AriaSort.ASCENDING);
+    }
+    var control = controls.get(anchor.column());
+    if (control != null) {
+      return tag.boolAttr("data-sort").child(control);
+    }
+    return tag.child(current == null ? cell.content() : marked(cell.content(), current));
   }
 }

@@ -129,7 +129,8 @@ final class DialogDemo {
         };
     if (change != null) {
       event.preventDefault();
-      root.update(change).run();
+      change.run();
+      root.invalidate();
     }
   }
 }

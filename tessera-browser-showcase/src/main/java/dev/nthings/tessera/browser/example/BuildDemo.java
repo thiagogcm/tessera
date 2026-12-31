@@ -12,7 +12,6 @@ import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
@@ -39,7 +38,8 @@ final class BuildDemo {
   private final ElementRef panel = ElementRef.scoped("tasks");
   private final BuildChart chart = new BuildChart();
   private final BuildRun run = chart.run;
-  private final LinkedSelection<String> selection = new LinkedSelection<>("image");
+  private final DetailLinks<Task> links = new DetailLinks<>(run.tasks, Task::detail, "image");
+  private final LinkedSelection<String> selection = links.selection;
   private final TimeNavigation navigation = TimeNavigation.full(run.full);
   private boolean critical;
 
@@ -68,25 +68,14 @@ final class BuildDemo {
     return BrowserRoot.mount(host, new BuildDemo()::view);
   }
 
-  private void restore(BrowserServices services) {
-    selection.select(
-        run.tasks.rows().stream()
-            .filter(row -> services.element(row.value().detail()).fragmentTarget())
-            .map(row -> row.key())
-            .findFirst()
-            .orElse("image"));
-  }
-
   private LiveContent view(LiveContext context) {
     var root = context.root();
     var selected = selection.selected();
     var active = selection.highlighted();
     var pinned = run.row(selected);
-    var inspector = Elements.aside().ariaLabel("Task details");
-    for (var row : run.tasks.rows()) {
-      inspector.child(Elements.span().id(row.value().detail()));
-    }
-    inspector.child(chart.detail(pinned).role(Role.STATUS));
+    var inspector =
+        Elements.aside(links.anchors(), chart.detail(pinned).role(Role.STATUS))
+            .ariaLabel("Task details");
     if (critical && run.slack(selected) > 0
         || navigation.viewport().window().clip(pinned).isEmpty()) {
       inspector.child(small("Outside the visible tasks").textColor(GOLD));
@@ -108,8 +97,7 @@ final class BuildDemo {
                 "navigation",
                 services -> {
                   services.element(panel).restoreFragmentFocus();
-                  services.onFragmentChange(() -> restore(services));
-                  root.update(() -> restore(services)).run();
+                  links.follow(root, services);
                 }));
   }
 

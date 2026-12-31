@@ -201,12 +201,13 @@ lets the browser own the slider during the drag. Copy event data while the handl
 The queued task uses the sample, never the event.
 
 ```java
-// Keep frame = services.previewFrame() across renders.
+// Keep preview = Effect.resource(BrowserServices::previewFrame) across renders and place it
+// with Live.effect("preview", preview).
 slider.onValueChange(value -> {
   var sample = Integer.parseInt(value);
-  frame.submit(() -> services.element(bar).previewNumber(WIDTH, sample));
+  preview.get().submit(() -> services.element(bar).previewNumber(WIDTH, sample));
 }).on(Events.CHANGE, event -> {
-  frame.cancel();
+  preview.get().cancel();
   width = Integer.parseInt(event.control().value());
   services.afterRender(() -> services.element(bar).clearPreview(WIDTH));
 });
@@ -249,9 +250,10 @@ LiveElement.of(Elements.div())
 
 - Handlers execute synchronously within native browser dispatch and user activation, so `preventDefault()`, `stopPropagation()`, and gesture-gated operations such as `showModal()` work immediately.
 - Each `Events` key determines which event type the handler receives. The sealed `BrowserEvent`
-  hierarchy includes mouse, pointer, wheel, keyboard, control and motion events. Use
-  `Events.custom(name)` for a `BasicEvent`. An exhaustive switch over `BrowserEvent` must
-  now handle `MotionEvent` or both `AnimationEvent` and `TransitionEvent`.
+  hierarchy includes mouse, pointer, wheel, keyboard, control and motion events. Other events,
+  including those of `Events.custom(name)`, arrive as a plain `BrowserEvent`. Compare `type()` when
+  several event types share a handler. A type pattern matches every event, because one object
+  implements the whole hierarchy.
 - `Events.POINTERDOWN` supplies pointer ID, type, contact size, tilt, pressure and pressed buttons. Match updates by ID and handle `POINTERCANCEL` and `LOSTPOINTERCAPTURE`. Mouse and wheel events share coordinates and modifiers. Wheel deltas use `PIXEL`, `LINE` or `PAGE` units. Preserve browser zoom on Ctrl+wheel.
 
 - `KeyboardEvent.composing()` is `true` for keys that belong to an input method composition, such as the Enter that confirms a candidate. Skip shortcuts while it is `true`.
@@ -371,8 +373,8 @@ Browser roots do not load static component ES modules. Wrap built-in portable wi
 | --- | --- |
 | `LiveTabs.of(tabs)` | Browser owns selection by default; if the selected tab disappears, selection moves to the next enabled tab, then previous, or none. Use `bindSelection(Optional<String>)` and `onSelectionRequest` for application ownership. Give `ContentTabs` an explicit `scopeId`. |
 | `LiveField.of(field, bindControl)` | Passes the field's control to `bindControl`. Set `Field.validation(invalid, message)` on each render to toggle the error without resetting the control. |
-| `LiveDialog.of(modalOrDrawer)` | Browser owns open state by default; use `bindOpen`, `onOpenRequest`, and `onDismiss` for application ownership. Select `mode(Mode.NON_MODAL)` for non-modal opening; a changed mode applies from the next opening. Use `focusFallback(ref)` when the opener may vanish or cannot take focus; focus the user moved elsewhere stays there. |
-| `LiveSearchPalette.of(palette)` | Place `triggerButton()` and the adapter in the root. Preserves query and result focus across list updates, handles arrow keys, and dismisses on Escape or link activation. |
+| `LiveDialog.of(modalOrDrawer)` | Browser owns open state by default; use `bindOpen`, `onOpenRequest`, and `onDismiss` for application ownership. Select `mode(Mode.NON_MODAL)` for non-modal opening; a changed mode applies from the next opening. Closing returns focus to the opener, or to the menu button when a menu item opened the dialog. Use `focusFallback(ref)` when the opener may vanish or cannot take focus; focus the user moved elsewhere stays there. |
+| `LiveSearchPalette.of(palette)` | Place `triggerButton()` and the adapter in the root. Preserves query and result focus across list updates, handles arrow keys, and dismisses on Escape or link activation. A browser root does not handle the palette's keyboard shortcuts, so call `shortcuts()` without arguments to keep the trigger from advertising them. |
 
 ```java
 var dialog =

@@ -75,7 +75,7 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
 
   /// Link focus and hover on this mark to other views. Leaves activation and pinned selection to
   /// the caller. Clear the selection's previews before filtering out interactive marks. Installs
-  /// the pointerenter, pointerleave, focus and blur handlers.
+  /// the pointerenter, pointerleave, pointercancel, focus and blur handlers.
   public <K> LiveElement highlight(BrowserRoot root, LinkedSelection<K> selection, K key) {
     Consumer<Runnable> preview =
         change -> {

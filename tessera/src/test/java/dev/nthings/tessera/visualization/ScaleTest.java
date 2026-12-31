@@ -9,16 +9,35 @@ import org.junit.jupiter.api.Test;
 
 class ScaleTest {
   @Test
-  void panningRoundsDisplacementSymmetricallyWithinTheAvailableRange() {
+  void panningKeepsTheRangeLengthAndStopsAtTheDomain() {
     var millis = new TimeViewport(new TimeWindow(42, 60042), new TimeWindow(20042, 35042), 1000);
-    assertThat(millis.panTime(1500).window()).isEqualTo(new TimeWindow(22042, 37042));
-    assertThat(millis.panTime(1500).panTime(-1500)).isEqualTo(millis);
     assertThat(millis.panBuckets(-5).window()).isEqualTo(new TimeWindow(15042, 30042));
+    assertThat(millis.panBuckets(-5).panBuckets(5)).isEqualTo(millis);
     var thirds = new TimeViewport(new TimeWindow(-5, 25), new TimeWindow(4, 16), 3);
-    assertThat(thirds.panTime(-1)).isEqualTo(thirds);
-    assertThat(thirds.panTime(-2).window()).isEqualTo(new TimeWindow(1, 13));
     assertThat(thirds.panBuckets(Long.MIN_VALUE).window()).isEqualTo(new TimeWindow(-5, 7));
-    assertThat(thirds.panTime(Long.MAX_VALUE).window()).isEqualTo(new TimeWindow(13, 25));
+    assertThat(thirds.panBuckets(Long.MAX_VALUE).window()).isEqualTo(new TimeWindow(13, 25));
+  }
+
+  @Test
+  void aDragSelectsWholeBucketsOrNothing() {
+    var clock = new TimeViewport(new TimeWindow(0, 60000), new TimeWindow(10000, 20000), 1000);
+    assertThat(clock.selection(5100, 5400)).isEmpty();
+    assertThat(clock.brush(5100, 5400)).isEqualTo(clock);
+    assertThat(clock.selection(6600, 5100)).contains(new TimeWindow(5000, 7000));
+    assertThat(clock.selection(70000, 90000)).isEmpty();
+    assertThat(clock.selection(Long.MAX_VALUE, 58600)).contains(new TimeWindow(59000, 60000));
+  }
+
+  @Test
+  void movingOneEndpointNeverCrossesTheOther() {
+    long t = Long.MAX_VALUE - 5000;
+    var view =
+        new TimeViewport(new TimeWindow(t, t + 5000), new TimeWindow(t + 1000, t + 3000), 1000);
+    assertThat(view.withStart(t + 600).window()).isEqualTo(new TimeWindow(t + 1000, t + 3000));
+    assertThat(view.withStart(Long.MIN_VALUE).window()).isEqualTo(new TimeWindow(t, t + 3000));
+    assertThat(view.withStart(t + 3000).window()).isEqualTo(new TimeWindow(t + 2000, t + 3000));
+    assertThat(view.withEnd(Long.MAX_VALUE).window()).isEqualTo(new TimeWindow(t + 1000, t + 5000));
+    assertThat(view.withEnd(Long.MIN_VALUE).window()).isEqualTo(new TimeWindow(t + 1000, t + 2000));
   }
 
   @Test
@@ -71,8 +90,8 @@ class ScaleTest {
     var detail = full.zoom(2, .2);
     assertThat(detail.window()).isEqualTo(new TimeWindow(-10, 40));
     assertThat(detail.zoom(.5, .2)).isEqualTo(full);
-    assertThat(detail.panTime(Long.MIN_VALUE).window()).isEqualTo(new TimeWindow(-20, 30));
-    assertThat(detail.panTime(Long.MAX_VALUE).window()).isEqualTo(new TimeWindow(30, 80));
+    assertThat(detail.panBuckets(Long.MIN_VALUE).window()).isEqualTo(new TimeWindow(-20, 30));
+    assertThat(detail.panBuckets(Long.MAX_VALUE).window()).isEqualTo(new TimeWindow(30, 80));
     assertThat(detail.brush(200, 50).window()).isEqualTo(new TimeWindow(50, 80));
     assertThat(detail.brush(70, 70)).isEqualTo(detail);
     assertThat(detail.reset()).isEqualTo(full);
@@ -95,7 +114,7 @@ class ScaleTest {
       assertThat(detail.window()).isEqualTo(expected);
       long midpoint = detail.window().timeAt(.5);
       assertThat(detail.centeredBuckets(midpoint, 30).window()).isEqualTo(expected);
-      assertThat(detail.centered(midpoint, 29 * second).window()).isEqualTo(expected);
+      assertThat(detail.centered(midpoint).window()).isEqualTo(expected);
     }
   }
 
@@ -104,18 +123,21 @@ class ScaleTest {
     var nearLimit = new TimeWindow(Long.MIN_VALUE, Long.MIN_VALUE + 100);
     var navigation = TimeNavigation.full(nearLimit);
     var full = navigation.viewport();
-    assertThat(full.centered(Long.MIN_VALUE, 14).window().start()).isEqualTo(Long.MIN_VALUE);
-    var right = full.centered(Long.MAX_VALUE, 14);
+    assertThat(full.centeredBuckets(Long.MIN_VALUE, 15).window().start()).isEqualTo(Long.MIN_VALUE);
+    var right = full.centeredBuckets(Long.MAX_VALUE, 15);
     navigation.navigate(right);
     assertThat(navigation.viewport().window().end()).isEqualTo(nearLimit.end());
     assertThat(nearLimit.clip(right.window())).contains(new TimeWindow.Mark(.86, .14));
-    assertThat(right.centered(0, Long.MAX_VALUE)).isEqualTo(full);
-    assertThatIllegalArgumentException().isThrownBy(() -> full.centered(0, 0));
+    assertThat(right.centered(Long.MIN_VALUE + 50).window())
+        .isEqualTo(new TimeWindow(Long.MIN_VALUE + 43, Long.MIN_VALUE + 57));
+    assertThat(right.centeredBuckets(0, Long.MAX_VALUE)).isEqualTo(full);
+    assertThatIllegalArgumentException().isThrownBy(() -> full.centeredBuckets(0, 1));
     assertThatIllegalArgumentException()
         .isThrownBy(() -> navigation.navigate(TimeViewport.full(new TimeWindow(0, 50))));
     assertThat(navigation.viewport().window())
         .isEqualTo(new TimeWindow(Long.MIN_VALUE + 86, Long.MIN_VALUE + 100));
     var high = TimeViewport.full(new TimeWindow(Long.MAX_VALUE - 50, Long.MAX_VALUE));
-    assertThat(high.centered(Long.MAX_VALUE, 1).window().start()).isEqualTo(Long.MAX_VALUE - 1);
+    assertThat(high.centeredBuckets(Long.MAX_VALUE, 2).window().start())
+        .isEqualTo(Long.MAX_VALUE - 1);
   }
 }

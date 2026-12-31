@@ -20,7 +20,7 @@ final class EventsDemo {
   private final List<String> log = new ArrayList<>();
   private final MotionDemo motion = new MotionDemo();
   private boolean readOnly;
-  private boolean rearming;
+  private boolean armed = true;
   private boolean claimed;
   private final ElementRef plot = ElementRef.scoped("plot");
 
@@ -32,12 +32,7 @@ final class EventsDemo {
 
   private LiveContent view(LiveContext context) {
     var root = context.root();
-    // One render without the one-shot listener arms it again on the next.
-    var armed = !rearming;
-    if (rearming) {
-      rearming = false;
-      root.invalidate();
-    }
+    var services = root.services();
     // While it is being offered again the button has no listener; once claimed, the spent
     // listener stays bound until the reward is offered again.
     var reward =
@@ -48,13 +43,10 @@ final class EventsDemo {
     if (armed) {
       reward.on(
           Events.CLICK,
-          _ ->
-              root.update(
-                      () -> {
-                        claimed = true;
-                        log.add("reward " + ++rewards);
-                      })
-                  .run(),
+          _ -> {
+            claimed = true;
+            log(root, "reward " + ++rewards);
+          },
           EventOption.ONCE);
     }
 
@@ -70,10 +62,6 @@ final class EventsDemo {
                     .attr("width", "100")
                     .attr("height", "50")
                     .attr("fill", "teal"));
-    var services = root.services();
-
-    var entries = Elements.ol().ariaLabel("Event log");
-    log.forEach(entry -> entries.child(Elements.li(entry)));
     return LiveElement.of(Elements.section(Elements.h2("Events")).ariaLabel("Events"))
         .child(
             LiveElement.of(Elements.div().ariaLabel("Toolbar"))
@@ -111,10 +99,15 @@ final class EventsDemo {
             reward,
             Ui.button(
                 "Offer another reward",
-                root.update(() -> {
-                  rearming = true;
+                () -> {
                   claimed = false;
-                })))
+                  armed = false;
+                  // A render without the spent listener arms it again on the next one.
+                  services.afterRender(() -> {
+                    armed = true;
+                    root.invalidate();
+                  });
+                }))
         .child(
             LiveElement.of(Elements.div("Input surface").attr("class", "input-surface"))
                 .on(
@@ -150,11 +143,12 @@ final class EventsDemo {
                       services.element(plot).releasePointer(e.pointerId());
                       log(root, "released");
                     }))
-        .child(entries)
+        .child(Ui.log("Event log", log))
         .child(motion.view(root));
   }
 
   private void log(BrowserRoot root, String entry) {
-    root.update(() -> log.add(entry)).run();
+    log.add(entry);
+    root.invalidate();
   }
 }

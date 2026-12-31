@@ -12,9 +12,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.StringJoiner;
 import org.jspecify.annotations.Nullable;
 
 /// The stylesheets and modules shared by the pages of one compilation, hashed and encoded once.
@@ -23,40 +26,50 @@ import org.jspecify.annotations.Nullable;
 public final class PageResources {
   private final @Nullable String inlineCss;
   private final List<Asset> stylesheets;
-  private final List<String> links;
-  private final Map<PageScript, Asset> modules;
+  private final Scripts scripts;
 
-  /// The import map entries of each vendored module.
-  private final Map<ScriptModule, Map<String, String>> specifiers;
+  /// The scripts of a compilation, which all its stylesheets share.
+  private static final class Scripts {
+    /// The published module of each page script.
+    private final Map<PageScript, Asset> modules = new LinkedHashMap<>();
 
-  private final List<Asset> vendored;
-  private final Map<ScriptModule, String> workerData;
-  private @Nullable String workerRuntime;
+    /// The import map entries of each vendored module.
+    private final Map<ScriptModule, Map<String, String>> specifiers = new LinkedHashMap<>();
 
-  private PageResources(@Nullable String inlineCss, List<Asset> stylesheets) {
+    /// The published files of the vendored modules and workers.
+    private final List<Asset> vendored = new ArrayList<>();
+
+    /// The JSON from which `workers.js` starts each worker.
+    private final Map<ScriptModule, String> workerData = new LinkedHashMap<>();
+
+    /// The URL of `workers.js`, or null without workers.
+    private @Nullable String workerRuntime;
+
+    /// Publishes `files` under one content-hashed directory and returns the URL of `entry`.
+    private String publish(String base, ScriptModule module, List<Asset> files) {
+      var directory = directory(base, module.name(), files);
+      var entry = "";
+      for (var file : files) {
+        var published =
+            new Asset(OutputPath.of(directory + file.path()), file.contentType(), file.content());
+        vendored.add(published);
+        if (file.path().value().equals(module.entry())) {
+          entry = published.url();
+        }
+      }
+      return entry;
+    }
+  }
+
+  private PageResources(@Nullable String inlineCss, List<Asset> stylesheets, Scripts scripts) {
     this.inlineCss = inlineCss;
     this.stylesheets = stylesheets;
-    links = stylesheets.stream().map(a -> a.path().value()).toList();
-    modules = new LinkedHashMap<>();
-    specifiers = new LinkedHashMap<>();
-    vendored = new ArrayList<>();
-    workerData = new LinkedHashMap<>();
+    this.scripts = scripts;
   }
 
-  private PageResources(PageResources shared, Asset suffix) {
-    inlineCss = null;
-    stylesheets = List.of(shared.stylesheets.getFirst(), suffix);
-    links = List.of(shared.links.getFirst(), suffix.path().value());
-    modules = shared.modules;
-    specifiers = shared.specifiers;
-    vendored = shared.vendored;
-    workerData = shared.workerData;
-    workerRuntime = shared.workerRuntime;
-  }
-
-  /// The same script graph with a second stylesheet linked after the shared one.
+  /// The same scripts with a second stylesheet linked after the shared one.
   public PageResources withStylesheet(Asset suffix) {
-    return new PageResources(this, suffix);
+    return new PageResources(null, List.of(stylesheets.getFirst(), suffix), scripts);
   }
 
   /// The published resources for `css` and every module in `behaviors`, in order; a repeated
@@ -68,34 +81,25 @@ public final class PageResources {
       Collection<ScriptModule> workers,
       DiagnosticSink reporter) {
     var base = output.assetBase();
-    var resources = new PageResources(null, List.of(stylesheet(output, css)));
-    for (var module : ScriptModules.imported(behaviors)) {
-      var directory = resources.publish(base + "/modules", module.name(), module.files());
-      resources.specifiers.put(module, Map.of(module.name(), directory + module.entry()));
+    var scripts = new Scripts();
+    for (var module : imported(behaviors)) {
+      var url = scripts.publish(base + "/modules", module, module.files());
+      scripts.specifiers.put(module, Map.of(module.name(), url));
     }
     if (!workers.isEmpty()) {
       var path = hashedPath(base + "/scripts", "workers", WorkerGraph.RUNTIME, ".js");
-      resources.vendored.add(Asset.text(path, WorkerGraph.RUNTIME));
-      resources.workerRuntime = path;
+      scripts.vendored.add(Asset.text(path, WorkerGraph.RUNTIME));
+      scripts.workerRuntime = path;
       for (var worker : workers) {
         var files = new WorkerGraph(worker, reporter).files();
-        var directory = resources.publish(base + "/workers", worker.name(), files);
-        resources.workerData.put(worker, Json.string(directory + files.getLast().url()));
+        var url = scripts.publish(base + "/workers", worker, files);
+        scripts.workerData.put(worker, Json.string(url));
       }
     }
     for (var behavior : behaviors) {
-      resources.modules.computeIfAbsent(behavior, b -> Asset.text(scriptPath(base, b), b.module()));
+      scripts.modules.computeIfAbsent(behavior, b -> Asset.text(scriptPath(base, b), b.module()));
     }
-    return resources;
-  }
-
-  private String publish(String base, String name, List<Asset> files) {
-    var directory = ScriptModules.directory(base, name, files);
-    for (var file : files) {
-      vendored.add(
-          new Asset(OutputPath.of(directory + file.path()), file.contentType(), file.content()));
-    }
-    return directory;
+    return new PageResources(null, List.of(stylesheet(output, css)), scripts);
   }
 
   /// The resources one page holds itself. Reports a vendored module it cannot embed to `reporter`.
@@ -104,43 +108,58 @@ public final class PageResources {
       Collection<PageScript> behaviors,
       Collection<ScriptModule> workers,
       DiagnosticSink reporter) {
-    var resources = new PageResources(css, List.of());
+    var scripts = new Scripts();
     if (!workers.isEmpty()) {
-      resources.workerRuntime =
+      scripts.workerRuntime =
           EmbeddedModule.dataUrl(
               "text/javascript; charset=utf-8",
               WorkerGraph.RUNTIME.getBytes(StandardCharsets.UTF_8));
       for (var worker : workers) {
-        resources.workerData.put(worker, new WorkerGraph(worker, reporter).embedded());
+        scripts.workerData.put(worker, new WorkerGraph(worker, reporter).embedded());
       }
     }
-    for (var module : ScriptModules.imported(behaviors)) {
-      resources.specifiers.put(module, EmbeddedModule.specifiers(module, reporter));
+    for (var module : imported(behaviors)) {
+      scripts.specifiers.put(module, EmbeddedModule.specifiers(module, reporter));
     }
-    return resources;
+    return new PageResources(css, List.of(), scripts);
   }
 
   /// The files the pages link: the stylesheets, each module in first-use order, then the files of
   /// each vendored module the scripts import. Inline output links none.
   public List<Asset> assets() {
     var assets = new ArrayList<>(stylesheets);
-    assets.addAll(modules.values());
-    assets.addAll(vendored);
+    assets.addAll(scripts.modules.values());
+    assets.addAll(scripts.vendored);
     return assets;
   }
 
-  /// The import map resolving the vendored modules `behaviors` import, or null for none.
+  /// The JSON import map with the vendored modules `behaviors` import, and the worker runtime if
+  /// the page has `workers`. Null for a page with neither.
   public @Nullable String importMap(List<PageScript> behaviors, List<ScriptModule> workers) {
-    return ScriptModules.importMap(behaviors, specifiers, workers.isEmpty() ? null : workerRuntime);
+    var modules = imported(behaviors);
+    if (modules.isEmpty() && workers.isEmpty()) {
+      return null;
+    }
+    var imports = new StringJoiner(",", "{\"imports\":{", "}}");
+    if (!workers.isEmpty()) {
+      var runtime = Objects.requireNonNull(scripts.workerRuntime);
+      imports.add("\"tessera:workers\":" + Json.string(runtime));
+    }
+    for (var module : modules) {
+      Objects.requireNonNull(scripts.specifiers.get(module), module.name())
+          .forEach(
+              (specifier, url) -> imports.add(Json.string(specifier) + ":" + Json.string(url)));
+    }
+    return imports.toString();
   }
 
   public String workerData(ScriptModule worker) {
-    return Objects.requireNonNull(workerData.get(worker), worker.name());
+    return Objects.requireNonNull(scripts.workerData.get(worker), worker.name());
   }
 
   /// External stylesheet URLs in cascade order. Inline output links none.
   public List<String> stylesheets() {
-    return links;
+    return stylesheets.stream().map(sheet -> sheet.path().value()).toList();
   }
 
   public @Nullable String inlineCss() {
@@ -149,11 +168,18 @@ public final class PageResources {
 
   /// The path of `behavior`'s module, which must be one these resources were built with.
   public String moduleHref(PageScript behavior) {
-    return Objects.requireNonNull(modules.get(behavior), behavior.id()).path().value();
+    return Objects.requireNonNull(scripts.modules.get(behavior), behavior.id()).path().value();
   }
 
   public static Asset stylesheet(OutputMode.External output, String css) {
     return Asset.text(hashedPath(output.assetBase(), "styles", css, ".css"), css);
+  }
+
+  /// The distinct modules `behaviors` import, in first-import order.
+  private static Set<ScriptModule> imported(Collection<PageScript> behaviors) {
+    var modules = new LinkedHashSet<ScriptModule>();
+    behaviors.forEach(script -> modules.addAll(script.imports()));
+    return modules;
   }
 
   private static String scriptPath(String base, PageScript behavior) {
@@ -165,5 +191,20 @@ public final class PageResources {
   public static String hashedPath(String dir, String name, String content, String extension) {
     var hash = Fnv1a64.updateChars(Fnv1a64.OFFSET_BASIS, content);
     return dir + "/" + name + "-" + Fnv1a64.toBase36Hash(hash) + extension;
+  }
+
+  /// Hashes the whole tree, so a change to a lazy chunk also invalidates its importers.
+  private static String directory(String base, String name, List<Asset> files) {
+    var hash = Fnv1a64.updateText(Fnv1a64.OFFSET_BASIS, name);
+    for (var file : files) {
+      hash = Fnv1a64.updateText(hash, file.path().value());
+      hash = Fnv1a64.updateText(hash, file.contentType());
+      var bytes = file.content();
+      hash = Fnv1a64.updateInt(hash, bytes.length);
+      for (var value : bytes) {
+        hash = Fnv1a64.updateByte(hash, value);
+      }
+    }
+    return base + "/" + Identifiers.sanitize(name) + "-" + Fnv1a64.toBase36Hash(hash);
   }
 }

@@ -5,13 +5,11 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.ClassNames;
 import dev.nthings.tessera.internal.authoring.SharedStyles;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -22,14 +20,15 @@ import org.jspecify.annotations.Nullable;
 /// @param <B> the concrete component type, returned by the setters for chaining
 abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, FluentBuilder<B> {
 
-  private final List<ComponentStyle.Block<B>> refinements = new ArrayList<>(0);
+  private final ComponentStyle.@Nullable Block<B> shared;
 
-  private final @Nullable ScopeBlock shared;
+  /// What [#scopeStyles] added, in call order.
+  private ComponentStyle.@Nullable Block<B> refinements;
 
   /// Instance id set through [#scopeId(String)]; `null` lets the compiler assign `<scopeName>-<n>`.
   private @Nullable String id;
 
-  /// A component whose [#configureScope(ScopeStyle)] can read the instance.
+  /// A component whose [#configureScope(ComponentStyle)] can read the instance.
   BuiltinScope() {
     this.shared = null;
   }
@@ -37,7 +36,7 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
   /// A component whose placements all have the styles that `shared` writes. Pass a static method,
   /// so that it cannot read the instance: a page runs it once for all placements without
   /// refinements.
-  BuiltinScope(ScopeBlock shared) {
+  BuiltinScope(ComponentStyle.Block<B> shared) {
     this.shared = shared;
   }
 
@@ -55,23 +54,23 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
   /// `ContentTabs.of("Tools").scopeStyles(s -> s.part(ContentTabs.PANEL, p ->
   /// p.p(Tokens.SPACE_2)))`. The callback runs on every expansion, so keep it free of side effects.
   public B scopeStyles(ComponentStyle.Block<B> styles) {
-    refinements.add(java.util.Objects.requireNonNull(styles));
+    Objects.requireNonNull(styles);
+    refinements = refinements == null ? styles : refinements.andThen(styles);
     return self();
   }
 
-  private void refine(ScopeStyle scope) {
-    if (!refinements.isEmpty()) {
-      var style = new ComponentStyle<B>(scope);
-      for (var block : refinements) {
-        style.styles(block);
-      }
+  private void write(ScopeStyle scope) {
+    var style = new ComponentStyle<B>(scope);
+    configureScope(style);
+    if (refinements != null) {
+      style.styles(refinements);
     }
   }
 
   /// Adds the component's scoped styles.
-  void configureScope(ScopeStyle scope) {
+  void configureScope(ComponentStyle<B> style) {
     if (shared != null) {
-      shared.configure(scope);
+      style.styles(shared);
     }
   }
 
@@ -103,15 +102,14 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
 
     @Override
     public @Nullable Class<?> sharedStyles() {
-      return component.shared != null && component.refinements.isEmpty()
+      return component.shared != null && component.refinements == null
           ? component.getClass()
           : null;
     }
 
     @Override
     public void configureScope(ScopeStyle scope) {
-      component.configureScope(scope);
-      component.refine(scope);
+      component.write(scope);
     }
 
     @Override

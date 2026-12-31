@@ -89,6 +89,34 @@ class AuthoringDiagnosticsTest {
     render(content);
   }
 
+  @Test
+  @DisplayName("a descendant named by aria-labelledby names its control")
+  void labelledDescendantNames() {
+    var caption = ElementRef.scoped("caption");
+    var content =
+        main()
+            .children(
+                p().id(caption).text("Search"),
+                button().child(span().role(Role.IMG).ariaLabelledBy(caption)));
+
+    page(content);
+    render(content);
+  }
+
+  @Test
+  @DisplayName("a picture is checked through fragments and keys")
+  void pictureRatioLooksThroughGroups() {
+    var picture =
+        Elements.picture()
+            .child(
+                fragment()
+                    .children(
+                        Elements.source().attr("srcset", "/wide.png"),
+                        Elements.img("/square.png", "Harbor").aspectRatio(1, 1).key("fallback")));
+
+    assertBothReport(main().child(picture), "picture-ratio", "picture");
+  }
+
   static Stream<Arguments> unnamedFields() {
     return Stream.of(
         argumentSet("text field", Elements.input(InputType.TEXT), "input"),
@@ -260,10 +288,14 @@ class AuthoringDiagnosticsTest {
     for (var url :
         List.of("javascript:alert(1)", "  JavaScript:alert(1)", "java\tscript:void(0)")) {
       var content =
-          main().children(a(url).text("Run"), Elements.el(HtmlTag.A).attr("HREF", url).text("Run"));
+          main()
+              .children(
+                  a(url).text("Run"),
+                  Elements.el(HtmlTag.A).attr("HREF", url).text("Run"),
+                  Icon.svg(16, 16).child(Elements.el(SvgTag.USE).attr("HREF", url)));
       assertThat(Diagnostics.rules(() -> page(content)))
           .filteredOn("script-url"::equals)
-          .hasSize(2);
+          .hasSize(3);
       assertThat(Diagnostics.rules(() -> render(content))).contains("script-url");
     }
     var frame =

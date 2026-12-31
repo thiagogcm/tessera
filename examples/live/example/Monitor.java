@@ -25,6 +25,7 @@ import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeHeatmap;
+import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 import java.util.Optional;
@@ -44,6 +45,7 @@ public class Monitor {
   private final SeriesOverview<Distribution> overview;
   private SeriesChart<Distribution> detail;
   private IntoElement distribution;
+  private LiveContent rows;
   private Optional<Sample<Distribution>> pinned = Optional.empty();
   private final TimeCursor cursor;
   private final ElementRef surface = ElementRef.scoped("latency");
@@ -99,11 +101,28 @@ public class Monitor {
     pinned = Optional.of(sample);
   }
 
+  // Prepare the table once per snapshot. Its cursor updates the focused row without rebuilding it.
+  private LiveContent rows(BrowserRoot root, TimeSeries<Distribution> data) {
+    return Live.compose(at -> {
+      var buttons = cursor.rows(root);
+      var samples = Elements.tbody();
+      for (var report : data.samples().reversed()) {
+        var time = report.time();
+        var open = button(time + " s").ariaLabel("Pin " + describe(report));
+        samples.child(Elements.tr(
+            Elements.th(at.place(buttons.button(time, open, () -> pin(report)))).attr("scope", "row"),
+            Elements.td(P95.reading(report.value()))).key(Long.toString(time)));
+      }
+      return Elements.table(Elements.caption("p95 by second, newest first"), samples);
+    });
+  }
+
   private LiveContent render(BrowserRoot root) {
     var data = view.visible().series();
     if (detail == null || detail.plot().series() != data) {
       detail = chart(view.visible(), "95th percentile per second", 140);
       distribution = distribution(heatmap(view.visible()));
+      rows = null;
     }
     var chart = detail;
     var active = cursor.current(data);
@@ -125,17 +144,8 @@ public class Monitor {
         .child(LiveElement.of(button(view.following() ? "Pause" : "Follow live"))
             .onClick(root.update(live::toggle)));
     if (!view.following()) {
-      panel.child(Live.compose(at -> {
-        var rows = cursor.rows(root);
-        var samples = Elements.tbody();
-        for (var report : data.samples().reversed()) {
-          var open = button(report.time() + " s").ariaLabel("Pin " + describe(report));
-          samples.child(Elements.tr(
-              Elements.th(at.place(rows.button(report.time(), open, () -> pin(report)))).attr("scope", "row"),
-              Elements.td(P95.reading(report.value()))));
-        }
-        return Elements.table(Elements.caption("p95 by second, newest first"), samples);
-      }));
+      if (rows == null) rows = rows(root, data);
+      panel.child(rows);
     }
     data.latest().ifPresent(latest -> panel.child(LiveElement.of(button("Inspect latest report"))
         .onClick(root.update(() -> {

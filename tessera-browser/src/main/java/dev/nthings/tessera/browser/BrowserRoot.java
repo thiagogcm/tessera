@@ -64,10 +64,10 @@ public final class BrowserRoot implements AutoCloseable {
   private final JSObject hostElement;
   private @Nullable LiveComponent view;
   private final BrowserServices services = new BrowserServices(this);
-  private Map<ElementRef, String> committedReferences = Map.of();
 
-  /// The DOM ids of the committed tree, which the root owns; only other ids are checked.
-  private Set<String> committedIds = Set.of();
+  /// The committed render: its references resolve elements, its ids are the root's own, so only
+  /// other ids are checked, and the next render reuses the rule text of its styles.
+  private ViewSnapshot<LiveBehavior> committed = nothing();
 
   /// Tasks for after the next committed render.
   private List<Runnable> afterRender = new ArrayList<>();
@@ -83,9 +83,6 @@ public final class BrowserRoot implements AutoCloseable {
   private @Nullable JSObject pending;
 
   private int selfInvalidations;
-
-  /// The stylesheet of the latest rendered turn, whose rule text the next turn reuses.
-  private StyleSheet renderedStyles = new StyleSheet();
 
   /// Callbacks for the next animation frame, which run in one batch that renders before painting.
   private List<Runnable> frameTasks = new ArrayList<>();
@@ -175,6 +172,11 @@ public final class BrowserRoot implements AutoCloseable {
     return hostId;
   }
 
+  /// The element whose content this root owns.
+  JSObject host() {
+    return hostElement;
+  }
+
   /// Whether [#close()] has started: the root renders, schedules and dispatches nothing more.
   boolean closed() {
     return phase == Phase.CLOSED;
@@ -214,7 +216,7 @@ public final class BrowserRoot implements AutoCloseable {
 
   /// Finds a committed reference when its target is optional.
   @Nullable JSObject findReference(ElementRef ref) {
-    var id = committedReferences.get(ref);
+    var id = committed.references().get(ref);
     return id == null ? null : Dom.find(hostElement, id);
   }
 
@@ -321,10 +323,9 @@ public final class BrowserRoot implements AutoCloseable {
             ViewRenderer.<LiveContext, LiveBehavior>render(
                 context -> LiveTree.capture(content.expand(context)),
                 hostId,
-                renderedStyles,
+                committed.styles(),
                 base -> new RootContext(base, this),
-                LiveBehavior::validate,
-                ThemeContrast::check);
+                LiveBehavior::validate);
       } catch (RuntimeException rejected) {
         reject(
             rejected instanceof ViewException
@@ -332,7 +333,6 @@ public final class BrowserRoot implements AutoCloseable {
                 : Failures.describe(rejected));
         return;
       }
-      renderedStyles = snapshot.styles();
       // Closing during expansion discards the result.
       if (closed()) {
         return;
@@ -374,8 +374,7 @@ public final class BrowserRoot implements AutoCloseable {
     var rules = snapshot.styleRules();
     styles.add(rules);
     renderer.commit(snapshot);
-    committedReferences = snapshot.references();
-    committedIds = snapshot.ids();
+    committed = snapshot;
     styles.trim(rules);
     renderer.retire();
     renderer.updateWidgets();
@@ -397,7 +396,7 @@ public final class BrowserRoot implements AutoCloseable {
     }
     var introduced = new StringJoiner("\n");
     for (var id : ids) {
-      if (!committedIds.contains(id)) {
+      if (!committed.ids().contains(id)) {
         introduced.add(id);
       }
     }
@@ -416,6 +415,11 @@ public final class BrowserRoot implements AutoCloseable {
     Dom.reportError(message);
   }
 
+  /// The render of a root that has not committed or is closed.
+  private static ViewSnapshot<LiveBehavior> nothing() {
+    return new ViewSnapshot<>(List.of(), new StyleSheet(), Map.of(), Set.of());
+  }
+
   private String runawayMessage() {
     return Failures.inRoot("Runaway invalidation", hostId)
         + ": "
@@ -427,9 +431,10 @@ public final class BrowserRoot implements AutoCloseable {
   /// during a render turn, as from an effect or a cleanup, stops the turn from starting anything
   /// more and releases the root when the turn ends; any other call releases it before returning.
   ///
-  /// In order: cancels scheduled work, releases listeners, disposes effects (innermost first),
-  /// closes dialogs and popovers, empties the host, runs the cleanups of the root's [#services()]
-  /// and removes its styles. Application cleanup failures are collected and reported together once.
+  /// In order: releases each element with its effects and listeners (innermost first), closes
+  /// dialogs and popovers, empties the host, disposes the root's [#services()] with the work they
+  /// scheduled, and removes its styles. Application cleanup failures are collected and reported
+  /// together once.
   @Override
   public void close() {
     if (closed()) {
@@ -447,9 +452,7 @@ public final class BrowserRoot implements AutoCloseable {
     dirty = false;
     view = null;
     pending = Dom.cancel(pending);
-    committedReferences = Map.of();
-    committedIds = Set.of();
-    renderedStyles = new StyleSheet();
+    committed = nothing();
     var failures = new ArrayList<RuntimeException>();
     renderer.close(failures);
     // Cancels every task still queued for a frame or a render.
@@ -457,6 +460,6 @@ public final class BrowserRoot implements AutoCloseable {
     styles.close();
     Dom.removeAttribute(hostElement, StyleSheet.ROOT_ATTRIBUTE);
     Dom.removeAttribute(hostElement, StyleSheet.THEME_ATTRIBUTE);
-    Failures.reportAll("Cleanup failed while closing browser root '" + hostId + "'", failures);
+    Failures.reportAll("Cleanup failed while closing", hostId, failures);
   }
 }

@@ -2,8 +2,6 @@ package dev.nthings.tessera.internal.site;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.asset.OutputPath;
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
@@ -15,6 +13,7 @@ import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.page.CompilationSettings;
 import dev.nthings.tessera.internal.page.HtmlWriter;
 import dev.nthings.tessera.internal.page.PageCompiler;
+import dev.nthings.tessera.internal.page.SiteHead;
 import dev.nthings.tessera.internal.page.SizeMeter;
 import dev.nthings.tessera.internal.page.WarningPolicy;
 import dev.nthings.tessera.internal.resource.BundlePublication;
@@ -25,7 +24,6 @@ import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -38,6 +36,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /// Site compilation behind `Compiler.compile(SiteDefinition)`: path checks, concurrent page
 /// preparation, cross-route validation, stylesheet merge, concurrent painting and artifacts.
@@ -57,7 +56,7 @@ public final class SiteCompiler {
     // Every path but the generated resources is known up front: reject conflicts before rendering.
     var diagnostics = new ArrayList<Diagnostic>();
     var paths = new OutputPaths(diagnostics);
-    site.routes().forEach(paths::page);
+    site.routes().forEach(route -> paths.page(route.address(), route.document().title()));
     for (var asset : site.assets()) {
       paths.file(asset, "File");
     }
@@ -75,6 +74,7 @@ public final class SiteCompiler {
           .forEach((from, to) -> rules.append(from).append(' ').append(to).append(" 301\n"));
       paths.file(Asset.text(CompiledSite.REDIRECTS_PATH, rules.toString()), "Redirect rules");
     }
+    paths.reserve(CompiledSite.MARKER_PATH, "Publication marker");
     paths.reserve(CompiledSite.SEARCH_INDEX_PATH, "Generated file");
     paths.reserve(CompiledSite.HEADERS_PATH, "Generated file");
     if (baseUrl != null) {
@@ -89,14 +89,13 @@ public final class SiteCompiler {
         preparePages(
             site,
             new BundlePublication(output, settings.sources()),
-            settings.warnings(),
+            settings,
             evidence,
             diagnostics);
 
     // Merge route stylesheets in route order so output is deterministic.
     var sharedStyles = new StyleSheet();
-    sharedStyles.registerDocument(
-        settings.documentStyles(), nested -> diagnostics.addAll(ThemeContrast.check(nested)));
+    settings.addDocumentStyles(sharedStyles, diagnostics);
     var reports = new LinkedHashMap<String, StyleReport>();
     for (var page : pages) {
       if (evidence.traced().test(page.route())) {
@@ -106,12 +105,16 @@ public final class SiteCompiler {
         reports.put(page.path(), local.report(theme, page.prepared().warnings()));
       }
     }
-    var documentImages = sharedStyles.imageUrls().keySet();
+    var documentImages = new LinkedHashSet<>(sharedStyles.imageUrls().keySet());
+    documentImages.addAll(StyleSheet.imageUrls(theme));
     var behaviors = new LinkedHashSet<PageScript>();
     var workers = new LinkedHashSet<ScriptModule>();
     for (var page : pages) {
       sharedStyles.mergeFrom(page.prepared().styles());
-      page.prepared().dependencies().forEach(file -> paths.file(file, "Activation dependency"));
+      page.prepared()
+          .mounts()
+          .dependencies()
+          .forEach(file -> paths.file(file, "Activation dependency"));
       behaviors.addAll(page.prepared().scripts());
       workers.addAll(page.prepared().workers());
     }
@@ -130,12 +133,12 @@ public final class SiteCompiler {
     var speculationRules = SpeculationRules.of(site);
     var externalRules =
         speculationRules != null
-                && pages.stream().anyMatch(page -> page.prepared().bundleBootstrap() != null)
+                && pages.stream().anyMatch(page -> page.prepared().mounts().script() != null)
             ? SpeculationRules.asset(speculationRules, output.assetBase())
             : null;
     // Content-hashed resources the pages link, each published once.
     var linked = new ArrayList<>(resources.assets());
-    pages.forEach(page -> linked.addAll(page.prepared().bundleAssets()));
+    pages.forEach(page -> linked.addAll(page.prepared().mounts().generated()));
     if (externalRules != null) {
       linked.add(externalRules);
     }
@@ -144,11 +147,8 @@ public final class SiteCompiler {
       paths.file(asset, "Generated file");
       hashedFiles.add(asset.path().value());
     }
-    for (var page : pages) {
-      PageCompiler.checkColorSchemeToggle(theme, page.prepared(), diagnostics);
-    }
     SiteValidator.validateLinks(site, pages, paths, diagnostics);
-    SiteValidator.validateStyleImages(site, documentImages, pages, paths, diagnostics);
+    SiteValidator.validateStyleImages(documentImages, pages, paths, diagnostics);
     SiteValidator.validateViewTransitions(pages, diagnostics);
     WarningPolicy.requireNoErrors(diagnostics);
 
@@ -160,22 +160,23 @@ public final class SiteCompiler {
                 HtmlWriter.emit(
                     page.prepared(),
                     resources.forPage(page),
-                    icon,
-                    preloads,
-                    page.prepared().bundleBootstrap() == null ? speculationRules : null));
+                    new SiteHead(
+                        icon,
+                        preloads,
+                        page.prepared().mounts().script() == null ? speculationRules : null),
+                    evidence.sizes()));
     var sizes = evidence.sizes() ? new SizeMeter() : null;
     var html = new LinkedHashMap<String, String>();
     var stylesheets = new LinkedHashMap<String, List<String>>();
     var headers = new LinkedHashMap<String, Map<String, String>>();
     for (var i = 0; i < pages.size(); i++) {
       var page = pages.get(i);
-      html.put(page.path(), emitted.get(i));
+      html.put(page.path(), emitted.get(i).html());
       if (sizes != null) {
         sizes.add(page.prepared(), emitted.get(i));
       }
-      var route = resources.forPage(page);
-      stylesheets.put(page.path(), route.stylesheets());
-      var own = page.prepared().responseHeaders(output, route);
+      stylesheets.put(page.path(), resources.forPage(page).stylesheets());
+      var own = emitted.get(i).headers();
       if (!own.isEmpty()) {
         if (externalRules != null) {
           own = new LinkedHashMap<>(own);
@@ -184,33 +185,27 @@ public final class SiteCompiler {
         headers.put(page.path(), own);
       }
     }
-    var files = paths.files();
     if (baseUrl != null) {
-      files.put(
-          CompiledSite.SITEMAP_PATH,
-          Asset.text(CompiledSite.SITEMAP_PATH, SiteArtifacts.generateSitemapXml(pages)));
+      paths.fill(Asset.text(CompiledSite.SITEMAP_PATH, SiteArtifacts.generateSitemapXml(pages)));
     }
     var searchEntries =
         parallelMap(
             pages.stream().filter(page -> page.route().search().included()).toList(),
             SiteArtifacts::searchEntry);
-    files.put(
-        CompiledSite.SEARCH_INDEX_PATH,
+    paths.fill(
         Asset.text(
             CompiledSite.SEARCH_INDEX_PATH, "[\n" + String.join(",\n", searchEntries) + "\n]\n"));
     // A wildcard immutable rule must never cover a page, endpoint, redirect or other file.
-    files.put(
-        CompiledSite.HEADERS_PATH,
-        new Asset(
-            OutputPath.of(CompiledSite.HEADERS_PATH),
-            "text/plain; charset=utf-8",
-            SiteArtifacts.generateHeadersFile(site.headers(), hashedFiles, paths.claimed(), headers)
-                .getBytes(StandardCharsets.UTF_8)));
+    paths.fill(
+        Asset.text(
+            CompiledSite.HEADERS_PATH,
+            SiteArtifacts.generateHeadersFile(
+                site.headers(), hashedFiles, paths.claimed(), headers)));
     var compiled =
         new CompiledSite(
             html,
             stylesheets,
-            files,
+            paths.files(),
             headers,
             site.headers(),
             site.redirects(),
@@ -267,16 +262,13 @@ public final class SiteCompiler {
     return new SiteResources(common, routes, assets);
   }
 
-  private sealed interface Preparation permits Prepared, Failed {}
-
-  private record Prepared(SitePage page) implements Preparation {}
-
-  private record Failed(List<Diagnostic> diagnostics) implements Preparation {}
+  /// The page with its warnings, or no page with the errors that prevent it.
+  private record Preparation(@Nullable SitePage page, List<Diagnostic> diagnostics) {}
 
   private static List<SitePage> preparePages(
       SiteDefinition site,
       BundlePublication bundles,
-      WarningPolicy warnings,
+      CompilationSettings settings,
       Evidence evidence,
       List<Diagnostic> diagnostics) {
     var baseUrl = site.baseUrl();
@@ -290,19 +282,11 @@ public final class SiteCompiler {
             canonicalUrl = address.absoluteUrl().orElse(null);
           }
           try {
-            return new Prepared(
-                new SitePage(
-                    route,
-                    address,
-                    PageCompiler.prepare(
-                        route.document(),
-                        address,
-                        canonicalUrl,
-                        bundles,
-                        warnings,
-                        evidence.sizes())));
+            var prepared =
+                PageCompiler.prepare(route.document(), address, canonicalUrl, settings, bundles);
+            return new Preparation(new SitePage(route, address, prepared), prepared.warnings());
           } catch (CompilationException failure) {
-            return new Failed(failure.diagnostics());
+            return new Preparation(null, failure.diagnostics());
           }
         };
     // The declaration history belongs to the authoring thread. Prepare traced pages there.
@@ -322,12 +306,9 @@ public final class SiteCompiler {
             });
     var pages = new ArrayList<SitePage>(preparations.size());
     for (var preparation : preparations) {
-      switch (preparation) {
-        case Prepared(var page) -> {
-          pages.add(page);
-          diagnostics.addAll(page.prepared().warnings());
-        }
-        case Failed(var errors) -> diagnostics.addAll(errors);
+      diagnostics.addAll(preparation.diagnostics());
+      if (preparation.page() != null) {
+        pages.add(preparation.page());
       }
     }
     WarningPolicy.requireNoErrors(diagnostics);

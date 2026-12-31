@@ -4,7 +4,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
-import dev.nthings.tessera.browser.example.PublishedWeb;
 import java.util.ArrayList;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -16,8 +15,7 @@ class EmbeddedPageIT {
   @BothEngines
   @DisplayName("one document runs both entries and its module, sandboxed, under its own policy")
   void oneDocumentHoldsTheApplication(Session session) {
-    var compiled =
-        PublishedWeb.embedded(session.fixture().build(), Boolean.getBoolean("tessera.sources"));
+    var compiled = session.fixture().embedded();
     Assertions.assertThat(compiled.assets()).isEmpty();
     var page = session.page();
     var requests = new ArrayList<String>();
@@ -48,8 +46,7 @@ class EmbeddedPageIT {
   @BothEngines
   @DisplayName("altered embedded content fails its integrity check and keeps the fallback")
   void alteredContentKeepsTheFallback(Session session) {
-    var compiled =
-        PublishedWeb.embedded(session.fixture().build(), Boolean.getBoolean("tessera.sources"));
+    var compiled = session.fixture().embedded();
     // The declared integrity no longer matches the bytes the page holds.
     var html = compiled.html().replaceFirst("(data-tessera-image-integrity=\"sha384-)...", "$1AAA");
     var page = session.page();

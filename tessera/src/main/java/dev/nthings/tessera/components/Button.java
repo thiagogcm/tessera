@@ -66,6 +66,11 @@ public final class Button extends BuiltinComponent
     return button;
   }
 
+  /// Creates a button named `label` that shows what `slot` renders for it, or the label itself.
+  static Button of(String label, @Nullable Slot<String> slot) {
+    return slot == null ? of(label) : of(label, slot.render(label));
+  }
+
   /// Creates a button that shows `content` and takes its accessible name from the content's text.
   static Button showing(IntoElement... content) {
     var button = new Button(Tone.ACCENT, Variant.SOLID);

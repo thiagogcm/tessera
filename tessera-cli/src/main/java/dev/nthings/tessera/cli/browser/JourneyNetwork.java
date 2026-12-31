@@ -7,7 +7,6 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.site.CompiledSite;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,7 +58,6 @@ final class JourneyNetwork {
   }
 
   private final Map<String, String> paths = new LinkedHashMap<>();
-  private final Map<String, List<String>> names = new LinkedHashMap<>();
   private final Map<String, Asset> files;
   private final Map<com.microsoft.playwright.Request, Transfer> transfers = new LinkedHashMap<>();
   private final List<Match> failures = new ArrayList<>();
@@ -72,14 +70,17 @@ final class JourneyNetwork {
       if (address.outputPath().value().equals(bundle.page())) {
         bundle
             .resources()
-            .forEach((id, path) -> {
-              var url = Objects.requireNonNull(files.get(path)).url();
-              if (paths.putIfAbsent(id, url) == null) {
-                names.computeIfAbsent(url, _ -> new ArrayList<>()).add(id);
-              }
-            });
+            .forEach(
+                (id, path) -> paths.putIfAbsent(id, Objects.requireNonNull(files.get(path)).url()));
       }
     }
+  }
+
+  private List<String> resources(String path) {
+    return paths.entrySet().stream()
+        .filter(resource -> resource.getValue().equals(path))
+        .map(Map.Entry::getKey)
+        .toList();
   }
 
   List<String> resources() {
@@ -124,10 +125,10 @@ final class JourneyNetwork {
     step = index;
   }
 
-  void observe(Page page, String origin) {
+  void observe(Page page, LocalBrowser local) {
     page.onRequest(request -> {
-      if (request.url().startsWith(origin + "/")) {
-        var path = URI.create(request.url()).getRawPath();
+      var path = local.path(request.url());
+      if (path != null) {
         transfers.put(
             request,
             new Transfer(step, path, path.endsWith(".wasm") ? "wasm" : request.resourceType()));
@@ -137,7 +138,7 @@ final class JourneyNetwork {
         "**/*",
         route -> {
           var request = route.request();
-          if (!request.url().startsWith(origin + "/")) {
+          if (local.path(request.url()) == null) {
             route.abort();
             return;
           }
@@ -181,13 +182,13 @@ final class JourneyNetwork {
     var result = new ArrayList<Observation>();
     for (var entry : List.copyOf(transfers.entrySet())) {
       var transfer = entry.getValue();
-      var asset = files.get(URI.create("http://localhost" + transfer.path).getPath());
+      var asset = files.get(LocalBrowser.decode(transfer.path));
       result.add(
           new Observation(
               transfer.started,
               transfer.completed,
               transfer.type,
-              names.getOrDefault(transfer.path, List.of()),
+              resources(transfer.path),
               asset == null ? null : asset.byteLength(),
               transfer.bytes(entry.getKey()),
               transfer.status,

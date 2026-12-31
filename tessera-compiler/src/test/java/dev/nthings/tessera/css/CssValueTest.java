@@ -242,7 +242,13 @@ class CssValueTest {
     }
     assertThatIllegalArgumentException()
         .isThrownBy(() -> Container.named("inherit", Container.Type.INLINE_SIZE));
-    assertThatIllegalArgumentException().isThrownBy(() -> Keyframes.named("default"));
+    for (var name : List.of("default", "Reverse", "paused", "both", "ease-in")) {
+      assertThatIllegalArgumentException().isThrownBy(() -> Keyframes.named(name));
+    }
+    for (var name : List.of("and", "or", "Not")) {
+      assertThatIllegalArgumentException()
+          .isThrownBy(() -> Container.named(name, Container.Type.INLINE_SIZE));
+    }
     assertThatIllegalArgumentException().isThrownBy(() -> Anchor.named("--x"));
   }
 
@@ -357,19 +363,11 @@ class CssValueTest {
                 + " scale(1.1, 0.9) scaleY(1.2)");
 
     var drop =
-        Shadow.drop(
-            CssLength.px(2),
-            CssLength.px(4),
-            CssLength.px(8),
-            CssLength.px(-1),
-            CssColor.hex("#000"));
+        Shadow.drop(CssLength.px(4), CssLength.px(8), CssLength.px(-1), CssColor.hex("#000"))
+            .offsetX(CssLength.px(2));
     var inset =
-        Shadow.inset(
-            CssLength.px(1),
-            CssLength.px(2),
-            CssLength.px(3),
-            CssLength.px(0),
-            CssColor.hex("#fff"));
+        Shadow.inset(CssLength.px(2), CssLength.px(3), CssLength.px(0), CssColor.hex("#fff"))
+            .offsetX(CssLength.px(1));
     assertThat(drop.toCss()).isEqualTo("2px 4px 8px -1px #000000");
     assertThat(inset.toCss()).isEqualTo("inset 1px 2px 3px 0px #ffffff");
 

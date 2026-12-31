@@ -86,6 +86,14 @@ class PageAddressTest {
     assertThat(address.isCurrent(href)).as(href).isEqualTo(current);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"#step", "", "/tour/index.html", "index.html", "/tour/", "/tour", "./"})
+  @DisplayName("a route that names its index file is current at each URL that serves it")
+  void resolvesCurrentLinksOfAnIndexRoute(String href) {
+    assertThat(PageAddress.of("/tour/index.html").isCurrent(href)).as(href).isTrue();
+    assertThat(PageAddress.of("/tour/index.html").isCurrent("/")).isFalse();
+  }
+
   @Test
   @DisplayName("without a base URL absolute links are never current")
   void absoluteLinksNeedABaseUrl() {

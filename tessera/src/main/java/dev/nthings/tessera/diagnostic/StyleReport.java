@@ -51,6 +51,7 @@ public record StyleReport(String layerOrder, List<Block> blocks, List<Diagnostic
     blocks.stream()
         .filter(block -> block.layer().equals("theme"))
         .flatMap(block -> block.rules().stream())
+        .filter(rule -> rule.path().isEmpty())
         .flatMap(rule -> rule.declarations().stream())
         .forEach(write -> byReference.put("var(" + write.property() + ")", write));
     var names = new HashSet<String>();
@@ -65,8 +66,11 @@ public record StyleReport(String layerOrder, List<Block> blocks, List<Diagnostic
     var result = new ArrayList<Block>();
     for (var block : matching.blocks()) {
       if (block.layer().equals("theme")) {
-        var root = new StyleRule(List.of(), chain, null);
-        result.add(new Block(block.layer(), block.key(), block.owner(), List.of(root)));
+        var rules = new ArrayList<StyleRule>();
+        rules.add(new StyleRule(List.of(), chain, null));
+        // Values that replace one of the chain in the dark scheme.
+        block.rules().stream().filter(rule -> !rule.path().isEmpty()).forEach(rules::add);
+        result.add(new Block(block.layer(), block.key(), block.owner(), rules));
       } else {
         result.add(block);
       }

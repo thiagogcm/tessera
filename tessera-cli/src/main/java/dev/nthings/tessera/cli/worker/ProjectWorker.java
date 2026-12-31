@@ -2,7 +2,10 @@ package dev.nthings.tessera.cli.worker;
 
 import dev.nthings.tessera.cli.browser.BrowserInspection;
 import dev.nthings.tessera.cli.browser.BrowserJourney;
+import dev.nthings.tessera.cli.protocol.Exchange;
+import dev.nthings.tessera.cli.protocol.Exchange.Question;
 import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request;
 import dev.nthings.tessera.cli.protocol.Request.Declarations;
@@ -18,11 +21,8 @@ import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.Properties;
 import java.util.stream.Collectors;
 
@@ -30,19 +30,20 @@ import java.util.stream.Collectors;
 public final class ProjectWorker {
   private ProjectWorker() {}
 
-  public static void main(String... args) throws IOException {
-    var type =
-        Arrays.stream(Request.class.getPermittedSubclasses())
-            .filter(t -> t.getSimpleName().equals(args[1]))
-            .findFirst()
-            .orElseThrow();
-    var request = Packaged.JSON.fromJson(args[2], type.asSubclass(Request.class));
-    var reply = run(args[0], request, args[4], Path.of(args[3]).getParent());
-    Files.writeString(Path.of(args[3]), Packaged.JSON.toJson(reply));
+  public static void main(String... args) {
+    int status = 1;
+    try {
+      var exchange = new Exchange(Path.of(args[0]));
+      exchange.answer(run(exchange.question(), exchange));
+      status = 0;
+    } catch (Throwable failure) {
+      failure.printStackTrace();
+    }
+    // A project may leave threads running, which would keep the JVM alive after the answer.
+    System.exit(status);
   }
 
-  private static Reply run(String site, Request request, String target, Path work)
-      throws IOException {
+  private static Reply run(Question question, Exchange exchange) throws IOException {
     var pom = new Properties();
     try (var input =
         ProjectWorker.class.getResourceAsStream(
@@ -69,9 +70,9 @@ public final class ProjectWorker {
           List.of(Reply.command("version")));
     }
     try {
-      return Session.load(site, request, target, work);
+      return Session.load(question, exchange);
     } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
-      return Reply.fail(4, "site.load", site + " " + failure, List.of());
+      return Reply.fail(4, "site.load", question.site() + " " + failure, List.of());
     }
   }
 
@@ -80,51 +81,58 @@ public final class ProjectWorker {
   private static final class Session {
     private Session() {}
 
-    static Reply load(String site, Request request, String target, Path work)
-        throws ReflectiveOperationException {
+    static Reply load(Question question, Exchange exchange) throws ReflectiveOperationException {
+      var project = question.project();
       try {
-        if (request instanceof Request.Journey journey) {
-          return BrowserJourney.run(target, journey);
-        }
-        if (request instanceof Request.Replay replay) {
-          return replay(target, replay);
-        }
-        var project =
-            Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
-        boolean track =
-            request.sources() || request instanceof Tree || request instanceof Declarations;
-        return SourceTracking.run(track, () -> inspect(project, request, target, work));
+        return switch (question.request()) {
+          case Request.Journey journey -> BrowserJourney.run(project, journey);
+          case Request.Replay replay -> replay(project, replay);
+          case Request.Live live -> {
+            var site =
+                Class.forName(question.site())
+                    .asSubclass(SiteProject.class)
+                    .getConstructor()
+                    .newInstance();
+            boolean track = live.sources() || live instanceof Tree || live instanceof Declarations;
+            yield SourceTracking.run(track, () -> inspect(project, site, live, exchange));
+          }
+        };
       } catch (MissingRoute missing) {
         return Reply.fail(
             3,
             "route.notFound",
             "No route " + missing.getMessage(),
-            List.of(Reply.routes(Path.of("").toAbsolutePath(), target)));
+            List.of(project.command("routes")));
       } catch (CompilationException failure) {
-        return Reply.fail(
-                4,
-                "site.invalid",
-                failure.getMessage(),
-                failure.diagnostics().stream()
-                    .map(d -> Reply.command("diagnose", d.rule()))
-                    .distinct()
-                    .toList())
-            .withDiagnostics(failure.diagnostics());
+        // The message already lists the diagnostics.
+        var message = String.valueOf(failure.getMessage());
+        var rules =
+            failure.diagnostics().stream()
+                .map(d -> Reply.command("diagnose", d.rule()))
+                .distinct()
+                .toList();
+        return new Reply(
+            4,
+            message,
+            null,
+            new Reply.Problem("site.invalid", message, rules),
+            List.of(),
+            failure.diagnostics(),
+            List.of());
       }
     }
 
-    private static Reply replay(String target, Request.Replay replay) {
-      var root = Path.of("").toAbsolutePath();
+    private static Reply replay(Project project, Request.Replay replay) {
       var request = replay.measure();
-      var address = PageAddress.of(request.route());
-      var path = address.routePath();
-      SiteArchive.Contents content;
+      var path = PageAddress.of(request.route()).routePath();
+      Publications.Publication publication;
       try {
-        content = Publications.load(root, target, replay.id(), path);
+        publication = Publications.load(project, replay.id(), path);
       } catch (IOException | RuntimeException unavailable) {
-        return Publications.unavailable(root, target, replay.id());
+        return Publications.unavailable(project, replay.id());
       }
-      if (!content.site().pages().containsKey(path)) {
+      var site = publication.site();
+      if (!site.pages().containsKey(path)) {
         return Reply.fail(
             3,
             "route.notFound",
@@ -133,19 +141,17 @@ public final class ProjectWorker {
                 + " in snapshot "
                 + replay.id()
                 + ". Routes: "
-                + String.join(", ", content.site().pages().keySet()),
+                + String.join(", ", site.pages().keySet()),
             List.of());
       }
-      var snapshot =
-          new Publications.Snapshot(replay.id(), Objects.requireNonNull(content.publication()));
-      var input = new BrowserInspection.Input(target, snapshot, content.paths());
-      var report = content.styles();
-      if (report == null) {
-        report = new StyleReport("", List.of(), List.of());
-      }
+      var snapshot = publication.snapshot();
+      var report = publication.styles();
       return BrowserInspection.inspect(
-              request, address.documentUri().toString(), content.site(), report, input)
-          .withDiagnostics(content.site().warnings())
+              request,
+              site,
+              report == null ? new StyleReport("", List.of(), List.of()) : report,
+              new BrowserInspection.Input(project, snapshot, publication.paths()))
+          .withDiagnostics(site.warnings())
           .explainFailure(snapshot.describe() + ". ");
     }
 
@@ -159,16 +165,17 @@ public final class ProjectWorker {
 
     private record Route(String path, String title) {}
 
-    private static Reply inspect(SiteProject site, Request request, String target, Path work) {
+    private static Reply inspect(
+        Project project, SiteProject site, Request.Live request, Exchange exchange) {
       return switch (request) {
-        case Request.Replay _, Request.Journey _ ->
-            throw new IllegalStateException("Replay has no project");
-        case Request.ListRoutes routes -> routes(site);
-        case Request.Preview preview ->
-            SiteArchive.write(
-                Path.of(preview.destination()),
-                site.compiler().withSources(preview.sources()).compile(site.definition()));
-        case Publish publish -> Publications.publish(target, site, publish, work);
+        case Request.ListRoutes _ -> routes(site);
+        case Request.Preview preview -> {
+          SiteArchive.write(
+              Path.of(preview.destination()),
+              site.compiler().withSources(true).compile(site.definition()));
+          yield Reply.text("Compiled the preview");
+        }
+        case Publish publish -> Publications.publish(project, site, publish, exchange);
         case Tree tree -> {
           var result = Inspector.of(site.compiler()).tree(page(site, tree.route()));
           yield Reply.ok(result, result.toText()).withDiagnostics(result.warnings());
@@ -180,10 +187,9 @@ public final class ProjectWorker {
                   .orElseThrow(() -> new MissingRoute(measure.route()));
           yield BrowserInspection.inspect(
                   measure,
-                  snapshot.documentUri(),
                   snapshot.site(),
                   snapshot.styles(),
-                  BrowserInspection.Input.project(target))
+                  BrowserInspection.Input.project(project))
               .withDiagnostics(snapshot.site().warnings());
         }
         case Declarations styles -> styles(site, styles);

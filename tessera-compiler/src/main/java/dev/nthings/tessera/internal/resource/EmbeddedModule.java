@@ -12,13 +12,10 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /// Turns a vendored module into a page import map. Relative imports become names and `new
 /// URL("file", import.meta.url)` names the file's own data URL.
 final class EmbeddedModule {
-  private static final Pattern ABSOLUTE = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*:.*");
-
   private final ScriptModule module;
   private final Map<String, String> specifiers = new LinkedHashMap<>();
   private final Map<String, String> urls = new HashMap<>();
@@ -30,28 +27,30 @@ final class EmbeddedModule {
 
   static Map<String, String> specifiers(ScriptModule module, DiagnosticSink reporter) {
     var embedded = new EmbeddedModule(module);
-    embedded.enqueue(
-        module.name(), new ModuleFiles(module, "unembeddable-module", reporter).entry());
+    embedded.enqueue(new ModuleFiles(module, "unembeddable-module", reporter).entry());
     for (Source next; (next = embedded.pending.poll()) != null; ) {
       embedded.specifiers.put(embedded.name(next.file), embedded.embed(next));
     }
     return embedded.specifiers;
   }
 
+  /// The import map key of `file`. A module name holds no `:`, so two modules never share one.
   private String name(Asset file) {
     var path = file.path().value();
-    return path.equals(module.entry()) ? module.name() : "tessera-module:" + module.name() + path;
+    return path.equals(module.entry())
+        ? module.name()
+        : "tessera-module:" + module.name() + ":" + path;
   }
 
-  private void enqueue(String name, Source source) {
-    specifiers.put(name, "");
+  private void enqueue(Source source) {
+    specifiers.put(name(source.file), "");
     pending.add(source);
   }
 
   private String specifier(Source from, Asset file) {
     var name = name(file);
     if (!specifiers.containsKey(name)) {
-      enqueue(name, from.child(file));
+      enqueue(from.child(file));
     }
     return name;
   }
@@ -96,7 +95,7 @@ final class EmbeddedModule {
               "Bundle the script into one file or publish these files with OutputMode.external(assetBase).");
         }
       } else if ((reference.kind() == Kind.IMPORT || reference.kind() == Kind.DYNAMIC)
-          && !ABSOLUTE.matcher(reference.specifier()).matches()) {
+          && !reference.absolute()) {
         source.report(
             reference,
             null,
@@ -108,13 +107,12 @@ final class EmbeddedModule {
   }
 
   private static boolean local(Source source, Reference reference) {
-    var literal = reference.specifier();
     switch (reference.kind()) {
       case IMPORT, DYNAMIC -> {
-        return literal.startsWith("./") || literal.startsWith("../") || literal.startsWith("/");
+        return reference.relative() || reference.specifier().startsWith("/");
       }
       case FILE -> {
-        return !ABSOLUTE.matcher(literal).matches();
+        return !reference.absolute();
       }
       case COMPUTED ->
           source.report(

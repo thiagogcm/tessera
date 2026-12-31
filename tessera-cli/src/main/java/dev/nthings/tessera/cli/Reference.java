@@ -1,13 +1,19 @@
 package dev.nthings.tessera.cli;
 
-import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import dev.nthings.tessera.cli.browser.JourneyPlan;
+import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.DocFormat;
 import org.aesh.command.option.Argument;
@@ -36,6 +42,7 @@ final class Reference {
       String type,
       boolean required,
       String description,
+      List<String> choices,
       List<String> excludes,
       List<String> defaults) {}
 
@@ -48,115 +55,88 @@ final class Reference {
       Map<Integer, String> exitCodes,
       List<List<String>> examples) {}
 
+  private record JourneyGuide(
+      Entry command,
+      String instructions,
+      JsonElement example,
+      Map<String, List<String>> actions,
+      String observations,
+      Map<String, List<String>> preferences,
+      List<String> states,
+      List<String> checkpointProperties,
+      String timeoutMs,
+      String requests) {}
+
+  private static final String PLAN =
+      """
+      {
+        "width": 390, "height": 844, "density": 2,
+        "scheme": "dark", "motion": "reduce", "forcedColors": "none",
+        "steps": [
+          {"action": "waitVisible", "selector": "h1"},
+          {"action": "measure", "selector": "h1"},
+          {"action": "checkpoint", "name": "heading", "selector": "h1", "properties": ["focused"]},
+          {"action": "reveal", "selector": "h1"},
+          {"action": "waitState", "selector": "h1", "state": "inViewport", "value": "true"},
+          {"action": "compare", "name": "heading"}
+        ]
+      }
+      """;
+
   static Reply journey() {
-    var entries = new ArrayList<Entry>();
-    collect(Journey.class, List.of("tessera"), entries);
-    var example =
-        Map.of(
-            "width",
-            390,
-            "height",
-            844,
-            "density",
-            2,
-            "scheme",
-            "dark",
-            "motion",
-            "reduce",
-            "forcedColors",
-            "none",
-            "steps",
-            List.of(
-                Map.of("action", "waitVisible", "selector", "h1"),
-                Map.of("action", "measure", "selector", "h1"),
-                Map.of(
-                    "action",
-                    "checkpoint",
-                    "name",
-                    "heading",
-                    "selector",
-                    "h1",
-                    "properties",
-                    List.of("focused")),
-                Map.of("action", "reveal", "selector", "h1"),
-                Map.of(
-                    "action",
-                    "waitState",
-                    "selector",
-                    "h1",
-                    "state",
-                    "inViewport",
-                    "value",
-                    "true"),
-                Map.of("action", "compare", "name", "heading")));
-    var actions = dev.nthings.tessera.cli.browser.JourneyPlan.actions();
-    var observations =
-        "measure reads bounds, viewport intersection, clipping and scroll offsets without scrolling. "
-            + "Use reveal to scroll and waitState inViewport=true to require positive area after clipping. "
-            + "waitDecoded awaits image decoding. waitAccessible checks the exact computed role and name. "
-            + "checkpoint saves named properties locally. compare reuses the selector and reports equality only. "
-            + "Use resource (for example search.image or search.index) from data.resources or path for a local file. "
-            + "Network events give startedStep, completedStep, publishedBytes and encodedBodyBytes. Null means unavailable.";
-    var guidance =
-        "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.";
+    var guide =
+        new JourneyGuide(
+            describe(Journey.class),
+            "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.",
+            JsonParser.parseString(PLAN),
+            JourneyPlan.actions(),
+            "measure reads bounds, viewport intersection, clipping and scroll offsets without"
+                + " scrolling. Use reveal to scroll and waitState inViewport=true to require"
+                + " positive area after clipping. waitDecoded awaits image decoding. waitAccessible"
+                + " checks the exact computed role and name. checkpoint saves named properties"
+                + " locally. compare reuses the selector and reports equality only. Use resource"
+                + " (for example search.image or search.index) from data.resources or path for a"
+                + " local file. Network events give startedStep, completedStep, publishedBytes and"
+                + " encodedBodyBytes. Null means unavailable.",
+            JourneyPlan.PREFERENCES,
+            JourneyPlan.STATES,
+            JourneyPlan.PROPERTIES,
+            "Per wait, 1 to 30000. Default 10000.",
+            "Choose one resource ID on the route or an exact local path without a query. Use 400 to"
+                + " 599 for failOnce and 100 to 599 for waitRequest.");
     return Reply.ok(
-            Map.of(
-                "command",
-                entries.getFirst(),
-                "instructions",
-                guidance,
-                "example",
-                example,
-                "actions",
-                actions,
-                "observations",
-                observations,
-                "preferences",
-                Map.of(
-                    "scheme",
-                    List.of("dark", "light"),
-                    "motion",
-                    List.of("reduce", "no-preference"),
-                    "forcedColors",
-                    List.of("active", "none")),
-                "states",
-                dev.nthings.tessera.cli.browser.JourneyPlan.STATES,
-                "checkpointProperties",
-                dev.nthings.tessera.cli.browser.JourneyPlan.PROPERTIES,
-                "timeoutMs",
-                "Per wait, 1 to 30000. Default 10000.",
-                "requests",
-                "Choose one resource ID on the route or an exact local path without a query. Use 400–599 for failOnce and 100–599 for waitRequest."),
-            guidance
+            guide,
+            guide.instructions()
                 + "\n"
-                + new GsonBuilder().setPrettyPrinting().create().toJson(example)
+                + PLAN
+                + guide.actions()
                 + "\n"
-                + actions
-                + "\n"
-                + observations
+                + guide.observations()
                 + "\nCheckpoint properties "
-                + dev.nthings.tessera.cli.browser.JourneyPlan.PROPERTIES)
+                + guide.checkpointProperties())
         .then(Reply.command("prepare"));
   }
 
   static Reply snapshot(boolean release) {
-    var entries = new ArrayList<Entry>();
-    collect(release ? ProjectCommands.Build.class : Prepare.class, List.of("tessera"), entries);
     return Reply.ok(
-            entries.getFirst(),
+            describe(release ? ProjectCommands.Build.class : Prepare.class),
             "Use build --sizes for the exact release or prepare for authoring evidence. Pass data.snapshot.id to inspect, journey or serve with --snapshot.")
         .then(release ? Reply.command("build", "--sizes") : Reply.command("prepare"));
   }
 
   static Reply inspect(String... options) {
-    var entries = new ArrayList<Entry>();
-    collect(Inspect.class, List.of("tessera"), entries);
-    var command = new ArrayList<>(Reply.command("inspect", "/"));
+    var command = new ArrayList<>(List.of("inspect", "/"));
     command.addAll(List.of(options));
     return Reply.ok(
-            entries.getFirst(),
+            describe(Inspect.class),
             "Choose the route in your trusted project and inspect it in a browser.")
-        .then(List.copyOf(command));
+        .then(Reply.command(command.toArray(String[]::new)));
+  }
+
+  private static Entry describe(Class<?> command) {
+    var entries = new ArrayList<Entry>();
+    collect(command, List.of("tessera"), entries);
+    return entries.getFirst();
   }
 
   static Reply schema() {
@@ -166,17 +146,13 @@ final class Reference {
         new Schema(
             2,
             entries,
-            Map.of(
-                0,
-                "success",
-                1,
-                "unexpected failure",
-                2,
-                "invalid arguments",
-                3,
-                "missing or ambiguous target",
-                4,
-                "failed check"),
+            new TreeMap<>(
+                Map.of(
+                    0, "success",
+                    1, "unexpected failure",
+                    2, "invalid arguments",
+                    3, "missing or ambiguous target",
+                    4, "failed check")),
             List.of(
                 Reply.command("api", "live dashboard"),
                 Reply.command("api", "prepare snapshot"),
@@ -185,7 +161,7 @@ final class Reference {
                 Reply.command("examples", "show", "monitor"),
                 Reply.command("examples", "create", "checkout"),
                 Reply.command("diagnose", "[image-dimensions]")));
-    return Reply.ok(schema, new GsonBuilder().setPrettyPrinting().create().toJson(schema));
+    return Reply.ok(schema, Packaged.JSON.newBuilder().setPrettyPrinting().create().toJson(schema));
   }
 
   private static void collect(Class<?> type, List<String> parent, List<Entry> entries) {
@@ -212,6 +188,7 @@ final class Reference {
                   kind,
                   argument.required(),
                   argument.description(),
+                  choices(field.getType()),
                   List.of(),
                   List.of()));
         } else if (list != null) {
@@ -223,6 +200,7 @@ final class Reference {
                   list.required(),
                   list.description(),
                   List.of(),
+                  List.of(),
                   List.of(list.defaultValue())));
         } else if (option != null && option.visibility() != OptionVisibility.HIDDEN) {
           inputs.add(
@@ -232,7 +210,8 @@ final class Reference {
                   kind,
                   option.required(),
                   option.description(),
-                  java.util.Arrays.stream(option.exclusiveWith()).map(n -> "--" + n).toList(),
+                  choices(field.getType()),
+                  Arrays.stream(option.exclusiveWith()).map(n -> "--" + n).toList(),
                   List.of(option.defaultValue())));
         }
       }
@@ -243,8 +222,16 @@ final class Reference {
     }
   }
 
-  // A parser error can precede command construction. Offer a valid retry for conflicting
-  // flags while retaining the user's project, target and offline behavior.
+  // Aesh accepts the constants of an enum in lower case.
+  private static List<String> choices(Class<?> type) {
+    var constants = type.getEnumConstants();
+    return constants == null
+        ? List.of()
+        : Arrays.stream(constants).map(c -> ((Enum<?>) c).name().toLowerCase(Locale.ROOT)).toList();
+  }
+
+  // A parser error can precede command construction. Offer a retry that keeps each option naming a
+  // conflict and drops the ones it excludes, so a pinned snapshot stays pinned.
   static Reply invalid(String[] args, String message) {
     var retry = new ArrayList<>(List.of(args));
     retry.remove("--json");
@@ -253,38 +240,34 @@ final class Reference {
     }
     var commands = new ArrayList<Entry>();
     collect(Tessera.class, List.of(), commands);
-    for (var entry : commands) {
-      if (entry.path().size() != 2 || !entry.path().getLast().equals(retry.getFirst())) {
-        continue;
-      }
-      boolean changed = false;
-      for (var input : entry.inputs()) {
-        if (input.excludes().stream().noneMatch(retry::contains)) {
-          continue;
+    var inputs =
+        commands.stream()
+            .filter(entry -> entry.path().equals(List.of("tessera", retry.getFirst())))
+            .flatMap(entry -> entry.inputs().stream())
+            .toList();
+    boolean changed = false;
+    for (var input : inputs) {
+      if (retry.stream()
+          .anyMatch(arg -> arg.equals(input.name()) || arg.startsWith(input.name() + "="))) {
+        for (var other : inputs) {
+          changed |= input.excludes().contains(other.name()) && drop(retry, other);
         }
-        if (input.kind().equals("flag")) {
-          if (retry.contains(input.name())) {
-            changed |= retry.removeAll(input.excludes());
-          }
-        } else {
-          changed |= retry.removeIf(arg -> arg.startsWith(input.name() + "="));
-          int i = retry.indexOf(input.name());
-          // A CSS custom property such as --control-font-size is itself a value.
-          if (i >= 0
-              && i + 1 < retry.size()
-              && entry.inputs().stream()
-                  .noneMatch(option -> option.name().equals(retry.get(i + 1)))) {
-            retry.subList(i, i + 2).clear();
-            changed = true;
-          }
-        }
-      }
-      if (changed) {
-        return Reply.fail(
-            2, "cli.usage", message, List.of(Reply.command(retry.toArray(String[]::new))));
       }
     }
-    return Reply.usage(message);
+    return changed
+        ? Reply.fail(2, "cli.usage", message, List.of(Reply.command(retry.toArray(String[]::new))))
+        : Reply.usage(message);
+  }
+
+  private static boolean drop(List<String> argv, Input option) {
+    boolean changed = argv.removeIf(arg -> arg.startsWith(option.name() + "="));
+    int i = argv.indexOf(option.name());
+    if (i < 0) {
+      return changed;
+    }
+    int end = option.kind().equals("flag") ? i + 1 : Math.min(i + 2, argv.size());
+    argv.subList(i, end).clear();
+    return true;
   }
 
   static String completion(ShellType shell) {

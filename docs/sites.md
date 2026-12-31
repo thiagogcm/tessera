@@ -25,13 +25,12 @@ SiteWriter.writeToDirectory(compiled, Path.of("target/site"));
 | --- | --- |
 | `.withLang(Locale)` | `<html lang>` with the BCP 47 language tag |
 | `.withDescription(String)` | `<meta name="description">`, the route's `search-index.json` entry, and its `SiteNavigation.searchPalette` item |
-| `.withSeo(SeoMetadata)` | Canonical URL, robots directives, sitemap settings and social previews |
+| `.withSeo(SeoMetadata)` | Canonical URL, robots directives, and sitemap settings |
 
 Navigation and site search each default to the document title. Set them independently when several projects share a heading:
 
 ```java
-var seo = SeoMetadata.defaults().withLastModified(LocalDate.of(2026, 1, 5))
-    .withSocial(SocialMeta.of("Tessera architecture").withImage("/preview.png"));
+var seo = SeoMetadata.defaults().withLastModified(LocalDate.of(2026, 1, 5));
 var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
     .withNavigation(NavigationMetadata.of("Architecture").withGroup("tessera"))
     .withSearch(SearchMetadata.of("Architecture (Tessera)").withCategory("Docs")
@@ -40,7 +39,7 @@ var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
 
 The pager skips `.withHidden()` routes and stays in the current group. A hidden page has no pager links. Search `.withExcluded()` removes a page and its headings from the index and fallback palette. An optional `category` groups fallback links and matches with the keyword weight in indexed search. Search descriptions default to the document description.
 
-`SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.lastModified(date)` supplies `<lastmod>`. These settings leave site search and navigation unchanged.
+`SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.withLastModified(date)` supplies `<lastmod>`. Add link previews with the [`SocialMeta`](documents.md#add-link-preview-tags) component. These settings leave site search and navigation unchanged.
 
 | Logical route | Public document URL (`documentUri()`) | Generated file     |
 | ------------- | ------------------------------------- | ------------------ |
@@ -285,7 +284,7 @@ switches to a landscape at 640 CSS pixels, and offers two resolutions of a panor
 ```java
 var detail = Image.of("/assets/detail.jpg", "Fishing boats in the harbor")
     .dimensions(480, 480)
-    .inlineSize(CssLength.pct(100)).blockSize(CssLength.auto());
+    .inlineSize(CssLength.pct(100));
 var panorama = ImageSources.widths("100vw",
     new ImageSources.Width("/assets/harbor.jpg", 1280),
     new ImageSources.Width("/assets/harbor-large.jpg", 2560));
@@ -304,7 +303,7 @@ one loading policy on the fallback `img`:
 
 - **Ratio:** set `dimensions` on the fallback. A CSS `aspect-ratio` would stretch the other
   compositions, so the compiler reports
-  [`picture-ratio`](diagnostics.md#identity-markup-and-security). To crop every composition
+  [`picture-ratio`](rules.md#picture-ratio). To crop every composition
   to one ratio, add `objectFit(ObjectFit.COVER)`.
 - **Focus:** `ImageFocus.crop` computes one position from the fallback's coordinates and
   applies it to every source. Use it only when the subject sits at the same relative point
@@ -430,7 +429,7 @@ Each `withRedirect` adds one permanent redirect. Endpoints and redirects use onl
 
 The compiler builds `search-index.json` automatically from routes and [outlined headings](documents.md#outline-headings-and-build-a-table-of-contents) (`Section` and outlined `Heading` elements), independent of `TableOfContents`.
 
-`SiteNavigation` (in `dev.nthings.tessera.compiler`) derives navigation components directly from your routes:
+`SiteNavigation` (in `dev.nthings.tessera.site`) derives navigation components directly from your routes:
 
 - `SiteNavigation.searchPalette(site.routes(), "Pages")` groups included routes by search category, using "Pages" as the default.
 - `SiteNavigation.docPager(site.routes(), current)` links adjacent visible routes in the current navigation group, in declaration order.
@@ -525,7 +524,7 @@ Every compiled site publishes `/_headers`, the header rules file Cloudflare Page
 
 - `/*` carries the site headers. Replace the defaults with `withHeaders`, for example to add a `Content-Security-Policy` or `Permissions-Policy`, or pass an empty map to send none.
 - Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching.
-- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL.
+- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, so a page with a bundle must satisfy both its own `Content-Security-Policy` and one from `withHeaders`. The preview server does the same.
 
 Add a not-found route to replace the host's generic error page:
 
@@ -537,9 +536,9 @@ It is an ordinary route at `/404.html`, hidden from navigation and search, which
 
 ## Publish and preview
 
-Write to a dedicated directory such as `target/site` with `SiteWriter.writeToDirectory(compiled, output)`. The default `SiteWriter.Cleanup.REPLACE` removes stale output and retains top-level dot entries such as `.git`. Use `SiteWriter.writeToDirectory(compiled, output, SiteWriter.Cleanup.PRESERVE)` to keep other unrelated files too. A preserved file that would have to become a directory, or vice versa, aborts publication.
+Write to a dedicated directory such as `target/site` with `SiteWriter.writeToDirectory(compiled, output)`. The default `SiteWriter.Cleanup.REPLACE` removes stale output and retains top-level dot entries it did not publish, such as `.git`. Use `SiteWriter.writeToDirectory(compiled, output, SiteWriter.Cleanup.PRESERVE)` to keep other unrelated files too. A preserved file that would have to become a directory, or vice versa, aborts publication.
 
-The writer marks each directory it fills with a `.tessera-site` file. The compiler reserves that top-level path and rejects any output that would use it as a file or directory with `file-path-collision`. `REPLACE` accepts a directory that has this marker, is new, or holds only dot entries. It refuses any other directory with an `IllegalArgumentException` and changes nothing, so a mistyped path cannot delete your files. Keep the marker when you commit or copy the output to a place you publish to again. `PRESERVE` never adds the marker to a directory that already held other files.
+The writer marks each directory it fills with a `.tessera-site` file. The compiler reserves that top-level path and rejects any output that would use it as a file or directory with `file-path-collision`. The marker lists the published files, so `REPLACE` also removes stale dot entries of an earlier build, such as `.well-known/security.txt`, and keeps the rest. `REPLACE` accepts a directory that has this marker, is new, or holds only dot entries. It refuses any other directory with an `IllegalArgumentException` and changes nothing, so a mistyped path cannot delete your files. Keep the marker when you commit or copy the output to a place you publish to again. `PRESERVE` leaves no marker in a directory that holds other files, so a later `REPLACE` refuses it.
 
 Use one writer per directory. The writer stages the complete output beside the destination. Replacing an existing directory takes two atomic moves, so a reader can briefly see a missing directory. If the second move fails, the writer attempts to restore the previous tree and reports its backup path if recovery fails. Allow space for both trees and use a filesystem that supports atomic directory moves. Upload the finished directory after the writer returns.
 

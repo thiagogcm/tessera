@@ -19,7 +19,8 @@ final class InspectionSink extends CssSink {
     this.history = history;
   }
 
-  void owner(Declarations style) {
+  @Override
+  void enter(Declarations style) {
     owner = style;
   }
 

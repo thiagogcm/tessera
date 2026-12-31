@@ -1,11 +1,14 @@
 package dev.nthings.tessera.internal.components;
 
+import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.internal.css.Tint;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 /// The tinted surfaces of the built-in components. Each constant is the only definition of its
 /// recipe: a component paints with it, and `components.ThemeContrast` measures every tint in
@@ -68,17 +71,7 @@ public final class Tints {
           Tint.Blend.OVER,
           List.of(Tokens.SURFACE_CARD),
           Set.of(Tone.ACCENT),
-          List.of(
-              tone -> Tokens.TEXT_PRIMARY,
-              tone -> Tokens.SYNTAX_COMMENT,
-              tone -> Tokens.SYNTAX_KEYWORD,
-              tone -> Tokens.SYNTAX_STRING,
-              tone -> Tokens.SYNTAX_CONSTANT,
-              tone -> Tokens.SYNTAX_TYPE,
-              tone -> Tokens.SYNTAX_FUNCTION,
-              tone -> Tokens.SYNTAX_PROPERTY,
-              tone -> Tokens.SYNTAX_TAG,
-              tone -> Tokens.SYNTAX_META),
+          codeTexts(),
           15);
 
   /// Form fields the user left invalid.
@@ -127,6 +120,15 @@ public final class Tints {
           STEP);
 
   private Tints() {}
+
+  private static List<Function<Tone, DesignToken.Color>> codeTexts() {
+    var texts = new ArrayList<Function<Tone, DesignToken.Color>>();
+    texts.add(tone -> Tokens.TEXT_PRIMARY);
+    for (var kind : Syntax.Kind.values()) {
+      texts.add(tone -> kind.color());
+    }
+    return texts;
+  }
 
   /// Every tone but [Tone#NEUTRAL], whose components paint [Tokens#SURFACE_SUBTLE] instead.
   private static Set<Tone> tonal() {

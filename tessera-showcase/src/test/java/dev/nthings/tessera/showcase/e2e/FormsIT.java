@@ -72,7 +72,7 @@ class FormsIT {
   @DisplayName("buttons and fields inherit the font settings of the surrounding text")
   void controlsInheritFontSettings(Session session) {
     session.open("/fixtures/font-settings/");
-    for (var control : List.of(session.role(AriaRole.BUTTON, "Save"), session.field("Name"))) {
+    for (var control : List.of(session.button("Save"), session.field("Name"))) {
       assertThat(control).hasCSS("font-stretch", "90%");
       assertThat(control).hasCSS("font-optical-sizing", "none");
       assertThat(control).hasCSS("font-variation-settings", "\"GRAD\" 50");
@@ -116,8 +116,7 @@ class FormsIT {
     assertThat(select).hasValue("cloud-run");
 
     select.focus();
-    var option =
-        page.getByRole(AriaRole.OPTION, new Page.GetByRoleOptions().setName("Kubernetes Engine"));
+    var option = session.role(AriaRole.OPTION, "Kubernetes Engine");
     if (session.engine() == Engine.CHROMIUM) {
       // The customizable select opens its picker; arrows move within it and Enter picks.
       page.keyboard().press("Enter");
@@ -187,11 +186,6 @@ class FormsIT {
     name.hover();
 
     assertThat(tooltip).isVisible();
-    var t = Session.box(tooltip);
-    var f = Session.box(name);
-    assertThat(t.y + t.height)
-        .as("tooltip bottom against the control top")
-        .isBetween(f.y - 8, f.y + 1);
-    assertThat(t.x).isLessThan(f.x + f.width);
+    Session.assertAbove(tooltip, name);
   }
 }

@@ -1,5 +1,7 @@
 package dev.nthings.tessera.browser;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
@@ -14,6 +16,9 @@ final class TooltipController extends WidgetController {
 
   private JSObject popup;
 
+  /// The listeners that only a shown tooltip needs: the pointer over it and the Escape key.
+  private final List<JSObject> showing = new ArrayList<>();
+
   private @Nullable JSObject timer;
   private boolean overTrigger;
   private boolean overPopup;
@@ -22,19 +27,18 @@ final class TooltipController extends WidgetController {
 
   TooltipController(JSObject node, BrowserRoot root) {
     super(node, root);
-    popup = WidgetDom.tooltip(node);
-    on(
+    popup = WidgetDom.tooltip(root.host(), node);
+    listen(
         node,
         "pointerenter",
-        event -> overTrigger = !Dom.string(event, "pointerType").equals("touch"));
-    on(node, "pointerleave", _ -> overTrigger = false);
-    on(node, "focusin", _ -> focused = true);
-    on(
+        refreshing(event -> overTrigger |= !Dom.string(event, "pointerType").equals("touch")));
+    listen(node, "pointerleave", refreshing(_ -> overTrigger = false));
+    listen(node, "focusin", refreshing(_ -> focused = true));
+    listen(
         node,
         "focusout",
-        event -> focused = WidgetDom.contains(node, Dom.object(event, "relatedTarget")));
-    listenPopup();
-    listen(WidgetDom.document(), "keydown", this::dismiss);
+        refreshing(
+            event -> focused = WidgetDom.contains(node, Dom.object(event, "relatedTarget"))));
     focused = WidgetDom.contains(node, Dom.activeElement());
     if (focused) {
       refresh();
@@ -44,59 +48,70 @@ final class TooltipController extends WidgetController {
   /// Follows the tooltip: a sibling of the element, so a commit can render it into another node.
   @Override
   void update(WidgetBinding binding) {
-    var current = WidgetDom.tooltip(node);
+    var current = WidgetDom.tooltip(root.host(), node);
     if (!Dom.same(current, popup)) {
+      stopListening();
       popup = current;
       overPopup = false;
-      listenPopup();
       refresh();
     }
   }
 
-  private void listenPopup() {
-    var current = popup;
-    // A node the tooltip left can now show other content.
-    on(current, "pointerenter", _ -> overPopup = Dom.same(current, popup));
-    on(current, "pointerleave", _ -> overPopup = false);
-  }
-
-  /// Runs `change` on each `type` event of `target`, then shows or hides the tooltip to match.
-  private void on(JSObject target, String type, Consumer<JSObject> change) {
-    listen(
-        target,
-        type,
-        event -> {
-          change.accept(event);
-          refresh();
-        });
+  /// Runs `change`, then shows or hides the tooltip to match.
+  private Consumer<JSObject> refreshing(Consumer<JSObject> change) {
+    return event -> {
+      change.accept(event);
+      refresh();
+    };
   }
 
   private void refresh() {
     timer = Dom.cancel(timer);
     if (overTrigger || overPopup || focused) {
       if (!dismissed) {
-        Dom.showPopover(popup, node);
+        show();
       }
     } else {
       dismissed = false;
-      timer = Dom.timeout(LEAVE_DELAY, () -> Dom.hidePopover(popup));
+      timer = Dom.timeout(LEAVE_DELAY, () -> root.run("Tooltip timer", this::hide));
     }
   }
 
+  private void show() {
+    Dom.showPopover(popup, node);
+    if (showing.isEmpty()) {
+      showing.add(listener(popup, "pointerenter", refreshing(_ -> overPopup = true)));
+      showing.add(listener(popup, "pointerleave", refreshing(_ -> overPopup = false)));
+      showing.add(listener(WidgetDom.document(), "keydown", this::dismiss));
+    }
+  }
+
+  private void hide() {
+    stopListening();
+    Dom.hidePopover(popup);
+  }
+
+  private void stopListening() {
+    showing.forEach(Dom::release);
+    showing.clear();
+  }
+
+  /// Escape hides the tooltip even when another handler used the same key press.
   private void dismiss(JSObject event) {
     if (Dom.string(event, "key").equals("Escape")
-        && !WidgetDom.skip(event)
+        && !WidgetDom.reserved(event)
         && Dom.popoverOpen(popup)) {
       Dom.preventDefault(event);
-      dismissed = true;
       overPopup = false;
+      dismissed = overTrigger || focused;
       timer = Dom.cancel(timer);
-      Dom.hidePopover(popup);
+      hide();
     }
   }
 
   @Override
   void dispose() {
     timer = Dom.cancel(timer);
+    stopListening();
   }
 }

@@ -29,11 +29,12 @@ final class WidgetDom {
   @JS("return document;")
   static native JSObject document();
 
-  /// The tooltip of `node`, which its `data-tessera-tooltip` attribute names.
+  /// The tooltip of `node` beneath `host`, which its `data-tessera-tooltip` attribute names.
+  /// Content the page adds outside the root with the same id is not its tooltip.
   @JS(
-      args = {"node"},
-      value = "return document.getElementById(node.dataset.tesseraTooltip);")
-  static native JSObject tooltip(JSObject node);
+      args = {"host", "node"},
+      value = "return host.querySelector('#' + CSS.escape(node.dataset.tesseraTooltip));")
+  static native JSObject tooltip(JSObject host, JSObject node);
 
   @JS.Coerce
   @JS(
@@ -41,22 +42,40 @@ final class WidgetDom {
       value = "return getComputedStyle(node).direction === 'rtl';")
   static native boolean rtl(JSObject node);
 
+  /// The button that opens the popover `node` is in, such as the menu of a menu item, or `null`.
+  @JS.Coerce
+  @JS(
+      args = {"node"},
+      value =
+          """
+          const panel = node.closest('[popover]');
+          if (!panel) return null;
+          return Array.from(document.querySelectorAll('button[commandfor]'))
+              .find(button => button.commandForElement === panel) ?? null;
+          """)
+  static native @Nullable JSObject menuButton(JSObject node);
+
   @JS(
       args = {"node"},
       value = "node.click();")
   static native void click(JSObject node);
 
-  /// Whether a widget must leave a key or click `event` alone: it is handled already, belongs to an
-  /// input method composition, or has a modifier that gives it another meaning.
+  /// Whether a widget must leave a key or click `event` alone: it is handled already or
+  /// [#reserved].
+  static boolean skip(JSObject event) {
+    return Dom.flag(event, "defaultPrevented") || reserved(event);
+  }
+
+  /// Whether `event` belongs to an input method composition, or has a modifier that gives it
+  /// another meaning.
   @JS.Coerce
   @JS(
       args = {"event"},
       value =
           """
-          return event.defaultPrevented || event.isComposing === true
-              || event.altKey || event.ctrlKey || event.metaKey;
+          return event.isComposing === true || event.altKey || event.ctrlKey || event.metaKey;
           """)
-  static native boolean skip(JSObject event);
+  static native boolean reserved(JSObject event);
 
   @JS(
       args = {"node"},

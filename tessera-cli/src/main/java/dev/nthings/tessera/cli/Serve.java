@@ -68,7 +68,7 @@ public final class Serve extends ProjectCommands {
     Path source =
         watch.isEmpty()
             ? site.module().resolve("src/main")
-            : site.root().resolve(watch).normalize();
+            : site.project().root().resolve(watch).normalize();
     if (live
         && (!Files.isDirectory(source)
             || site.module().resolve("target").startsWith(source)
@@ -88,12 +88,12 @@ public final class Serve extends ProjectCommands {
           };
     } else {
       try {
-        var preview = Publications.preview(site.root(), site.target(), id);
-        warnings.set(preview.site().warnings());
-        prepared = preview.snapshot();
-        snapshot = preview::site;
+        var publication = Publications.load(site.project(), id, "");
+        warnings.set(publication.site().warnings());
+        prepared = publication.snapshot();
+        snapshot = publication::site;
       } catch (IOException | RuntimeException missing) {
-        return Publications.unavailable(site.root(), site.target(), id);
+        return Publications.unavailable(site.project(), id);
       }
     }
     try (var server =
@@ -141,17 +141,13 @@ public final class Serve extends ProjectCommands {
   }
 
   private static CompiledSite build(ProjectRun site) {
-    try {
-      var path = Files.createTempFile("tessera-preview-", ".bin");
-      try {
-        var reply = site.invoke(new Request.Preview(path.toString()));
-        if (reply.exit() != 0) {
-          throw new BuildFailure(reply);
-        }
-        return SiteArchive.read(path);
-      } finally {
-        Files.deleteIfExists(path);
+    try (var work = Scratch.create("tessera-preview-")) {
+      var path = work.resolve("site.bin");
+      var reply = site.invoke(new Request.Preview(path.toString()));
+      if (reply.exit() != 0) {
+        throw new BuildFailure(reply);
       }
+      return SiteArchive.read(path);
     } catch (IOException error) {
       throw new UncheckedIOException(error);
     } catch (InterruptedException interrupted) {

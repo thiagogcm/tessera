@@ -1,12 +1,14 @@
 package dev.nthings.tessera.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.SiteProject;
@@ -23,12 +25,25 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,6 +51,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class DiscoveryIT {
   @TempDir Path directory;
+  private final Map<String, String> environment = new HashMap<>();
 
   @Test
   void findsJavaBeforeCheckoutAndAfterCompilationBreaks() throws Exception {
@@ -49,13 +65,12 @@ class DiscoveryIT {
     assertThat(example("wrong part owner").get("name").getAsString()).isEqualTo("tabs");
   }
 
-  @Test
-  void compilesAnEditedSourceTreeWithoutMavenAndRetainsTheLastSnapshotWhenItBreaks()
-      throws Exception {
+  /// A project that compiles without Maven, and its only source file.
+  private Path sources() throws IOException {
     Files.writeString(directory.resolve("tessera.properties"), "build=javac\nsite=example.Site");
-    var source =
-        Files.createDirectories(directory.resolve("src/main/java/example")).resolve("Site.java");
-    var code =
+    var folder = Files.createDirectories(directory.resolve("src/main/java/example"));
+    return Files.writeString(
+        folder.resolve("Site.java"),
         """
         package example;
         import dev.nthings.tessera.compiler.SiteProject;
@@ -70,18 +85,166 @@ class DiscoveryIT {
             return SiteDefinition.of(SiteRoute.of("/", page));
           }
         }
-        """;
-    Files.writeString(source, code);
-    var id =
-        run(0, "build").getAsJsonObject("data").getAsJsonObject("snapshot").get("id").getAsString();
+        """);
+  }
+
+  @Test
+  void compilesAnEditedSourceTreeWithoutMavenAndRetainsTheLastSnapshotWhenItBreaks()
+      throws Exception {
+    var source = sources();
+    var code = Files.readString(source);
+    var id = snapshot(run(0, "build"));
     Files.writeString(source, code.replace("Billing", "Checkout"));
     run(0, "build");
     assertThat(Files.readString(directory.resolve("target/site/index.html"))).contains("Checkout");
     Files.writeString(source, "class Site {");
     assertThat(run(4, "build").getAsJsonObject("error").get("code").getAsString())
         .isEqualTo("project.build");
-    assertThat(Publications.preview(directory, "", id).site().page("/").html()).contains("Billing");
+    assertThat(Publications.load(new Project(directory, "", true), id, "").site().page("/").html())
+        .contains("Billing");
     assertThat(Files.readString(directory.resolve("target/site/index.html"))).contains("Checkout");
+  }
+
+  @Test
+  void followsAnInspectionOfAProjectWithoutMaven() throws Exception {
+    sources();
+    var inspected = run(0, "inspect", "/", "--accessibility");
+    var layout = follow(inspected.getAsJsonArray("next").get(0).getAsJsonArray());
+    assertThat(layout.getAsJsonObject("data").get("viewports").toString()).contains("\"body\"");
+  }
+
+  @Test
+  void createsAProjectOthersCanReadLikeAnyNewDirectory() throws Exception {
+    assumeTrue(Files.getFileStore(directory).supportsFileAttributeView("posix"));
+    var project = directory.resolve("shared");
+    run(0, "examples", "create", project.toString());
+    var plain = Files.createDirectory(directory.resolve("plain"));
+    assertThat(Files.getPosixFilePermissions(project))
+        .isEqualTo(Files.getPosixFilePermissions(plain));
+    try (var files = Files.list(directory)) {
+      assertThat(files.map(file -> file.getFileName().toString()))
+          .noneMatch(name -> name.startsWith(".investigation"));
+    }
+  }
+
+  public static final class Background implements SiteProject {
+    @Override
+    public SiteDefinition definition() {
+      Thread.ofPlatform().start(() -> LockSupport.parkNanos(TimeUnit.MINUTES.toNanos(10)));
+      return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", Elements.h1("Home"))));
+    }
+  }
+
+  @Test
+  void answersWhenTheProjectLeavesAThreadRunning() throws Exception {
+    project(Background.class);
+    assertThat(run(0, "routes", "--reuse").get("data").toString()).contains("Home");
+  }
+
+  public static final class Verbose implements SiteProject {
+    @Override
+    public SiteDefinition definition() {
+      System.out.println("First step");
+      for (int i = 0; i < 1000; i++) {
+        System.out.println("Progress " + i);
+      }
+      System.out.write(0xE9);
+      System.out.println();
+      throw new AssertionError("The cause");
+    }
+  }
+
+  @Test
+  void reportsTheStartAndEndOfALongLogWithUnreadableBytes() throws Exception {
+    project(Verbose.class);
+    var error = run(4, "routes", "--reuse").getAsJsonObject("error");
+    assertThat(error.get("code").getAsString()).isEqualTo("project.worker");
+    assertThat(error.get("message").getAsString())
+        .contains("First step", "The cause")
+        .hasSizeLessThan(8000);
+  }
+
+  @Test
+  void namesTheFileItCannotCopyInsteadOfAskingForARetry() throws Exception {
+    assumeTrue(Files.getFileStore(directory).supportsFileAttributeView("posix"));
+    var file = project(Handbook.class).resolve("classes/private.txt");
+    Files.setPosixFilePermissions(Files.createFile(file), Set.of());
+    assumeTrue(!Files.isReadable(file));
+    var error = run(4, "prepare", "--reuse").getAsJsonObject("error");
+    assertThat(error.get("code").getAsString()).isEqualTo("project.io");
+    assertThat(error.get("message").getAsString()).contains("private.txt");
+  }
+
+  @Test
+  void rebuildsAnEditMadeWhileAnotherCommandHoldsTheProject() throws Exception {
+    var source = sources();
+    var server = start(List.of("tessera", "--json", "serve", "--port", "0"), Map.of());
+    try (var events = server.inputReader()) {
+      var ready = event(events);
+      assertThat(ready.getAsJsonObject("data").get("event").getAsString()).isEqualTo("ready");
+      CompletableFuture<JsonObject> next;
+      try (var channel =
+              FileChannel.open(
+                  directory.resolve("target/tessera-project.lock"), StandardOpenOption.WRITE);
+          var lease = channel.lock()) {
+        assertThat(lease.isValid()).isTrue();
+        Files.writeString(source, Files.readString(source).replace("Billing", "Checkout"));
+        next = CompletableFuture.supplyAsync(() -> event(events));
+        // The edit takes effect after a short quiet period. Nothing may be reported meanwhile.
+        assertThat(next.completeOnTimeout(new JsonObject(), 3, TimeUnit.SECONDS).get().size())
+            .as("event while the project is busy")
+            .isZero();
+      }
+      var url = ready.getAsJsonObject("data").get("url").getAsString();
+      await(() -> URI.create(url).toURL().openStream(), "Checkout");
+    } finally {
+      server.destroy();
+    }
+  }
+
+  @Test
+  void stopsTheProjectAndRemovesItsCopyWhenTerminated() throws Exception {
+    project(Bulletin.class);
+    Files.createFile(directory.resolve("hold"));
+    var temporary = Files.createDirectory(directory.resolve("temporary"));
+    var build =
+        start(
+            List.of("tessera", "--json", "build", "--reuse"),
+            Map.of("JAVA_TOOL_OPTIONS", "-Djava.io.tmpdir=" + temporary));
+    try {
+      assumeTrue(build.supportsNormalTermination());
+      var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+      while (!Files.exists(directory.resolve("loading")) && System.nanoTime() < deadline) {
+        Thread.sleep(20);
+      }
+      assertThat(directory.resolve("loading")).exists();
+      assertThat(temporary).isNotEmptyDirectory();
+      var workers = build.descendants().toList();
+      assertThat(workers).isNotEmpty();
+      build.destroy();
+      assertThat(build.waitFor(30, TimeUnit.SECONDS)).isTrue();
+      assertThat(workers).noneMatch(ProcessHandle::isAlive);
+      assertThat(temporary).isEmptyDirectory();
+    } finally {
+      build.descendants().forEach(ProcessHandle::destroyForcibly);
+      build.destroyForcibly();
+      Files.delete(directory.resolve("hold"));
+    }
+  }
+
+  @Test
+  void runsThroughSymbolicLinks() throws Exception {
+    assumeTrue(Files.getFileStore(directory).supportsFileAttributeView("posix"));
+    var bin = Files.createDirectory(directory.resolve("my bin"));
+    Files.createSymbolicLink(
+        bin.resolve("installed"), Path.of("target/tessera/bin/tessera").toAbsolutePath());
+    var link = Files.createSymbolicLink(bin.resolve("tessera"), Path.of("installed"));
+    var builder = new ProcessBuilder(link.toString(), "version").redirectErrorStream(true);
+    builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
+    var process = builder.start();
+    var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    assertThat(process.waitFor()).as(output).isZero();
+    assertThat(output).startsWith("Tessera ");
   }
 
   @Test
@@ -117,7 +280,7 @@ class DiscoveryIT {
         var page = PageDocument.of("Guide", Elements.main(Elements.h1(lines.getFirst()), content));
         return SiteDefinition.of(SiteRoute.of("/", page));
       } catch (IOException failure) {
-        throw new java.io.UncheckedIOException(failure);
+        throw new UncheckedIOException(failure);
       }
     }
   }
@@ -130,10 +293,10 @@ class DiscoveryIT {
         Files.writeString(
             Path.of("editions"),
             edition + "\n",
-            java.nio.file.StandardOpenOption.CREATE,
-            java.nio.file.StandardOpenOption.APPEND);
+            StandardOpenOption.CREATE,
+            StandardOpenOption.APPEND);
       } catch (IOException failure) {
-        throw new java.io.UncheckedIOException(failure);
+        throw new UncheckedIOException(failure);
       }
       return SiteDefinition.of(
               SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.h1("Home")))),
@@ -145,9 +308,9 @@ class DiscoveryIT {
     }
   }
 
-  private Path handbookProject() throws IOException {
+  private Path project(Class<? extends SiteProject> site) throws IOException {
     Files.writeString(directory.resolve("pom.xml"), "<project/>");
-    Files.writeString(directory.resolve("tessera.properties"), "site=" + Handbook.class.getName());
+    Files.writeString(directory.resolve("tessera.properties"), "site=" + site.getName());
     var target = Files.createDirectories(directory.resolve("target"));
     Files.createDirectories(target.resolve("classes"));
     var packaged = Path.of("target/tessera/examples").toAbsolutePath();
@@ -171,6 +334,7 @@ class DiscoveryIT {
                 PageScript.of(
                     "controls",
                     """
+                    fetch("/lookup?terms=a|b");
                     const main = document.querySelector("main");
                     main.innerHTML = `
                       <div style="height:45px;overflow:auto">
@@ -194,14 +358,8 @@ class DiscoveryIT {
   }
 
   private String journeyPage() throws Exception {
-    handbookProject();
-    Files.writeString(
-        directory.resolve("tessera.properties"), "site=" + JourneyPage.class.getName());
-    return run(0, "prepare", "--reuse")
-        .getAsJsonObject("data")
-        .getAsJsonObject("snapshot")
-        .get("id")
-        .getAsString();
+    project(JourneyPage.class);
+    return snapshot(run(0, "prepare", "--reuse"));
   }
 
   @ParameterizedTest
@@ -271,16 +429,15 @@ class DiscoveryIT {
     assertThat(last.get("inViewport").getAsBoolean()).isTrue();
     assertThat(last.getAsJsonObject("scroll").getAsJsonObject("page").get("y").getAsDouble())
         .isPositive();
-    var capture = last.getAsJsonObject("capture");
-    assertThat(capture.get("engine").getAsString()).isEqualTo(engine);
-    assertThat(capture.get("engineVersion").getAsString()).isNotBlank();
-    assertThat(capture.get("publication").getAsString()).isEqualTo(id);
-    assertThat(capture.get("step").getAsInt()).isEqualTo(16);
-    assertThat(capture.get("width").getAsInt()).isEqualTo(568);
-    assertThat(capture.get("height").getAsInt()).isEqualTo(260);
-    assertThat(capture.get("density").getAsDouble()).isEqualTo(2);
-    assertThat(capture.getAsJsonObject("preferences").get("scheme").getAsString())
-        .isEqualTo("dark");
+    assertThat(data.get("engine").getAsString()).isEqualTo(engine);
+    assertThat(data.get("engineVersion").getAsString()).isNotBlank();
+    assertThat(data.getAsJsonObject("snapshot").get("id").getAsString()).isEqualTo(id);
+    assertThat(data.get("width").getAsInt()).isEqualTo(568);
+    assertThat(data.get("height").getAsInt()).isEqualTo(260);
+    assertThat(data.get("density").getAsDouble()).isEqualTo(2);
+    var step = steps.get(15).getAsJsonObject();
+    assertThat(step.get("step").getAsInt()).isEqualTo(16);
+    assertThat(step.getAsJsonObject("preferences").get("scheme").getAsString()).isEqualTo("dark");
     assertThat(shots.resolve(last.get("screenshot").getAsString())).isNotEmptyFile();
   }
 
@@ -427,7 +584,7 @@ class DiscoveryIT {
     var reference = run(0, "api", "journey").getAsJsonObject("data");
     var plan = reference.getAsJsonObject("example");
     var path = directory.resolve("tour.json");
-    handbookProject();
+    project(Handbook.class);
     var snapshot = run(0, "prepare", "--reuse").getAsJsonObject("data").getAsJsonObject("snapshot");
     var id = snapshot.get("id").getAsString();
     Files.delete(directory.resolve("guide.txt"));
@@ -488,7 +645,7 @@ class DiscoveryIT {
       var bundle =
           new WasmBundle(
                   "search",
-                  launcher.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                  launcher.getBytes(StandardCharsets.UTF_8),
                   new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0})
               .withDependency("index", Asset.text("/private/words list.txt", "ready"));
       var host =
@@ -504,14 +661,8 @@ class DiscoveryIT {
   @ParameterizedTest
   @ValueSource(strings = {"chromium", "firefox"})
   void resolvesFailedAndRetriedResourcesWithinThePinnedRoute(String engine) throws Exception {
-    handbookProject();
-    Files.writeString(directory.resolve("tessera.properties"), "site=" + Search.class.getName());
-    var id =
-        run(0, "build", "--reuse")
-            .getAsJsonObject("data")
-            .getAsJsonObject("snapshot")
-            .get("id")
-            .getAsString();
+    project(Search.class);
+    var id = snapshot(run(0, "build", "--reuse"));
     var plan =
         Files.writeString(
             directory.resolve("search.json"),
@@ -562,14 +713,50 @@ class DiscoveryIT {
   }
 
   @Test
+  void keepsTheMeasuredTransfersOfAJourneyThatTimesOut() throws Exception {
+    project(Search.class);
+    var id = snapshot(run(0, "prepare", "--reuse"));
+    var plan =
+        Files.writeString(
+            directory.resolve("search.json"),
+            """
+            {"timeoutMs":1000,"steps":[
+              {"action":"activate","selector":"button"},
+              {"action":"waitRequest","resource":"search.image","status":200},
+              {"action":"waitText","selector":"output","text":"never"}]}
+            """);
+    var report =
+        run(4, "journey", "/search/", "--snapshot", id, "--plan", plan.toString(), "--run");
+    assertThat(report.getAsJsonObject("error").get("message").getAsString()).contains("waitText");
+    assertThat(report.getAsJsonObject("data").getAsJsonArray("network").asList())
+        .map(JsonElement::getAsJsonObject)
+        .filteredOn(event -> event.get("type").getAsString().equals("wasm"))
+        .singleElement()
+        .satisfies(image ->
+            assertThat(image.get("encodedBodyBytes")).isEqualTo(image.get("publishedBytes")));
+  }
+
+  @Test
+  void aJourneyWithoutItsBrowserSuggestsTheInstallation() throws Exception {
+    var id = journeyPage();
+    var plan =
+        Files.writeString(
+            directory.resolve("tour.json"),
+            """
+            {"steps":[{"action":"measure","selector":"main"}]}
+            """);
+    environment.put("PLAYWRIGHT_BROWSERS_PATH", directory.resolve("browsers").toString());
+    var error =
+        run(4, "journey", "/", "--snapshot", id, "--plan", plan.toString(), "--run")
+            .getAsJsonObject("error");
+    assertThat(error.get("code").getAsString()).isEqualTo("browser.missing");
+    assertThat(error.getAsJsonArray("next").toString()).contains("install", "chromium");
+  }
+
+  @Test
   void refusesAnOffSiteFailureBeforeRunningAnEarlierAction() throws Exception {
-    handbookProject();
-    var id =
-        run(0, "prepare", "--reuse")
-            .getAsJsonObject("data")
-            .getAsJsonObject("snapshot")
-            .get("id")
-            .getAsString();
+    project(Handbook.class);
+    var id = snapshot(run(0, "prepare", "--reuse"));
     var path =
         Files.writeString(
             directory.resolve("unsafe.json"),
@@ -585,7 +772,7 @@ class DiscoveryIT {
 
   @Test
   void buildReportsEditorialWarningsAndKeepsTheLastGoodOutputOnErrors() throws Exception {
-    var target = handbookProject();
+    var target = project(Handbook.class);
     var file = directory.resolve("guide.txt");
     var reply = run(0, "build", "--reuse");
     assertThat(reply.getAsJsonObject("data").has("sizes")).isFalse();
@@ -599,7 +786,7 @@ class DiscoveryIT {
 
     Files.writeString(file, "Updated guide\n/missing");
     var rejected = run(4, "build", "--reuse");
-    var id = reply.getAsJsonObject("data").getAsJsonObject("snapshot").get("id").getAsString();
+    var id = snapshot(reply);
     assertThat(rejected.getAsJsonObject("error").get("message").getAsString()).contains(id);
     assertThat(rejected.getAsJsonArray("diagnostics").asList())
         .extracting(item -> item.getAsJsonObject().get("severity").getAsString())
@@ -611,7 +798,7 @@ class DiscoveryIT {
 
   @Test
   void replaysTheLastGoodPublicationAfterFailedEditsAndRemovalOfProjectClasses() throws Exception {
-    var target = handbookProject();
+    var target = project(Handbook.class);
     var prepared = run(0, "prepare", "--reuse");
     var snapshot = prepared.getAsJsonObject("data").getAsJsonObject("snapshot");
     var id = snapshot.get("id").getAsString();
@@ -632,14 +819,13 @@ class DiscoveryIT {
 
   @Test
   void replaysEveryPublishedByteFromOneEditionAndSeparatesSourceInspection() throws Exception {
-    var target = handbookProject();
-    Files.writeString(directory.resolve("tessera.properties"), "site=" + Edition.class.getName());
+    var target = project(Edition.class);
     var suggestion =
         run(0, "api", "release snapshot").getAsJsonArray("next").get(0).getAsJsonArray();
     suggestion.add("--reuse");
     var build = follow(suggestion).getAsJsonObject("data");
     var id = build.getAsJsonObject("snapshot").get("id").getAsString();
-    var replay = Publications.preview(directory, "", id);
+    var replay = Publications.load(new Project(directory, "", true), id, "");
     var copy = target.resolve("copy");
     SiteWriter.writeToDirectory(replay.site(), copy);
     var edition = Files.readString(target.resolve("site/edition.txt"));
@@ -695,13 +881,13 @@ class DiscoveryIT {
           }
         }
         try (var stream = Bulletin.class.getResourceAsStream("/headline.txt")) {
-          var headline = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+          var headline = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
           Files.writeString(Path.of("rendered"), headline);
           return SiteDefinition.of(
               SiteRoute.of("/", PageDocument.of("News", Elements.main(Elements.h1(headline)))));
         }
       } catch (IOException failure) {
-        throw new java.io.UncheckedIOException(failure);
+        throw new UncheckedIOException(failure);
       } catch (InterruptedException interrupted) {
         Thread.currentThread().interrupt();
         throw new IllegalStateException(interrupted);
@@ -712,8 +898,7 @@ class DiscoveryIT {
   @Test
   void isolatesRuntimeResourcesAndRejectsOverlappingWritersWithoutBlockingReplay()
       throws Exception {
-    var target = handbookProject();
-    Files.writeString(directory.resolve("tessera.properties"), "site=" + Bulletin.class.getName());
+    var target = project(Bulletin.class);
     var headline = Files.writeString(target.resolve("classes/headline.txt"), "Morning");
     var first = run(0, "build", "--reuse").getAsJsonObject("data").getAsJsonObject("snapshot");
     var id = first.get("id").getAsString();
@@ -732,7 +917,12 @@ class DiscoveryIT {
         var busy = run(4, "prepare", "--release", "--reuse").getAsJsonObject("error");
         assertThat(busy.get("code").getAsString()).isEqualTo("project.busy");
         Files.writeString(headline, "Weekend");
-        assertThat(Publications.preview(directory, "", id).site().pages().firstEntry().getValue())
+        assertThat(
+                Publications.load(new Project(directory, "", true), id, "")
+                    .site()
+                    .pages()
+                    .firstEntry()
+                    .getValue())
             .contains("Morning");
       } finally {
         Files.delete(hold);
@@ -756,7 +946,7 @@ class DiscoveryIT {
 
   @Test
   void detectsADamagedReleaseAndOffersPreparationInTheSameMode() throws Exception {
-    var target = handbookProject();
+    var target = project(Handbook.class);
     var prepared = run(0, "prepare", "--release", "--reuse");
     var snapshot = prepared.getAsJsonObject("data").getAsJsonObject("snapshot");
     var id = snapshot.get("id").getAsString();
@@ -789,7 +979,7 @@ class DiscoveryIT {
           assertThat(flag.get("kind").getAsString()).isEqualTo("flag");
         });
 
-    var root = handbookProject().resolve("site");
+    var root = project(Handbook.class).resolve("site");
     var reply = run(0, "build", "--sizes", "--reuse");
     var data = reply.getAsJsonObject("data");
     var sizes = data.getAsJsonObject("sizes");
@@ -963,6 +1153,37 @@ class DiscoveryIT {
   }
 
   @Test
+  void aRetryKeepsThePinnedSnapshotAndNeverRunsTheProjectInstead() throws Exception {
+    var id = "release-" + "0".repeat(64);
+    var error =
+        run(2, "inspect", "/", "--snapshot", id, "--reuse", "--accessibility")
+            .getAsJsonObject("error");
+    assertThat(error.getAsJsonArray("next").get(0).getAsJsonArray().asList())
+        .extracting(JsonElement::getAsString)
+        .containsSequence("--snapshot", id)
+        .contains("--accessibility")
+        .doesNotContain("--reuse");
+  }
+
+  @Test
+  void namesTheChoicesOfAnOptionInItsErrorSchemaAndCompletion() throws Exception {
+    var error =
+        run(2, "inspect", "/", "--accessibility", "--engine", "opera").getAsJsonObject("error");
+    assertThat(error.get("message").getAsString()).contains("opera", "chromium", "firefox");
+    var shell = run(2, "completion", "cmd").getAsJsonObject("error");
+    assertThat(shell.get("message").getAsString()).contains("cmd", "bash", "pwsh");
+    assertThat(run(0, "schema").toString()).contains("\"choices\":[\"rest\",\"hover\",\"focus\"]");
+    assertThat(execute(0, List.of("tessera", "completion", "bash"))).contains("chromium firefox");
+  }
+
+  @Test
+  void printsTheSchemaWithoutHtmlEscapes() throws Exception {
+    assertThat(execute(0, List.of("tessera", "schema")))
+        .contains("the module's src/main")
+        .doesNotContain("\\u0027", "\\u003c");
+  }
+
+  @Test
   void layoutRetryDoesNotLeaveAPortableCssTokenAsAnExtraRoute() throws Exception {
     var error =
         run(
@@ -981,6 +1202,10 @@ class DiscoveryIT {
         .isEqualTo("project.missing");
   }
 
+  private static String snapshot(JsonObject reply) {
+    return reply.getAsJsonObject("data").getAsJsonObject("snapshot").get("id").getAsString();
+  }
+
   private JsonObject follow(JsonArray argv) throws Exception {
     return invoke(0, argv.asList().stream().map(JsonElement::getAsString).toList());
   }
@@ -995,20 +1220,52 @@ class DiscoveryIT {
     return JsonParser.parseString(execute(exit, argv)).getAsJsonObject();
   }
 
-  private String execute(int exit, List<String> argv) throws IOException, InterruptedException {
+  private Process start(List<String> argv, Map<String, String> environment) throws IOException {
+    var builder = new ProcessBuilder(command(argv)).directory(directory.toFile());
+    builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
+    builder.environment().putAll(environment);
+    return builder.redirectError(ProcessBuilder.Redirect.DISCARD).start();
+  }
+
+  private static JsonObject event(BufferedReader events) {
+    try {
+      return JsonParser.parseString(events.readLine()).getAsJsonObject();
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
+    }
+  }
+
+  private static void await(Callable<InputStream> page, String text) throws Exception {
+    var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+    var body = "";
+    while (!body.contains(text) && System.nanoTime() < deadline) {
+      Thread.sleep(100);
+      try (var in = page.call()) {
+        body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+      }
+    }
+    assertThat(body).contains(text);
+  }
+
+  private static List<String> command(List<String> argv) {
     assertThat(argv.getFirst()).isEqualTo("tessera");
     var command = new ArrayList<>(argv);
     var name = System.getProperty("os.name").startsWith("Windows") ? "tessera.cmd" : "tessera";
     command.set(0, Path.of("target/tessera/bin", name).toAbsolutePath().toString());
+    return command;
+  }
+
+  private String execute(int exit, List<String> argv) throws IOException, InterruptedException {
     var stdout = Files.createTempFile(directory, "stdout", ".log");
     var stderr = Files.createTempFile(directory, "stderr", ".log");
     var builder =
-        new ProcessBuilder(command)
+        new ProcessBuilder(command(argv))
             .directory(directory.toFile())
             .redirectOutput(stdout.toFile())
             .redirectError(stderr.toFile());
     builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
     builder.environment().put("PATH", directory.toString());
+    builder.environment().putAll(environment);
     var process = builder.start();
     process.getOutputStream().close();
     if (!process.waitFor(60, TimeUnit.SECONDS)) {

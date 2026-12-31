@@ -17,6 +17,7 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -37,7 +38,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
   private static final Container LAYOUT = Container.unnamed(Container.Type.INLINE_SIZE);
 
   private @Nullable String id;
-  private final List<DocumentContent> sections = new ArrayList<>();
+  private final List<DocumentTree> sections = new ArrayList<>();
   private TableOfContents outline = TableOfContents.of("On this page");
 
   private DocLayout() {}
@@ -60,7 +61,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   /// Adds `section` after the existing sections.
   public DocLayout child(DocumentContent section) {
-    sections.add(section);
+    sections.add(DocumentTree.of(section));
     return this;
   }
 
@@ -71,7 +72,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   /// Adds each section in iteration order.
   public DocLayout children(Collection<? extends DocumentContent> sections) {
-    this.sections.addAll(sections);
+    sections.forEach(this::child);
     return this;
   }
 
@@ -94,7 +95,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
   }
 
   private record LayoutScope(
-      @Nullable String scopeId, List<DocumentContent> sections, TableOfContents outline)
+      @Nullable String scopeId, List<DocumentTree> sections, TableOfContents outline)
       implements DocumentScope {
 
     @Override

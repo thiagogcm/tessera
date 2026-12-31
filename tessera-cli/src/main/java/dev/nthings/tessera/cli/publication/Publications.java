@@ -1,6 +1,8 @@
 package dev.nthings.tessera.cli.publication;
 
+import dev.nthings.tessera.cli.protocol.Exchange;
 import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request;
 import dev.nthings.tessera.compiler.Inspector;
@@ -10,19 +12,17 @@ import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.page.PublicationSizes;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.CompiledSite;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.DigestOutputStream;
-import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -64,29 +64,39 @@ public final class Publications {
     }
   }
 
-  private record Publication(
+  /// A saved publication, with its Java source paths and the declaration report of one route.
+  public record Publication(
+      Snapshot snapshot,
+      CompiledSite site,
+      Map<String, String> paths,
+      @Nullable StyleReport styles) {}
+
+  private record Compiled(
       CompiledSite site, Map<String, StyleReport> reports, @Nullable PublicationSizes sizes) {
-    static Publication compile(SiteProject project, Request.Publish request) {
+    static Compiled compile(SiteProject project, Request.Publish request) {
       if (request.sources()) {
         var inspector = Inspector.of(project.compiler());
         var measured = request.sizes() ? inspector.siteWithSizes(project::definition) : null;
         var output = measured == null ? inspector.site(project::definition) : measured.output();
-        return new Publication(
+        return new Compiled(
             output.site(), output.styles(), measured == null ? null : measured.sizes());
       }
       var compiler = project.compiler().withSources(false);
       var definition = project.definition();
       if (request.sizes()) {
         var measured = compiler.compileWithSizes(definition);
-        return new Publication(measured.output(), Map.of(), measured.sizes());
+        return new Compiled(measured.output(), Map.of(), measured.sizes());
       }
-      return new Publication(compiler.compile(definition), Map.of(), null);
+      return new Compiled(compiler.compile(definition), Map.of(), null);
     }
   }
 
-  private static Path directory(Path root, String target) {
+  private static Path directory(Project project) {
+    var target = project.target();
     // A build must only advertise a last good publication it can replay.
-    return root.resolve("target/tessera-snapshots")
+    return project
+        .root()
+        .resolve("target/tessera-snapshots")
         .resolve(Packaged.BUILD.version() + "-" + Packaged.BUILD.revision())
         .resolve(target.isEmpty() ? "_default" : target);
   }
@@ -96,24 +106,24 @@ public final class Publications {
   }
 
   public static Reply publish(
-      String target, SiteProject project, Request.Publish request, Path work) {
-    var root = Path.of("").toAbsolutePath();
-    var directory = directory(root, target);
+      Project project, SiteProject definition, Request.Publish request, Exchange exchange) {
+    var root = project.root();
+    var directory = directory(project);
     var sources = request.sources();
-    var publication = Publication.compile(project, request);
-    var site = publication.site();
+    var compiled = Compiled.compile(definition, request);
+    var site = compiled.site();
     var output = request.output().isEmpty() ? null : root.resolve(request.output()).normalize();
     try {
-      var inputs = ProjectInputs.read(work);
+      var inputs = ProjectInputs.read(exchange.folder());
       var build =
           new Build(
               Packaged.BUILD,
-              target,
-              project.getClass().getName(),
+              project.target(),
+              definition.getClass().getName(),
               sources,
               inputs.sourceProfile(),
               inputs.fingerprint(),
-              Reply.imageDecisions(Files.readAllLines(work.resolve("images.log"))));
+              exchange.imageDecisions());
       Files.createDirectories(directory);
       var temporary = Files.createTempFile(directory, "preparing-", ".tmp");
       try {
@@ -123,12 +133,12 @@ public final class Publications {
               out,
               site,
               build,
-              sources ? ProjectSources.capture(inputs.entries()) : Map.of(),
-              publication.reports());
+              sources ? ProjectSources.capture(root, inputs.entries()) : Map.of(),
+              compiled.reports());
         }
         var id = mode(sources) + "-" + HexFormat.of().formatHex(digest.digest());
         if (!inputs.unchanged(root)) {
-          return ProjectInputs.changed(root, target, request);
+          return ProjectInputs.changed(project, request);
         }
         var current = Files.createTempFile(directory, "current-", ".tmp");
         try {
@@ -146,7 +156,7 @@ public final class Publications {
         } finally {
           Files.deleteIfExists(current);
         }
-        return result(root, new Snapshot(id, build), publication, output);
+        return result(project, new Snapshot(id, build), compiled, output);
       } finally {
         Files.deleteIfExists(temporary);
       }
@@ -156,8 +166,8 @@ public final class Publications {
   }
 
   private static Reply result(
-      Path root, Snapshot snapshot, Publication publication, @Nullable Path output) {
-    var site = publication.site();
+      Project project, Snapshot snapshot, Compiled compiled, @Nullable Path output) {
+    var site = compiled.site();
     var routes =
         site.pages().keySet().stream()
             .map(r -> PageAddress.of(r).documentUri().toString())
@@ -175,7 +185,7 @@ public final class Publications {
       data.put("pages", pages);
       data.put("assets", assets);
       text = "Published " + pages + " pages and " + assets + " assets to " + output + "\n" + text;
-      var sizes = publication.sizes();
+      var sizes = compiled.sizes();
       if (sizes != null) {
         data.put("sizes", sizes);
         text += "\n" + sizes.toText();
@@ -185,18 +195,9 @@ public final class Publications {
     if (routes.isEmpty()) {
       return result;
     }
-    var command =
-        new ArrayList<>(
-            Reply.command(
-                "inspect", routes.getFirst(), "--accessibility", "--snapshot", snapshot.id()));
-    command.addAll(projectOptions(root, snapshot.build().target()));
-    return result.then(List.copyOf(command));
-  }
-
-  private static List<String> projectOptions(Path root, String target) {
-    return target.isEmpty()
-        ? List.of("--project", root.toString())
-        : List.of("--project", root.toString(), "--target", target);
+    return result.then(
+        project.command(
+            "inspect", routes.getFirst(), "--accessibility", "--snapshot", snapshot.id()));
   }
 
   private static void publish(Path temporary, Path destination) throws IOException {
@@ -207,69 +208,53 @@ public final class Publications {
         StandardCopyOption.REPLACE_EXISTING);
   }
 
-  public static Optional<String> lastGood(Path root, String target, boolean sources) {
-    var dir = directory(root, target);
+  public static Optional<String> lastGood(Project project, boolean sources) {
     try {
-      var id = Files.readString(dir.resolve(mode(sources)));
-      return valid(id) && id.startsWith(mode(sources) + "-") && id.endsWith(digest(dir.resolve(id)))
-          ? Optional.of(id)
-          : Optional.empty();
+      var id = Files.readString(directory(project).resolve(mode(sources)));
+      if (!id.startsWith(mode(sources) + "-")) {
+        return Optional.empty();
+      }
+      bytes(project, id);
+      return Optional.of(id);
     } catch (IOException unavailable) {
       return Optional.empty();
     }
   }
 
-  private static boolean valid(String id) {
-    return id.matches("(inspection|release)-[a-f0-9]{64}");
-  }
-
-  private static String digest(Path file) throws IOException {
-    try (var in = Files.newInputStream(file);
-        var out = new DigestOutputStream(OutputStream.nullOutputStream(), ProjectInputs.sha256())) {
-      in.transferTo(out);
-      return HexFormat.of().formatHex(out.getMessageDigest().digest());
-    }
-  }
-
-  public static Reply unavailable(Path root, String target, String id) {
-    var command = new ArrayList<>(Reply.command("prepare"));
-    command.addAll(projectOptions(root, target));
-    if (id.startsWith("release-")) {
-      command.add("--release");
-    }
+  public static Reply unavailable(Project project, String id) {
     return Reply.fail(
         3,
         "snapshot.unavailable",
         "Snapshot " + id + " is missing, damaged or incompatible. Prepare this target again.",
-        List.of(List.copyOf(command)));
+        List.of(
+            id.startsWith("release-")
+                ? project.command("prepare", "--release")
+                : project.command("prepare")));
   }
 
-  public record Preview(CompiledSite site, Snapshot snapshot) {}
-
-  public static Preview preview(Path root, String target, String id) throws IOException {
-    var content = load(root, target, id, "");
-    return new Preview(
-        content.site(), new Snapshot(id, Objects.requireNonNull(content.publication())));
+  // The bytes that match the ID are the bytes that get parsed.
+  private static byte[] bytes(Project project, String id) throws IOException {
+    if (!id.matches("(inspection|release)-[a-f0-9]{64}")) {
+      throw new IOException("Invalid publication ID");
+    }
+    var bytes = Files.readAllBytes(directory(project).resolve(id));
+    if (!id.endsWith(HexFormat.of().formatHex(ProjectInputs.sha256().digest(bytes)))) {
+      throw new IOException("Publication changed");
+    }
+    return bytes;
   }
 
   /// Reads one publication with the declaration report of `route`, or no report when it is empty.
-  public static SiteArchive.Contents load(Path root, String target, String id, String route)
-      throws IOException {
-    if (!valid(id)) {
-      throw new IOException("Invalid publication ID");
-    }
-    var path = directory(root, target).resolve(id);
-    if (!id.endsWith(digest(path))) {
-      throw new IOException("Publication changed");
-    }
-    var content = SiteArchive.read(path, route);
+  public static Publication load(Project project, String id, String route) throws IOException {
+    var content = SiteArchive.read(new ByteArrayInputStream(bytes(project, id)), route);
     var build = content.publication();
     if (build == null
-        || !build.target().equals(target)
+        || !build.target().equals(project.target())
         || !build.cli().equals(Packaged.BUILD)
         || !id.startsWith(mode(build.sources()) + "-")) {
       throw new IOException("Incompatible publication");
     }
-    return content;
+    return new Publication(
+        new Snapshot(id, build), content.site(), content.paths(), content.styles());
   }
 }

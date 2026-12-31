@@ -22,13 +22,13 @@ import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Drawer;
+import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
-import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
@@ -112,6 +112,7 @@ final class Fixtures {
                                 choice == Choice.DARK ? "Switch to dark" : "Switch to light"),
                         ColorSchemeSelect.of("Appearance").choices(Choice.DARK, Choice.LIGHT)))));
     sites.put("dialogs", site("Dialog layouts", dialogsPage()));
+    sites.put("carousel", site("Carousel controls", carouselPage()));
     sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));
@@ -137,7 +138,8 @@ final class Fixtures {
         .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of(title, body))));
   }
 
-  /// Dialogs whose root lays out its content, which must not show them while closed.
+  /// Dialogs whose root lays out its content, which must not show them while closed, and a menu
+  /// with a caller's own button for one of them.
   private static DocumentElement dialogsPage() {
     var modal = Modal.of("Deploy").unstyled().scopeStyles(s -> s.root(root -> root.grid()));
     var drawer = Drawer.of("Filters").scopeStyles(s -> s.root(root -> root.flex()));
@@ -148,7 +150,23 @@ final class Fixtures {
                 modal.triggerButton("Open modal"),
                 modal,
                 drawer.triggerButton("Open drawer"),
-                drawer));
+                drawer,
+                Dropdown.of("Actions").item(modal.triggerButton("Review"))));
+  }
+
+  /// A carousel with its own previous and next buttons outside the track.
+  private static DocumentElement carouselPage() {
+    var carousel = Carousel.of("Results");
+    for (var i = 1; i <= 5; i++) {
+      carousel.slide(p("Result " + i));
+    }
+    return DocumentElement.of(
+        main()
+            .children(
+                h1("Carousel controls"),
+                carousel.previousButton(),
+                carousel.nextButton(),
+                carousel));
   }
 
   private static DocumentElement compactPage() {
@@ -259,8 +277,16 @@ final class Fixtures {
                       tab.on(
                           State.FOCUS_VISIBLE,
                           f -> f.focusRing(Tokens.TEXT_PRIMARY).outlineOffset(CssLength.px(-3)))));
-      modal.scopeStyles(s -> s.root(root -> root.grid()));
-      drawer.scopeStyles(s -> s.root(root -> root.flex()));
+      modal.scopeStyles(s ->
+          s.root(root -> root.grid())
+              .part(Modal.TITLE, title -> title.fontSize(CssLength.px(31)))
+              .part(Modal.BODY, body -> body.gap(CssLength.px(7)))
+              .part(Modal.FOOTER, footer -> footer.pt(CssLength.px(5))));
+      drawer.scopeStyles(s ->
+          s.root(root -> root.flex())
+              .part(Drawer.TITLE, title -> title.fontSize(CssLength.px(31)))
+              .part(Drawer.BODY, body -> body.gap(CssLength.px(7)))
+              .part(Drawer.HEADER, header -> header.pt(CssLength.px(5))));
       search.scopeStyles(s -> s.part(SearchPalette.AUTHORED_RESULT, link -> link.grid()));
     }
     return DocumentElement.of(
@@ -327,7 +353,7 @@ final class Fixtures {
     var content =
         main()
             .children(
-                h1().text("Search examples"),
+                h1("Search examples"),
                 articles.triggerButton(),
                 guides.triggerButton(),
                 tallSection(ElementRef.page("cafe"), "Café guide"),
@@ -344,7 +370,7 @@ final class Fixtures {
         Drawer.of("Filters")
             .scopeId("filters")
             .side(Drawer.Side.INLINE_START)
-            .body(p().text("Status, owner and region."));
+            .body(p("Status, owner and region."));
     var carousel = Carousel.of("Highlights").scopeId("highlights");
     for (var i = 1; i <= 5; i++) {
       carousel.slide("Slide " + i, "Highlight number " + i + ".");
@@ -353,15 +379,15 @@ final class Fixtures {
         main()
             .attr("dir", "rtl")
             .children(
-                h1().text("Right to left"),
+                h1("Right to left"),
                 ContentTabs.of("Stages")
                     .scopeId("stages")
-                    .tab("first", "First", p().text("First stage."))
-                    .tab("second", "Second", p().text("Second stage."))
-                    .tab("third", "Third", p().text("Third stage.")),
-                h2().text("Highlights"),
+                    .tab("first", "First", p("First stage."))
+                    .tab("second", "Second", p("Second stage."))
+                    .tab("third", "Third", p("Third stage.")),
+                h2("Highlights"),
                 carousel,
-                Button.of("Open filters").command(drawer.dialogRef(), BuiltinCommand.SHOW_MODAL),
+                drawer.triggerButton("Open filters"),
                 drawer);
     return DocumentElement.of(content);
   }
@@ -372,12 +398,12 @@ final class Fixtures {
     var refs = UNUSUAL_IDS.stream().map(ElementRef::page).toList();
     var links = ul();
     for (var i = 0; i < refs.size(); i++) {
-      links.child(li().child(a(refs.get(i)).text("Go to " + UNUSUAL_IDS.get(i))));
+      links.child(li(a(refs.get(i), "Go to " + UNUSUAL_IDS.get(i))));
     }
     var content =
         main()
             .children(
-                h1().text("Fragment links"),
+                h1("Fragment links"),
                 Field.of(
                     "Contact email",
                     Forms.input("contact", InputType.EMAIL)
@@ -387,7 +413,7 @@ final class Fixtures {
     for (var i = 0; i < refs.size(); i++) {
       content.child(tallSection(refs.get(i), UNUSUAL_IDS.get(i) + " section"));
     }
-    content.child(p().child(a("#top").text("Back to top")));
+    content.child(p(a("#top", "Back to top")));
     return DocumentElement.of(content);
   }
 
@@ -396,7 +422,7 @@ final class Fixtures {
     return DocumentElement.of(
         main()
             .children(
-                h1().text("Density"),
+                h1("Density"),
                 Card.of("Release")
                     .headingLevel(2)
                     .bodyText("Ready to publish.")
@@ -413,6 +439,6 @@ final class Fixtures {
   private static TagElement tallSection(ElementRef ref, String title) {
     return section()
         .minBlockSize(CssLength.dvh(120))
-        .children(h2().id(ref).text(title), div().child(p().text("Section " + title + ".")));
+        .children(h2().id(ref).text(title), div().child(p("Section " + title + ".")));
   }
 }

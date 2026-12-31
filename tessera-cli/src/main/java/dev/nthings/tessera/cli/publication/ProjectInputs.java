@@ -1,6 +1,7 @@
 package dev.nthings.tessera.cli.publication;
 
 import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request;
 import java.io.File;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// A worker loads classes and resources from its private copy. Maven can replace target/classes or
@@ -24,18 +26,15 @@ import org.jspecify.annotations.Nullable;
 /// publication, including the Web Image archives that projects open directly from their modules.
 public record ProjectInputs(
     String runtime, List<String> entries, boolean sourceProfile, String fingerprint) {
-  public static Reply changed(Path root, String target, Request.Publish request) {
+  public static Reply changed(Project project, Request.Publish request) {
     boolean prepare = request.output().isEmpty();
-    var retry =
-        new ArrayList<>(Reply.command(prepare ? "prepare" : "build", "--project", root.toString()));
-    if (!target.isEmpty()) {
-      retry.addAll(List.of("--target", target));
-    }
+    var retry = new ArrayList<String>();
+    retry.add(prepare ? "prepare" : "build");
     if (!prepare) {
       retry.addAll(List.of("--output", request.output()));
-      if (request.sizes()) {
-        retry.add("--sizes");
-      }
+    }
+    if (request.sizes()) {
+      retry.add("--sizes");
     }
     if (prepare != request.sources()) {
       retry.add(prepare ? "--release" : "--sources");
@@ -44,13 +43,20 @@ public record ProjectInputs(
         4,
         "project.inputsChanged",
         "Project inputs changed during publication. Wait for other builds to finish and retry.",
-        List.of(List.copyOf(retry)));
+        List.of(project.command(retry.toArray(String[]::new))));
   }
 
+  /// Copies the runtime files and returns the class path of the copy. Throws NoSuchFileException
+  /// when another build removes a file meanwhile.
   public static String freeze(Path root, Path classes, Path runtime, boolean sources, Path work)
       throws IOException {
     var entries = entries(root, classes, runtime);
-    var fingerprint = scan(root, entries, sources, work);
+    String fingerprint;
+    try {
+      fingerprint = scan(root, entries, sources, work);
+    } catch (UncheckedIOException failure) {
+      throw failure.getCause();
+    }
     var inputs = new ProjectInputs(runtime.toString(), entries, sources, fingerprint);
     Files.writeString(work.resolve("inputs.json"), Packaged.JSON.toJson(inputs));
     var path = new ArrayList<String>();
@@ -105,15 +111,15 @@ public record ProjectInputs(
   private static String scan(Path root, List<String> entries, boolean sources, @Nullable Path work)
       throws IOException {
     var digest = sha256();
-    var targets = new LinkedHashSet<Path>();
-    targets.add(root.resolve("target"));
+    var modules = new LinkedHashSet<Path>();
+    modules.add(root);
     for (int index = 0; index < entries.size(); index++) {
       var origin = Path.of(entries.get(index));
       var parent = origin.getParent();
       if (parent != null && parent.startsWith(root) && parent.endsWith("target")) {
-        targets.add(parent);
+        modules.add(Objects.requireNonNull(parent.getParent()));
       }
-      var name = java.util.Objects.requireNonNull(origin.getFileName());
+      var name = Objects.requireNonNull(origin.getFileName());
       var copy = work == null ? null : copy(work, index, origin);
       var key = index + "/" + name;
       if (Files.isDirectory(origin)) {
@@ -131,8 +137,8 @@ public record ProjectInputs(
         transfer(digest, key, origin, copy);
       }
     }
-    for (var target : targets) {
-      var folder = sources ? target.resolve("inspection") : target;
+    for (var module : modules) {
+      var folder = module.resolve(Project.outputs(sources));
       if (Files.isDirectory(folder)) {
         try (var images = Files.list(folder)) {
           for (var image : images.filter(p -> p.toString().endsWith(".twi")).sorted().toList()) {
@@ -149,7 +155,7 @@ public record ProjectInputs(
     digest.update(key.replace(File.separatorChar, '/').getBytes(StandardCharsets.UTF_8));
     digest.update((byte) 0);
     if (copy != null) {
-      Files.createDirectories(java.util.Objects.requireNonNull(copy.getParent()));
+      Files.createDirectories(Objects.requireNonNull(copy.getParent()));
     }
     var bytes = sha256();
     try (var in = Files.newInputStream(file);

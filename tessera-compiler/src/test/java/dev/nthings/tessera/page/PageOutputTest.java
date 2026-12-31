@@ -385,6 +385,23 @@ class PageOutputTest {
   }
 
   @Test
+  @DisplayName("escaping an end tag in a script keeps its letter case, so string values survive")
+  void scriptEndTagKeepsItsCase() {
+    var module = "export const end = '</SCRIPT>';";
+    var page = RenderedPage.of(withScripts(PageScript.of("case", module)));
+
+    assertThat(page.element("script").data().strip())
+        .isEqualTo("export const end = '<\\/SCRIPT>';");
+    assertThat(
+            render(
+                    DocumentElement.of(main())
+                        .child(Documents.script("application/json", "[\"</Script>\"]")))
+                .element("main > script")
+                .data())
+        .isEqualTo("[\"<\\/Script>\"]");
+  }
+
+  @Test
   @DisplayName("a document script keeps its trusted body inside one script element")
   void documentScriptKeepsItsBodyInsideOneScriptElement() {
     var page =
@@ -437,5 +454,7 @@ class PageOutputTest {
   @DisplayName("preformatted text keeps a leading line feed")
   void preKeepsLeadingLineFeed(String text) {
     assertThat(render(main().child(pre().text(text))).element("pre").wholeText()).isEqualTo(text);
+    assertThat(render(main().child(pre().text("").text(text))).element("pre").wholeText())
+        .isEqualTo(text);
   }
 }

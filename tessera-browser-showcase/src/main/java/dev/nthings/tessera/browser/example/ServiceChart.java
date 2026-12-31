@@ -1,8 +1,9 @@
 package dev.nthings.tessera.browser.example;
 
 import static dev.nthings.tessera.browser.example.ServiceFeed.clock;
+import static dev.nthings.tessera.browser.example.ServiceFeed.errors;
+import static dev.nthings.tessera.browser.example.ServiceStyle.*;
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssColor.srgb;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
@@ -17,7 +18,6 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Easing;
-import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Overflow;
@@ -42,16 +42,6 @@ import java.util.function.Function;
 
 /// Shared axes and marks for both the static report and live dashboard.
 final class ServiceChart {
-  static final CssColor BASE = srgb(0x09151d);
-  static final CssColor PANEL = srgb(0x112430);
-  static final CssColor GRID = srgb(0x2a424e);
-  static final CssColor INK = srgb(0xf0f7f9);
-  static final CssColor DIM = srgb(0xa7bfca);
-  static final CssColor MINT = srgb(0x61e8c7);
-  static final CssColor BLUE = srgb(0x7eb5ff);
-  static final CssColor GOLD = srgb(0xffc879);
-  static final CssColor VIOLET = srgb(0xd0b2ff);
-  static final CssColor RED = srgb(0xff9691);
   static final int WIDTH = 960;
   private static final Animation ENTER =
       Animation.of(
@@ -171,8 +161,7 @@ final class ServiceChart {
         + " ms, "
         + s.value().requests()
         + " requests, "
-        + s.value().failed()
-        + (s.value().failed() == 1 ? " error" : " errors");
+        + errors(s.value().failed());
   }
 
   // The tooltip is also the slider's accessible description. Add to the value read on focus.
@@ -239,18 +228,6 @@ final class ServiceChart {
     return series;
   }
 
-  static TagElement row() {
-    return div().flex().itemsCenter().justifyBetween().flexWrap().gap(px(10));
-  }
-
-  static TagElement label(String title) {
-    return small(title)
-        .fontFamily(FontStack.Generic.MONOSPACE)
-        .fontSize(px(12))
-        .letterSpacing(px(1))
-        .textColor(DIM);
-  }
-
   private static TagElement gradient(CssColor color) {
     return el(SvgTag.LINEAR_GRADIENT)
         .attr("x2", "0%")
@@ -271,7 +248,7 @@ final class ServiceChart {
       Function<TagElement, IntoElement> bind) {
     var header = row().child(strong(chart.title())).child(chart.legend(active).fontSize(px(14)));
     var body = chart.layout(active, svg -> bind.apply(guides(svg, chart.plot(), active, pinned)));
-    return decorate(PlotFrame.panel(header, body.fontSize(px(11)).textColor(DIM).mt(px(18))));
+    return box(PlotFrame.panel(header, body.fontSize(px(11)).textColor(DIM).mt(px(18))));
   }
 
   static TagElement guides(
@@ -282,24 +259,10 @@ final class ServiceChart {
     svg.on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), INK)));
     pinned
         .filter(p -> plot.window().contains(p.time()))
-        .ifPresent(p ->
-            svg.child(plot.rule(p.time()).attr("class", "pin").stroke(RED).strokeWidth(px(2))));
+        .ifPresent(p -> svg.child(plot.rule(p.time()).stroke(RED).strokeWidth(px(2))));
     active.ifPresent(
         p -> svg.child(plot.rule(p.time()).stroke(INK).strokeWidth(px(1.5)).strokeDashes(4, 3)));
     return svg;
-  }
-
-  static TagElement box(TagElement heading) {
-    return decorate(div(heading));
-  }
-
-  private static TagElement decorate(TagElement content) {
-    return content
-        .p(px(16))
-        .bg(PANEL)
-        .border(Border.hairline(GRID))
-        .rounded(px(13))
-        .minInlineSize(zero());
   }
 
   TagElement observations() {

@@ -44,21 +44,21 @@ The reactor defines four library artifacts, each a JPMS module, plus two showcas
 | `dev.nthings.tessera.compiler` | `site` | Public `SiteDefinition`, `SiteRoute`, route-derived `SiteNavigation`, `FontFace`, `LinkSpeculation`, and the result `CompiledSite` |
 | `dev.nthings.tessera.compiler` | `compiler` | Public `Compiler`, the entry point that compiles pages and sites, `Inspector`, which explains what a compiler does with a page, and `SiteProject`, which pairs a site with its compiler for tools |
 | `dev.nthings.tessera.compiler` | `publish` | Public `SiteWriter` and `SitePreviewServer`: a compiled site on disk or over HTTP |
-| `dev.nthings.tessera.compiler` | `inspect` | Public `PageTree`, `SourceTracking`, `BrowserStyles`, `BrowserStyleReport`, and `SourceOverlay`: where elements and styles come from, on the JVM, in the browser, and in a Web Image |
+| `dev.nthings.tessera.compiler` | `inspect` | Public `PageTree`, `SourceTracking`, `BrowserSource`, `BrowserStyleReport`, and `SourceOverlay`: where elements and styles come from, on the JVM, in the browser, and in a Web Image |
 | `dev.nthings.tessera.compiler` | `webimage` | Public `WebImageBuild`, which builds GraalVM Web Images, and `GraalWebImage`, which reads them as a `WasmBundle` |
 | `dev.nthings.tessera.compiler` | `internal.page` | Unexported page preparation and HTML emission (`CompilationSettings`, `PageCompiler`, `DocumentPass`, `HtmlWriter`) and the bundled widget scripts |
-| `dev.nthings.tessera.compiler` | `internal.resource` | Unexported files and inline code a page loads and the registry of published paths (`PageResources`, `ScriptModules`, `BundlePublication`, `OutputPaths`) |
+| `dev.nthings.tessera.compiler` | `internal.resource` | Unexported files and inline code a page loads and the registry of published paths (`PageResources`, `BundlePublication`, `OutputPaths`) |
 | `dev.nthings.tessera.compiler` | `internal.site` | Unexported site coordination, validation, and generated files (`SiteCompiler`, `SiteValidator`, `SiteArtifacts`) |
 | `dev.nthings.tessera.compiler` | `internal.document` | Unexported `DocumentTree`, its document-only placements, the attributes of a Wasm mount host, and cross-package builder access |
 | `dev.nthings.tessera.markdown` (`tessera-markdown`) | `markdown` | Public `Markdown` parser and `MarkdownPage`; converts commonmark-java syntax trees to document content |
 | `dev.nthings.tessera.browser` (`tessera-browser`) | `browser` | Public live authoring (`LiveContent`, `LiveElement`, `Live`, `BrowserEntry`, `BrowserRoot`, `BrowserServices`, `BrowserElement`, live adapters); reconciliation, control sync, and Web Image DOM bridge stay package-private |
-| `dev.nthings.tessera.browser` | `browser.visualization` | Public browser input for plots (`TimeCursor`, `TimeBrush`, `TimeSlider`, `TimeControls`, `SeriesOverview`, `LiveSeries`, `FacetMenu`), built only on the public API of `browser` |
+| `dev.nthings.tessera.browser` | `browser.visualization` | Public browser input for plots (`TimeCursor`, `TimeBrush`, `TimeControls`, `SeriesOverview`, `LiveSeries`, `FacetMenu`), built only on the public API of `browser` |
 | `dev.nthings.tessera.browser` | `internal.graal` | Unexported substitutions that make JDK threads, locks, and checksums work in a Web Image |
 | `tessera-cli` | `cli` | Commands, the offline index of the public API, and the process that builds a project |
 | `tessera-cli` | `cli.worker` | The process that loads the project or a saved publication and answers one `Request`, on the project's own classpath |
 | `tessera-cli` | `cli.browser` | Inspections and journeys of a compiled site in a real browser |
 | `tessera-cli` | `cli.publication` | Saved publications, with the project inputs and Java sources they came from |
-| `tessera-cli` | `cli.protocol` | `Request`, `Reply` and the packaged files that both processes share |
+| `tessera-cli` | `cli.protocol` | `Request`, `Reply` and `Project`, the `Exchange` that carries them between both processes, and the packaged files |
 | `tessera-showcase`, `tessera-browser-showcase` | Showcase projects | Public-API examples and HTTP-served Playwright integration suites |
 
 Inside `tessera-compiler`, every dependency points down. Definitions and results never know what compiles, writes, or inspects them:
@@ -66,13 +66,14 @@ Inside `tessera-compiler`, every dependency points down. Definitions and results
 ```mermaid
 flowchart TD
     accTitle: Package dependencies inside tessera-compiler
-    accDescr: The compiler package uses inspect and internal.site. The internal.site package uses internal.page, which uses internal.resource. The publish package also uses internal.resource, which uses site. The site package uses page, and page uses document and asset. The webimage package uses inspect. The inspect and image packages know neither the compiler nor the site.
+    accDescr: The compiler package uses inspect and internal.site. The internal.site package uses internal.page, which uses internal.resource. Internal.site and publish use site, which uses page, as internal.resource does. Page uses document and asset. The webimage package uses inspect. The inspect and image packages know neither the compiler nor the site.
     compiler --> inspect
     compiler --> isite["internal.site"]
     isite --> ipage["internal.page"]
     ipage --> iresource["internal.resource"]
-    publish --> iresource
-    iresource --> site
+    isite --> site
+    publish --> site
+    iresource --> page
     site --> page
     page --> document["document, asset"]
     webimage --> inspect
@@ -134,10 +135,10 @@ classDiagram
 ```
 
 - **Closed portable tree**: `Element` is sealed. Concrete builders (`TagElement`, `FragmentElement`) write into package-internal storage. Each package that keeps such data (`core`, `css`, `components`) opens it to the library through one accessor, implemented beside the data and registered at class load: `AuthoringAccess`, `CssAccess`, and `WidgetBridge`. Public builders stay free of inspection escape hatches.
-- **Parameterized backend payloads**: Document lowering (`DocumentExpansion`) and live lowering (`ViewRenderer`) both extend `ViewExpansion<C, M>`, which expands every `Placement<C, M>`. `C` is the context the callbacks of the family receive, and `M` is backend-owned data. Each backend lowers only the placements that extend `Placement.Extension`. Document leaves carry trusted HTML; live hosts carry event/control/widget bindings and live leaves carry effects.
+- **Parameterized backend payloads**: Document lowering (`DocumentPass`) and live lowering (`ViewRenderer`) both extend `ViewExpansion<C, M>`, which expands every `Placement<C, M>`. `C` is the context the callbacks of the family receive, and `M` is backend-owned data. Each backend lowers only the placements that extend `Placement.Extension`. Document leaves carry trusted HTML or a script, and Wasm mount hosts their activation (`DocumentPayload`); live hosts carry event/control/widget bindings and live leaves carry effects.
 - **Composition across families**: `Live.compose` and `Documents.compose` place content of their family in a portable layout. The layout holds only an opaque `PortableNode.Place`, and `internal.authoring.Composition` keeps the content each place stands for. `ViewExpansion` resolves a place while it expands that composition, so portable components never see a backend type.
 - **Explicit scope hosts**: Every scope family returns its single authored host (`TagElement`, `DocumentElement`, or `LiveElement`). `ScopeDefinition` shares `scopeName()`, `scopeId()`, and `configureScope(ScopeStyle)`. Expansion stamps `data-scope` and `data-scope-id` directly onto the returned host without inserting wrapper elements or overwriting inner scopes.
-- **Context isolation and lifetime**: Every callback receives a context backed by `internal.engine.ExpansionContext`. Portable components always receive `ViewContext` even when expanded inside a document or live root, preventing cross-family leakage. `internal.engine.ViewState` owns `StateKey` state, bound identities, and diagnostics for one expansion (one compiled page or one attempted live render); rejected browser renders discard it. `internal.page.DocumentPass` separately holds static outline headings and head, document-end, and script contributions.
+- **Context isolation and lifetime**: Every callback receives a context backed by `internal.engine.ExpansionContext`. Portable components always receive `ViewContext` even when expanded inside a document or live root, preventing cross-family leakage. `internal.engine.ViewState` owns `StateKey` state, bound identities, and diagnostics for one expansion (one compiled page or one attempted live render); rejected browser renders discard it. `internal.page.DocumentPass`, the document expansion, also holds static outline headings and head, document-end, and script contributions.
 
 ## Built-in components and widgets
 
@@ -145,7 +146,7 @@ Portable built-in widgets extend package-private `BuiltinComponent` (no new iden
 
 Widgets that number, collect, or preload across a page (`Footnote`, `Footnotes`, `TableOfContents`, `DocLayout`, `HeroImage`, `DocumentSection`) live in `tessera-compiler`'s `document.components`. Portable widgets never import `document` or `browser`. Interactive portable widgets (`ContentTabs`, `SearchPalette`, `Dropdown` command menus, `ColorSchemeToggle`) declare an `internal.authoring.BundledBehavior`: static lowering attaches its bundled ES module, while `tessera-browser` adapters read the widget's parts through `internal.components.WidgetBridge` and attach Java controllers to the same markup.
 
-A `Heading` attaches `OutlineHeading` metadata to its element. `DocumentExpansion` collects it, and `DocumentPass` resolves each target's fragment ID after linking, for both `TableOfContents` and `search-index.json`.
+A `Heading` attaches `OutlineHeading` metadata to its element. `DocumentPass` collects it and resolves each target's fragment ID after linking, for both `TableOfContents` and `search-index.json`.
 
 ## Identity scoping
 
@@ -155,7 +156,7 @@ A `Heading` attaches `OutlineHeading` metadata to its element. `DocumentExpansio
 
 ## Stylesheet assembly
 
-`Styled` composes package-private property traits over `Declarations`, which enforces shorthand/longhand replacement and retains conditional rules and referenced `Keyframes`. The `css` package keeps serialization package-private and exposes rule collection to `internal.css.StyleSheet` via `CssAccess`. `Declarations` and `ScopeStyle` describe their rules once, as a walk over a package-private `CssSink`: one sink serializes the walk to text and another folds it into a 64-bit FNV-1a hash, so equal hashes mean equal text by construction, and a nested rule that writes nothing reaches neither. Element and scope rules are named by those structural hashes, and a stylesheet serializes a rule only the first time it registers that name. States, group states, media features, container queries, and starting styles are all a `Condition`, nested in the one rule of the style they are written on in a fixed order; a condition an enclosing rule already requires is not nested again. A live root builds each turn's stylesheet from the previous one, so a rule that persists across turns is serialized once for the life of the root.
+`Styled` composes package-private property traits over `Declarations`, which enforces shorthand/longhand replacement and retains conditional rules and referenced `Keyframes`. The `css` package keeps serialization package-private and exposes rule collection to `internal.css.StyleSheet` via `CssAccess`. `CssProperty` names the shorthand of each longhand, which gives both the emission order and what a shorthand replaces. `Declarations` and `ScopeStyle` describe their rules once, as a walk over a package-private `CssSink`: one sink serializes the walk to text and another folds it into a 64-bit FNV-1a hash, so equal hashes mean equal text by construction, and a nested rule that writes nothing reaches neither. Element and scope rules are named by those structural hashes, and a stylesheet serializes a rule only the first time it registers that name. States, group states, media features, container queries, and starting styles are all a `Condition`, nested in the one rule of the style they are written on in a fixed order; a condition an enclosing rule already requires is not nested again. A live root builds each turn's stylesheet from the previous one, so a rule that persists across turns is serialized once for the life of the root, and the styles a component shares between its placements are configured once.
 
 Both static documents and mounted browser roots emit from the same `StyleSheet` rules in this cascade order:
 
@@ -168,7 +169,7 @@ Both static documents and mounted browser roots emit from the same `StyleSheet` 
 | Element styles | One `u-*` class per element in `utilities`, with conditional rules nested in it |
 | `ScopeStyle` rules | Deduplicated `@scope ([data-scope="..."])` blocks in `components` |
 | Referenced `Keyframes` | Emitted once in `base` |
-| `Theme` overrides | CSS custom properties in `theme` |
+| `Theme` overrides | CSS custom properties in `theme`, written by the same walk as a theme set on an element |
 | `live(...)` declarations | Static declarations in HTML; element-local `--tl-*` custom properties with `@property` in browser roots |
 
 ## Backend ownership boundaries

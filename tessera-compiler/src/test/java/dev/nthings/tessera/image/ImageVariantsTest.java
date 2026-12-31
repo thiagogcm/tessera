@@ -21,6 +21,7 @@ import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
 import java.util.stream.Stream;
 import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ImageVariantsTest {
   private static BufferedImage flag(int width, int height, Color color, boolean alpha) {
@@ -132,6 +134,23 @@ class ImageVariantsTest {
   }
 
   @ParameterizedTest
+  @ValueSource(ints = {1, 6})
+  void wideWidthsDoNotChangeNarrowOnes(int orientation) throws IOException {
+    var source =
+        withChunk(
+            bytes(flag(643, 331, Color.RED, true), "png"),
+            "eXIf",
+            exif(orientation, ByteOrder.BIG_ENDIAN));
+    var together = ImageVariants.of(source, "100vw", 17, 70, 80, 150, 640).assets();
+
+    var alone = new ArrayList<Asset>();
+    for (var width : new int[] {17, 70, 80, 150, 640}) {
+      alone.addAll(ImageVariants.of(source, "100vw", width).assets());
+    }
+    assertThat(together).isEqualTo(alone);
+  }
+
+  @ParameterizedTest
   @CsvSource({
     "1,160,80,true",
     "2,160,80,false",
@@ -227,7 +246,10 @@ class ImageVariantsTest {
   }
 
   private static Asset withChunk(String type, byte[] data) throws IOException {
-    var png = flagPng(Color.RED).content();
+    return withChunk(flagPng(Color.RED).content(), type, data);
+  }
+
+  private static Asset withChunk(byte[] png, String type, byte[] data) {
     var chunk =
         ByteBuffer.allocate(data.length + 12)
             .putInt(data.length)

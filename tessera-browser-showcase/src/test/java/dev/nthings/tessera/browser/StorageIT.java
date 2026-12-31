@@ -5,7 +5,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
-import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.page.PageDocument;
@@ -96,13 +95,10 @@ class StorageIT {
   @BothEngines
   @DisplayName("opaque origins report denied access and let the reader edit in memory")
   void denied(Session session) {
-    var build = session.fixture().build();
-    var image = GraalWebImage.read(build.resolve("tessera-demo.twi"));
+    var fixture = session.fixture();
+    var image = GraalWebImage.read(fixture.build().resolve("tessera-demo.twi"));
     var panel = Documents.wasmMount("lifetime", "lifetime", image, Elements.p("Loading."));
-    session.openSandboxed(
-        Compiler.forPage()
-            .withSources(Boolean.getBoolean("tessera.sources"))
-            .compile(PageDocument.of("Panel", panel)));
+    session.openSandboxed(fixture.pageCompiler().compile(PageDocument.of("Panel", panel)));
     Assertions.assertThat(session.page().evaluate("window.origin")).isEqualTo("null");
     session.button("Open settings").click();
     for (var name : List.of(TITLE, NOTE)) {

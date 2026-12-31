@@ -18,11 +18,7 @@ public class Images {
   public static void main(String[] args) throws IOException {
     // For a local file use Asset.file("/images/dawn.jpg", Path.of("dawn.jpg")).
     var sunrise = ImageVariants.of(artwork(), "100vw", 320, 640, 1280);
-    var image =
-        sunrise
-            .image("A yellow sun rising above the water")
-            .inlineSize(CssLength.pct(100))
-            .blockSize(CssLength.auto());
+    var image = sunrise.image("A yellow sun rising above the water").inlineSize(CssLength.pct(100));
     var home = PageDocument.of("Dawn", HeroImage.of(image));
     var site = SiteDefinition.of(SiteRoute.of("/", home)).withAssets(sunrise.assets());
     var result = Compiler.forSite().compile(site);

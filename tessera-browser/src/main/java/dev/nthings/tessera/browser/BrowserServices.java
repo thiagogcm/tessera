@@ -30,7 +30,9 @@ import org.jspecify.annotations.Nullable;
 /// cleanups, cancels its pending callbacks and aborts its requests.
 public final class BrowserServices {
   private final BrowserRoot root;
-  private final List<Runnable> cleanups = new ArrayList<>();
+
+  /// The cleanups in registration order; each adds its failures to the list it receives.
+  private final List<Consumer<List<RuntimeException>>> cleanups = new ArrayList<>();
 
   /// The pending callbacks and requests.
   private final Set<Task> active = new LinkedHashSet<>();
@@ -54,14 +56,26 @@ public final class BrowserServices {
     if (disposed) {
       cleanup.run();
     } else {
-      cleanups.add(cleanup);
+      cleanups.add(failures -> Failures.attempt(failures, cleanup));
     }
   }
 
-  /// Runs every cleanup, even when an earlier one fails, then cancels the pending work.
+  /// Starts `work` with these services. A failed start is collected in `failures` and disposes
+  /// them.
+  void begin(Effect work, List<RuntimeException> failures) {
+    try {
+      work.start(this);
+    } catch (RuntimeException failure) {
+      failures.add(failure);
+      dispose(failures);
+    }
+  }
+
+  /// Runs every cleanup, even when an earlier one fails, then cancels the pending work. Disposing
+  /// again does nothing.
   void dispose(List<RuntimeException> failures) {
     disposed = true;
-    cleanups.reversed().forEach(cleanup -> Failures.attempt(failures, cleanup));
+    cleanups.reversed().forEach(cleanup -> cleanup.accept(failures));
     cleanups.clear();
     List.copyOf(active).forEach(task -> Failures.attempt(failures, task::cancel));
   }
@@ -72,7 +86,9 @@ public final class BrowserServices {
   public Latest latest() {
     root.requireOutsideExpansion();
     var latest = new Latest();
-    onDispose(latest::cancel);
+    if (!disposed) {
+      cleanups.add(failures -> latest.switchTo(null, failures));
+    }
     return latest;
   }
 
@@ -86,23 +102,18 @@ public final class BrowserServices {
     /// every operation in the group, including follow-up timers. A disposed owner starts nothing.
     public void replace(Effect work) {
       root.requireOutsideExpansion();
-      if (disposed || root.closed()) {
+      if (ended()) {
         return;
       }
       var next = new BrowserServices(root);
-      switchTo(next);
+      retireFor(next);
       // A cleanup may itself replace this group or close the owner.
       if (current != next || root.closed()) {
         return;
       }
-      try {
-        work.start(next);
-      } catch (RuntimeException failure) {
-        if (current == next) {
-          cancel();
-        }
-        Failures.report("Starting replacement", root.hostId(), failure);
-      }
+      var failures = new ArrayList<RuntimeException>();
+      next.begin(work, failures);
+      Failures.reportAll("Replacement failed to start", root.hostId(), failures);
     }
 
     /// Retires current callbacks, aborts cancellable work and runs its cleanups once. The group can
@@ -110,16 +121,21 @@ public final class BrowserServices {
     @Override
     public void cancel() {
       root.requireOutsideExpansion();
-      switchTo(null);
+      retireFor(null);
     }
 
-    private void switchTo(@Nullable BrowserServices next) {
+    private void retireFor(@Nullable BrowserServices next) {
+      var failures = new ArrayList<RuntimeException>();
+      switchTo(next, failures);
+      Failures.reportAll("Replacement cleanup failed", root.hostId(), failures);
+    }
+
+    /// Disposes the current work, leaving the report of its failures to the caller.
+    private void switchTo(@Nullable BrowserServices next, List<RuntimeException> failures) {
       var old = current;
       current = next;
       if (old != null) {
-        var failures = new ArrayList<RuntimeException>();
         old.dispose(failures);
-        Failures.reportAll(Failures.inRoot("Replacement cleanup failed", root.hostId()), failures);
       }
     }
   }
@@ -129,23 +145,20 @@ public final class BrowserServices {
   /// Runs `task` once after `delay`.
   public Cancellable timeout(Duration delay, Runnable task) {
     var millis = millis(delay);
-    var update = root.update(task);
-    return start(handle -> releasing(Dom.timeout(millis, () -> handle.complete(update))));
+    return start(handle -> releasing(Dom.timeout(millis, () -> handle.completeUpdate(task))));
   }
 
   /// Runs `task` every `period` until cancelled or disposed.
   public Cancellable interval(Duration period, Runnable task) {
     var millis = millis(period);
-    var update = root.update(task);
-    return start(handle -> releasing(Dom.interval(millis, () -> handle.run(update))));
+    return start(handle -> releasing(Dom.interval(millis, () -> handle.update(task))));
   }
 
   /// Runs `task` once before the browser's next paint. Every frame task of the root runs in one
   /// batch, and the render they request commits before that frame paints, so a value advanced per
   /// frame is never shown a frame late.
   public Cancellable frame(Runnable task) {
-    var update = root.update(task);
-    return start(handle -> root.frame(() -> handle.complete(update)));
+    return start(handle -> root.frame(() -> handle.completeUpdate(task)));
   }
 
   /// A reusable slot for visual feedback. Keep one per independent gesture or overlay.
@@ -164,7 +177,7 @@ public final class BrowserServices {
 
     /// Replaces any pending paint. A submission during paint runs on the next frame.
     public void submit(Runnable latest) {
-      if (disposed || root.closed()) {
+      if (ended()) {
         return;
       }
       root.requireOutsideExpansion();
@@ -216,10 +229,9 @@ public final class BrowserServices {
   /// [BrowserRoot#invalidate()]. Cancelling the thread or disposing its owner interrupts it.
   public Cancellable thread(BlockingTask task) {
     return start(handle -> {
-      var work = root.update(() -> run(task));
       var thread =
           Thread.startVirtualThread(() -> {
-            handle.run(work);
+            handle.update(() -> run(task));
             handle.end();
           });
       return thread::interrupt;
@@ -257,14 +269,13 @@ public final class BrowserServices {
               peer ->
                   handle.run(() -> worker.ready((data, binary) -> Dom.post(peer, data, binary))),
               (kind, value) ->
-                  handle.run(
-                      root.update(() -> {
-                        var event = workerEvent(text(kind), text(value));
-                        if (event instanceof WorkerEvent.Failure) {
-                          handle.cancel();
-                        }
-                        receive.accept(event);
-                      })));
+                  handle.update(() -> {
+                    var event = workerEvent(text(kind), text(value));
+                    if (event instanceof WorkerEvent.Failure) {
+                      handle.cancel();
+                    }
+                    receive.accept(event);
+                  }));
       return () -> {
         worker.dispose();
         Dom.release(cleanup);
@@ -301,7 +312,7 @@ public final class BrowserServices {
       String url, boolean binary, Function<String, T> read, Consumer<FetchResult<T>> onResult) {
     return start(handle -> {
       Consumer<FetchResult<T>> deliver =
-          result -> handle.complete(root.update(() -> onResult.accept(result)));
+          result -> handle.completeUpdate(() -> onResult.accept(result));
       return releasing(
           Dom.fetch(
               url,
@@ -331,8 +342,8 @@ public final class BrowserServices {
     start(handle -> {
       Dom.copyText(
           text,
-          () -> handle.complete(root.update(copied)),
-          reason -> handle.complete(root.update(() -> failed.accept(text(reason)))));
+          () -> handle.completeUpdate(copied),
+          reason -> handle.completeUpdate(() -> failed.accept(text(reason))));
       return NO_CLEANUP;
     });
   }
@@ -371,7 +382,7 @@ public final class BrowserServices {
   public Cancellable onMediaChange(String query, Consumer<Boolean> changed) {
     return start(handle -> {
       Consumer<JSObject> listener =
-          event -> handle.run(root.update(() -> changed.accept(Dom.flag(event, "matches"))));
+          event -> handle.update(() -> changed.accept(Dom.flag(event, "matches")));
       return releasing(Dom.listen(Dom.matchMedia(query), "change", listener));
     });
   }
@@ -380,18 +391,23 @@ public final class BrowserServices {
   /// separately on mount with [BrowserElement#fragmentTarget]. History API writes do not emit
   /// hashchange.
   public Cancellable onFragmentChange(Runnable changed) {
-    var update = root.update(changed);
-    return start(handle -> releasing(Dom.listenFragment(() -> handle.run(update))));
+    return start(
+        handle -> releasing(Dom.listen(Dom.window(), "hashchange", _ -> handle.update(changed))));
   }
 
   // --- Ownership ----------------------------------------------------------------------------
+
+  /// Whether the owner is gone, so it starts nothing more.
+  private boolean ended() {
+    return disposed || root.closed();
+  }
 
   /// Starts work only while the owner is active; `work` begins the native operation and returns its
   /// cancellation.
   Cancellable start(Function<Task, Runnable> work) {
     root.requireOutsideExpansion();
     var task = new Task();
-    if (!disposed && !root.closed()) {
+    if (!ended()) {
       task.cleanup = work.apply(task);
       active.add(task);
     }
@@ -409,14 +425,24 @@ public final class BrowserServices {
     // Dropped once the task ends, so a retained handle does not keep the native work alive.
     private Runnable cleanup = NO_CLEANUP;
 
-    /// Runs a repeating callback.
+    /// Runs a repeating callback and renders what it changed.
+    void update(Runnable callback) {
+      run(root.update(callback));
+    }
+
+    /// Runs the final callback of one-shot work and renders what it changed.
+    void completeUpdate(Runnable callback) {
+      complete(root.update(callback));
+    }
+
+    /// Runs a repeating callback that requests its own renders.
     void run(Runnable callback) {
       if (active.contains(this)) {
         root.run("Scheduled task", callback);
       }
     }
 
-    /// Runs the final callback of one-shot work.
+    /// Runs the final callback of one-shot work that requests its own renders.
     void complete(Runnable callback) {
       if (end()) {
         root.run("Scheduled task", callback);

@@ -1,12 +1,9 @@
 package dev.nthings.tessera.internal.engine;
 
 import dev.nthings.tessera.core.BuiltinCommand;
-import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.diagnostic.Location;
-import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.diagnostic.Spelling;
@@ -24,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -50,7 +48,7 @@ public final class ViewValidation {
   final Map<String, Tag<?>> elementsById = new HashMap<>();
   final Set<String> labelledControlIds = new HashSet<>();
   private final Map<String, Location> links = new LinkedHashMap<>();
-  private final boolean document;
+  final boolean document;
   private final DiagnosticSink reporter;
 
   private ViewValidation(boolean document, DiagnosticSink reporter) {
@@ -82,7 +80,7 @@ public final class ViewValidation {
     index(body, attributed);
     index(head, attributed);
     attributed.forEach(this::checkTag);
-    AccessibilityRules.check(body, this, document);
+    AccessibilityRules.check(body, this);
   }
 
   private void index(List<? extends LinkedNode<?>> nodes, List<Tag<?>> attributed) {
@@ -293,27 +291,31 @@ public final class ViewValidation {
     }
   }
 
-  /// Checks a `<picture>` while the declarations of its `<img>` are at hand. The browser applies
-  /// them to the file of every `<source>`.
-  static void checkPicture(
-      Location picture, List<? extends Element> children, DiagnosticSink reporter) {
-    var tags =
-        children.stream()
-            .filter(TagElement.class::isInstance)
-            .map(child -> AuthoringAccess.get().tag((TagElement) child))
-            .toList();
-    if (tags.stream().anyMatch(tag -> tag.tag == HtmlTag.SOURCE)
-        && tags.stream()
-            .anyMatch(
-                tag -> tag.tag == HtmlTag.IMG && CssAccess.get().stretchesToRatio(tag.style))) {
+  /// Checks a `<picture>`, given the images `stretched` to a fixed ratio by their styles. The
+  /// browser applies the styles of its `<img>` to the file of every `<source>`.
+  static <M> void checkPicture(
+      ViewNode.Tag<M> picture, Set<ViewNode.Tag<M>> stretched, DiagnosticSink reporter) {
+    if (hasChild(picture.children(), tag -> tag.tag() == HtmlTag.SOURCE)
+        && hasChild(picture.children(), stretched::contains)) {
       reporter.report(
-          picture,
+          picture.location(),
           "picture-ratio",
           "The <img> of a <picture> with sources has a fixed CSS 'aspect-ratio', so the browser"
               + " stretches every source that has another ratio",
           "Set .dimensions(width, height) on the fallback image instead, so each source keeps its"
               + " own ratio, or crop all of them to the ratio with .objectFit(ObjectFit.COVER).");
     }
+  }
+
+  /// Whether a child element among `nodes`, looking through groups, matches `test`.
+  private static <M> boolean hasChild(List<ViewNode<M>> nodes, Predicate<ViewNode.Tag<M>> test) {
+    return nodes.stream()
+        .anyMatch(node ->
+            switch (node) {
+              case ViewNode.Tag<M> tag -> test.test(tag);
+              case ViewNode.Group<M> group -> hasChild(group.children(), test);
+              default -> false;
+            });
   }
 
   /// Checks a direct child of a content frame while its authored declarations are at hand. A child
@@ -402,7 +404,7 @@ public final class ViewValidation {
 
   static boolean hasAriaName(Tag<?> tag) {
     var attrs = tag.attributes();
-    return tag.unresolvedAttributes().contains("aria-labelledby")
+    return tag.unresolvedLabel()
         || isNonBlank(attrs.get("aria-label"))
         || isNonBlank(attrs.get("aria-labelledby"));
   }
@@ -417,7 +419,7 @@ public final class ViewValidation {
             case Tag<?> nested ->
                 !hiddenFromAssistiveTechnology(nested)
                     && ((nested.tag() == HtmlTag.IMG && isNonBlank(nested.attributes().get("alt")))
-                        || isNonBlank(nested.attributes().get("aria-label"))
+                        || hasAriaName(nested)
                         || containsReadableText(nested.children()));
           };
       if (found) {

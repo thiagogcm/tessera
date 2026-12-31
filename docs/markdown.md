@@ -25,7 +25,7 @@ var document =
 var route = SiteRoute.of("/guide", document);
 ```
 
-`parse` returns a `MarkdownPage` with the front matter and the body as `DocumentContent`. The body holds document content, so place it in a document container such as `DocLayout`, a `DocumentElement`, or the page body itself. Portable containers such as `Prose` do not accept it.
+`parse` returns a `MarkdownPage` with the front matter and the body as `DocumentContent`. The body holds document content, so place it in a document container such as `DocLayout`, a `DocumentElement`, or the page body itself. To place it in a portable container, compose the two, as in `Documents.compose(at -> Prose.of(at.place(page.body())))`.
 
 `parse(Path)` reads UTF-8 and uses the supplied path in diagnostics. For synchronized content, `parse("otlp4j/public-api.md", text)` gives an in-memory source a stable name. `parse(text)` uses `<markdown>`. Source names stay out of the generated HTML. See [Markdown diagnostics](diagnostics.md#trace-markdown-diagnostics).
 
@@ -37,14 +37,14 @@ Front matter is YAML between `---` lines at the top of the file.
 
 | Call | Returns |
 | --- | --- |
-| `frontMatter().value("title")` | The first value of a key, or empty |
+| `frontMatter().value("title")` | The first value of a key, or empty when the key is missing or has no value |
 | `frontMatter().list("tags")` | Every value of a key, such as a YAML list |
 | `frontMatter().values()` | All keys with their values as strings |
 | `frontMatter().yaml()` | The raw YAML, for a YAML library when you need nested maps or typed values |
 
-A page without front matter returns `FrontMatter.NONE`. The parser reads block lists and inline lists such as `tags: ["Java, JVM", web]`. Dates, booleans and numbers stay strings. Use `frontMatter().yaml()` for nested structures. Invalid YAML, duplicate keys and non-mapping roots throw `IllegalArgumentException`. You can also read a standalone YAML mapping with `FrontMatter.parse(yaml)`.
+A page without front matter returns `FrontMatter.NONE`. The parser reads block lists and inline lists such as `tags: ["Java, JVM", web]`. Dates, booleans and numbers stay strings. Use `frontMatter().yaml()` for nested structures. Invalid YAML, duplicate keys, non-mapping roots and a missing closing `---` throw `MarkdownParseException`, an `IllegalArgumentException` with the position in the file. Write a thematic break at the very start of a page as `***`, because `---` opens front matter there. You can also read a standalone YAML mapping with `FrontMatter.parse(yaml)`.
 
-Pass the tags to site search with `route.withSearch(route.search().keywords(page.frontMatter().list("tags")))`.
+Pass the tags to site search with `route.withSearch(route.search().withKeywords(page.frontMatter().list("tags")))`.
 
 ## Supported syntax
 
@@ -54,8 +54,8 @@ Pass the tags to site search with `route.withSearch(route.search().keywords(page
 | Paragraphs, emphasis, strong, inline code, line breaks | Native elements |
 | `~~strikethrough~~` | `<del>` |
 | Links, autolinks (`https://`, `www.`, email) | `<a href>`, checked by site link validation |
-| Images, with optional `{width=640 height=480}` | `Image` with dimensions, or `unknownDimensions()` without them |
-| Bullet and ordered lists, task lists `- [x]` | Lists; tight items drop their `<p>`; tasks are disabled, labelled checkboxes |
+| Images, with an optional size in pixels, `{width=640 height=480}` | `Image` with dimensions, or `unknownDimensions()` unless both are given |
+| Bullet and ordered lists, task lists `- [x]` | Lists; tight items drop their `<p>`; a task starts with a disabled, labelled checkbox |
 | Tables with `:---:` alignment | Native `<table>` with aligned cells in a keyboard-focusable scrolling box. Named headings use `th scope="col"`. Empty header cells use `td` to preserve alignment |
 | Fenced and indented code | `CodeBlock` with the fence's language, syntax-colored when `CodeBlock` knows it |
 | `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` | `Callout`; text after the marker becomes the title; alerts may nest |
@@ -76,7 +76,9 @@ Raw HTML passes through unchanged, which suits tables with merged cells or custo
 Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search.
 ```
 
-Raw HTML bypasses escaping and validation, so parse only Markdown you trust. It works anywhere, including inside headings, alerts, and footnotes.
+Raw HTML bypasses escaping and validation, so parse only Markdown you trust. It works in any block, including headings and footnotes. The title of an alert keeps only its text.
+
+The compiler does not read the ids in raw HTML, so a link such as `[Jump](#here)` to `<a id="here"></a>` reports `missing-fragment`. Link to a heading instead.
 
 ## Render fences with components
 
@@ -103,10 +105,18 @@ var plain =
 Markdown often links to other `.md` files. `withUrlResolver` rewrites every link and image URL before it is placed, so site link validation checks the final URL:
 
 ```java
-var markdown =
-    Markdown.of()
-        .withUrlResolver(url -> url.replaceFirst("\\.md(#|$)", "/$1"));
+static MarkdownPage parse(Path root, Path file) throws IOException {
+  var source = URI.create("/" + root.relativize(file));
+  return Markdown.of()
+      .withUrlResolver(url -> {
+        var target = source.resolve(url);
+        return target.isAbsolute() ? url : target.toString().replaceFirst("\\.md(?=#|$)", "/");
+      })
+      .parse(file);
+}
 ```
+
+The resolver receives the URL as written, so this method resolves it against the file that holds it. In `docs/guide.md`, `setup.md#install` becomes `/docs/setup/#install`. Links to other sites stay as they are.
 
 ## Typography
 
@@ -117,4 +127,4 @@ var markdown = Markdown.of().withHeadingPermalinks().withSmartPunctuation();
 ```
 
 - `withHeadingPermalinks()` calls `Heading.permalink()` on every heading from level 2 down, so each one ends with a link to its own anchor.
-- `withSmartPunctuation()` turns straight quotes into curly ones, `--` into an en dash, `---` into an em dash, and `...` into an ellipsis. Code spans, code blocks, and raw HTML keep the source text. Heading ids come from the source text, so `## Don't panic` keeps the id `dont-panic`.
+- `withSmartPunctuation()` turns straight quotes into curly ones, `--` into an en dash, `---` into an em dash, and `...` into an ellipsis. Code spans, code blocks, bare URLs, and raw code elements such as `<kbd>` keep the source text. Heading ids come from the source text, so `## Don't panic` keeps the id `dont-panic`.

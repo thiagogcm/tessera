@@ -103,12 +103,9 @@ public final class KeyedListDemo {
     }
 
     void choose(String key) {
-      root.update(
-              () -> {
-                choices++;
-                lastChoice = key + "@" + version;
-              })
-          .run();
+      choices++;
+      lastChoice = key + "@" + version;
+      root.invalidate();
     }
 
     void keydown(String key, KeyboardEvent event) {
@@ -124,7 +121,8 @@ public final class KeyedListDemo {
       var to = from + step;
       if (step != 0 && to >= 0 && to < keys.size()) {
         event.preventDefault();
-        root.update(() -> Collections.swap(keys, from, to)).run();
+        Collections.swap(keys, from, to);
+        root.invalidate();
       }
     }
   }

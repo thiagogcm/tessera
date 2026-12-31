@@ -3,23 +3,23 @@ package dev.nthings.tessera.cli.browser;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.ForcedColors;
 import com.microsoft.playwright.options.ReducedMotion;
+import com.microsoft.playwright.options.ServiceWorkerPolicy;
+import com.microsoft.playwright.options.WaitForSelectorState;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Action;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Preferences;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
 import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request;
 import dev.nthings.tessera.cli.publication.ProjectSources;
 import dev.nthings.tessera.cli.publication.Publications;
-import dev.nthings.tessera.cli.publication.SiteArchive;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.inspect.BrowserSource;
-import dev.nthings.tessera.publish.SitePreviewServer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,16 +37,6 @@ public final class BrowserJourney {
   private record Observation(
       int step, String action, Preferences preferences, Object focus, Object measurement) {}
 
-  private record Capture(
-      int step,
-      String publication,
-      String engine,
-      String engineVersion,
-      int width,
-      int height,
-      double density,
-      Preferences preferences) {}
-
   private record Report(
       Publications.Snapshot snapshot,
       String engine,
@@ -63,7 +53,7 @@ public final class BrowserJourney {
 
   private final Request.Journey request;
   private final JourneyPlan plan;
-  private final SiteArchive.Contents content;
+  private final Publications.Publication content;
   private final List<List<String>> review;
   private final List<Observation> steps = new ArrayList<>();
   private final JourneyNetwork network;
@@ -73,18 +63,18 @@ public final class BrowserJourney {
   private String problem = "Could not start the browser or open the local page.";
 
   private BrowserJourney(
-      String target,
+      Project project,
       Request.Journey request,
       JourneyPlan plan,
-      SiteArchive.Contents content,
+      Publications.Publication content,
       JourneyNetwork network) {
     this.network = network;
     this.request = request;
     this.plan = plan;
     this.content = content;
-    var command =
-        new ArrayList<>(
-            Reply.command(
+    review =
+        List.of(
+            project.command(
                 "journey",
                 request.route(),
                 "--snapshot",
@@ -92,18 +82,12 @@ public final class BrowserJourney {
                 "--engine",
                 request.engine(),
                 "--plan",
-                request.plan(),
-                "--project",
-                Path.of("").toAbsolutePath().toString()));
-    if (!target.isEmpty()) {
-      command.addAll(List.of("--target", target));
-    }
-    review = List.of(List.copyOf(command));
+                request.plan()));
   }
 
   private Report report() {
     return new Report(
-        new Publications.Snapshot(request.id(), Objects.requireNonNull(content.publication())),
+        content.snapshot(),
         request.engine(),
         engineVersion,
         plan.width(),
@@ -117,8 +101,7 @@ public final class BrowserJourney {
         network.observations());
   }
 
-  public static Reply run(String target, Request.Journey request) {
-    var root = Path.of("").toAbsolutePath();
+  public static Reply run(Project project, Request.Journey request) {
     JourneyPlan plan;
     PageAddress address;
     try {
@@ -138,11 +121,11 @@ public final class BrowserJourney {
     } catch (IllegalArgumentException invalid) {
       return Reply.usage("Choose a valid local route.");
     }
-    SiteArchive.Contents content;
+    Publications.Publication content;
     try {
-      content = Publications.load(root, target, request.id(), "");
+      content = Publications.load(project, request.id(), "");
     } catch (IOException | RuntimeException missing) {
-      return Publications.unavailable(root, target, request.id());
+      return Publications.unavailable(project, request.id());
     }
     if (!content.site().pages().containsKey(address.routePath())) {
       return Reply.fail(
@@ -157,7 +140,7 @@ public final class BrowserJourney {
     } catch (IllegalArgumentException invalid) {
       return Reply.usage(invalid.getMessage());
     }
-    var journey = new BrowserJourney(target, request, plan, content, network);
+    var journey = new BrowserJourney(project, request, plan, content, network);
     if (!request.run()) {
       var report = journey.report();
       return Reply.ok(
@@ -177,91 +160,98 @@ public final class BrowserJourney {
         new Browser.NewPageOptions()
             .setViewportSize(plan.width(), plan.height())
             .setDeviceScaleFactor(plan.density())
-            .setServiceWorkers(com.microsoft.playwright.options.ServiceWorkerPolicy.BLOCK);
-    try (var playwright =
-            Playwright.create(
-                new Playwright.CreateOptions()
-                    .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
-        var browser =
-            (request.engine().equals("chromium") ? playwright.chromium() : playwright.firefox())
-                .launch();
-        var server = SitePreviewServer.start(content.site(), 0);
-        var page = browser.newPage(options)) {
-      engineVersion = browser.version();
-      if (!request.screenshots().isEmpty()) {
-        problem = "Choose a new screenshot directory with an existing parent.";
-        Files.createDirectory(Path.of(request.screenshots()));
-      }
-      page.setDefaultTimeout(plan.timeoutMs());
-      var origin = server.baseUrl();
-      network.observe(page, origin);
-      emulate(page, plan.preferences());
-      // Leading failures are armed before navigation, including load-activated images.
-      while (index < plan.steps().size() && plan.steps().get(index).action() == Action.FAIL_ONCE) {
-        var step = plan.steps().get(index++);
-        network.arm(step);
-        steps.add(new Observation(index, step.action().id, step.preferences(), Map.of(), Map.of()));
-      }
-      problem = "The starting document did not load.";
-      var response = page.navigate(origin + route);
-      if (response == null || !response.ok()) {
+            .setServiceWorkers(ServiceWorkerPolicy.BLOCK);
+    try (var local = LocalBrowser.open(request.engine(), content.site());
+        var page = local.browser().newPage(options)) {
+      engineVersion = local.browser().version();
+      // Report a failed step while the page is open. Its transfer sizes are gone after closing.
+      try {
+        return play(local, page, route);
+      } catch (IOException | PlaywrightException | IllegalStateException failure) {
         return failure();
       }
-      while (index < plan.steps().size()) {
-        var step = plan.steps().get(index++);
-        problem =
-            "The "
-                + step.action().id
-                + " action failed or timed out. Check its target and readiness.";
-        network.begin(index);
-        var measurement = perform(page, step);
-        var focus = page.evaluate("() => (" + STATE + ")(document.activeElement || document.body)");
-        steps.add(
-            new Observation(
-                index,
-                step.action().id,
-                step.preferences(),
-                Objects.requireNonNull(focus),
-                measurement));
-        if (measurement instanceof JourneyCheckpoint.Comparison comparison
-            && comparison.equal().containsValue(false)) {
-          problem = comparison.describeFailure();
-          return failure();
-        }
-      }
-      if (network.unusedFailure()) {
-        problem = "A simulated failure was never requested.";
-        return failure();
-      }
-      var report = report();
-      var text = new StringBuilder(report.snapshot().describe());
-      text.append("\n")
-          .append(report.engine())
-          .append(" ")
-          .append(engineVersion)
-          .append(" ")
-          .append(plan.width())
-          .append("x")
-          .append(plan.height())
-          .append(" @")
-          .append(plan.density());
-      for (var step : steps) {
-        text.append("\n")
-            .append(step.step())
-            .append(" ")
-            .append(step.action())
-            .append(" focus ")
-            .append(step.focus())
-            .append(" ")
-            .append(step.measurement());
-      }
-      for (var resource : report.network()) {
-        text.append("\n").append(resource);
-      }
-      return Reply.ok(ProjectSources.describe(report, content.paths()), text.toString());
-    } catch (IOException | PlaywrightException | IllegalStateException failure) {
+    } catch (Refusal refusal) {
+      return refusal.reply();
+    } catch (PlaywrightException failure) {
       return failure();
     }
+  }
+
+  private Reply play(LocalBrowser local, Page page, String route) throws IOException {
+    if (!request.screenshots().isEmpty()) {
+      problem = "Choose a new screenshot directory with an existing parent.";
+      Files.createDirectory(Path.of(request.screenshots()));
+    }
+    page.setDefaultTimeout(plan.timeoutMs());
+    network.observe(page, local);
+    emulate(page, plan.preferences());
+    // Leading failures are armed before navigation, including load-activated images.
+    while (index < plan.steps().size() && plan.steps().get(index).action() == Action.FAIL_ONCE) {
+      var step = plan.steps().get(index++);
+      network.arm(step);
+      steps.add(new Observation(index, step.action().id, step.preferences(), Map.of(), Map.of()));
+    }
+    problem = "The starting document did not load.";
+    var response = page.navigate(local.origin() + route);
+    if (response == null || !response.ok()) {
+      return failure();
+    }
+    while (index < plan.steps().size()) {
+      var step = plan.steps().get(index++);
+      problem =
+          "The "
+              + step.action().id
+              + " action failed or timed out. Check its target and readiness.";
+      network.begin(index);
+      var measurement = perform(page, step);
+      var focus = page.evaluate("() => (" + STATE + ")(document.activeElement || document.body)");
+      steps.add(
+          new Observation(
+              index,
+              step.action().id,
+              step.preferences(),
+              Objects.requireNonNull(focus),
+              measurement));
+      if (measurement instanceof JourneyCheckpoint.Comparison comparison
+          && comparison.equal().containsValue(false)) {
+        problem = comparison.describeFailure();
+        return failure();
+      }
+    }
+    if (network.unusedFailure()) {
+      problem = "A simulated failure was never requested.";
+      return failure();
+    }
+    var report = report();
+    return Reply.ok(ProjectSources.describe(report, content.paths()), describe(report));
+  }
+
+  private static String describe(Report report) {
+    var text = new StringBuilder(report.snapshot().describe());
+    text.append("\n")
+        .append(report.engine())
+        .append(" ")
+        .append(report.engineVersion())
+        .append(" ")
+        .append(report.width())
+        .append("x")
+        .append(report.height())
+        .append(" @")
+        .append(report.density());
+    for (var step : report.steps()) {
+      text.append("\n")
+          .append(step.step())
+          .append(" ")
+          .append(step.action())
+          .append(" focus ")
+          .append(step.focus())
+          .append(" ")
+          .append(step.measurement());
+    }
+    for (var resource : report.network()) {
+      text.append("\n").append(resource);
+    }
+    return text.toString();
   }
 
   private Reply failure() {
@@ -305,11 +295,7 @@ public final class BrowserJourney {
 
   private Locator unique(Page page, String selector) {
     var locator = page.locator("css=" + selector);
-    locator
-        .first()
-        .waitFor(
-            new Locator.WaitForOptions()
-                .setState(com.microsoft.playwright.options.WaitForSelectorState.ATTACHED));
+    locator.first().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
     var count = locator.count();
     if (count != 1) {
       problem = "The selector matched " + count + " elements. Narrow it to one control.";
@@ -318,94 +304,99 @@ public final class BrowserJourney {
     return locator;
   }
 
+  private Locator target(Page page, Step step) {
+    return unique(page, step.get("selector"));
+  }
+
   private Object perform(Page page, Step step) throws IOException {
-    switch (step.action()) {
-      case PRESS -> page.keyboard().press(step.get("key"));
+    return switch (step.action()) {
+      case FOCUS -> done(target(page, step)::focus);
+      case PRESS -> done(() -> page.keyboard().press(step.get("key")));
+      case ACTIVATE -> done(target(page, step)::click);
+      case FILL -> done(() -> target(page, step).fill(step.get("value")));
+      case SELECT -> done(() -> target(page, step).selectOption(step.get("value")));
+      case DRAG -> done(() -> target(page, step).dragTo(unique(page, step.get("to"))));
       case RELOAD -> {
         var response = page.reload();
         if (response == null || !response.ok()) {
           throw new IllegalStateException("Reload failed");
         }
+        yield Map.of();
       }
-      case FAIL_ONCE -> network.arm(step);
-      case PREFERENCES -> emulate(page, step.preferences());
-      case WAIT_REQUEST -> network.await(page, step);
-      default -> {
-        var target = unique(page, step.get("selector"));
-        switch (step.action()) {
-          case ACTIVATE -> target.click();
-          case FOCUS -> target.focus();
-          case FILL -> target.fill(step.get("value"));
-          case SELECT -> target.selectOption(step.get("value"));
-          case DRAG -> target.dragTo(unique(page, step.get("to")));
-          case WAIT_VISIBLE -> target.waitFor();
-          case WAIT_ENABLED ->
-              page.waitForCondition(() -> target.isVisible() && target.isEnabled());
-          case WAIT_TEXT ->
-              page.waitForCondition(() -> target.innerText().contains(step.get("text")));
-          case WAIT_STATE -> page.waitForCondition(() -> matches(target, step));
-          case WAIT_ACCESSIBLE -> {
-            AccessibilityReport.waitFor(target, step.get("role"), step.get("name"));
-            return Map.of("accessible", true);
-          }
-          case WAIT_DECODED -> {
-            problem = "The image did not decode. Check its source and reveal lazy images first.";
-            return target.evaluate(
-                """
-                (e, timeout) => new Promise((resolve, reject) => {
-                  if (!(e instanceof HTMLImageElement)) return reject();
-                  const timer = setTimeout(reject, timeout);
-                  e.decode().then(() => resolve({
-                    decoded: true, naturalWidth: e.naturalWidth, naturalHeight: e.naturalHeight
-                  }), reject).finally(() => clearTimeout(timer));
-                })
-                """,
-                plan.timeoutMs());
-          }
-          case REVEAL -> target.scrollIntoViewIfNeeded();
-          case CHECKPOINT -> {
-            problem =
-                "The checkpoint could not read all requested properties. Check the control type.";
-            var checkpoint = JourneyCheckpoint.read(index, target, step.properties());
-            checkpoints.put(step.get("name"), checkpoint);
-            return Map.of("properties", step.properties());
-          }
-          case COMPARE -> {
-            return checkpoints.get(step.get("name")).compare(target, step.properties());
-          }
-          case MEASURE -> {
-            target.waitFor();
-            var result = new LinkedHashMap<String, Object>();
-            result.put(
-                "capture",
-                new Capture(
-                    index,
-                    request.id(),
-                    request.engine(),
-                    engineVersion,
-                    plan.width(),
-                    plan.height(),
-                    plan.density(),
-                    step.preferences()));
-            result.put("control", target.evaluate(STATE));
-            LayoutReport.viewport(target, plan.timeoutMs())
-                .forEach((key, value) -> result.put(key.toString(), value));
-            result.put("origin", origin(target));
-            if (!request.screenshots().isEmpty()) {
-              String name = "step-" + index + ".png";
-              Files.write(
-                  Path.of(request.screenshots()).resolve(name),
-                  page.screenshot(),
-                  StandardOpenOption.CREATE_NEW);
-              result.put("screenshot", name);
-            }
-            return result;
-          }
-          default -> throw new IllegalStateException("Unsupported action");
-        }
+      case WAIT_VISIBLE -> done(target(page, step)::waitFor);
+      case WAIT_ACCESSIBLE -> {
+        AccessibilityReport.waitFor(target(page, step), step.get("role"), step.get("name"));
+        yield Map.of("accessible", true);
       }
-    }
+      case WAIT_DECODED -> decode(target(page, step));
+      case WAIT_ENABLED -> {
+        var target = target(page, step);
+        page.waitForCondition(() -> target.isVisible() && target.isEnabled());
+        yield Map.of();
+      }
+      case WAIT_TEXT -> {
+        var target = target(page, step);
+        page.waitForCondition(() -> target.innerText().contains(step.get("text")));
+        yield Map.of();
+      }
+      case WAIT_STATE -> {
+        var target = target(page, step);
+        page.waitForCondition(() -> matches(target, step));
+        yield Map.of();
+      }
+      case WAIT_REQUEST -> done(() -> network.await(page, step));
+      case FAIL_ONCE -> done(() -> network.arm(step));
+      case PREFERENCES -> done(() -> emulate(page, step.preferences()));
+      case REVEAL -> done(target(page, step)::scrollIntoViewIfNeeded);
+      case MEASURE -> measure(page, target(page, step));
+      case CHECKPOINT -> {
+        var target = target(page, step);
+        problem = "The checkpoint could not read all requested properties. Check the control type.";
+        checkpoints.put(step.get("name"), JourneyCheckpoint.read(index, target, step.properties()));
+        yield Map.of("properties", step.properties());
+      }
+      case COMPARE ->
+          checkpoints.get(step.get("name")).compare(target(page, step), step.properties());
+    };
+  }
+
+  /// Runs an action that has nothing to measure.
+  private static Object done(Runnable action) {
+    action.run();
     return Map.of();
+  }
+
+  private Object decode(Locator target) {
+    problem = "The image did not decode. Check its source and reveal lazy images first.";
+    return target.evaluate(
+        """
+        (e, timeout) => new Promise((resolve, reject) => {
+          if (!(e instanceof HTMLImageElement)) return reject();
+          const timer = setTimeout(reject, timeout);
+          e.decode().then(() => resolve({
+            decoded: true, naturalWidth: e.naturalWidth, naturalHeight: e.naturalHeight
+          }), reject).finally(() => clearTimeout(timer));
+        })
+        """,
+        plan.timeoutMs());
+  }
+
+  private Object measure(Page page, Locator target) throws IOException {
+    target.waitFor();
+    var result = new LinkedHashMap<String, Object>();
+    result.put("control", target.evaluate(STATE));
+    LayoutReport.viewport(target, plan.timeoutMs())
+        .forEach((key, value) -> result.put(key.toString(), value));
+    result.put("origin", origin(target));
+    if (!request.screenshots().isEmpty()) {
+      String name = "step-" + index + ".png";
+      Files.write(
+          Path.of(request.screenshots()).resolve(name),
+          page.screenshot(),
+          StandardOpenOption.CREATE_NEW);
+      result.put("screenshot", name);
+    }
+    return result;
   }
 
   private boolean matches(Locator target, Step step) {

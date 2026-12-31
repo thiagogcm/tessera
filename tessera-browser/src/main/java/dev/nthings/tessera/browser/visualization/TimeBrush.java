@@ -6,34 +6,25 @@ import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Events;
 import dev.nthings.tessera.browser.KeyboardEvent;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.PointerEvent;
 import dev.nthings.tessera.browser.SvgPoint;
 import dev.nthings.tessera.browser.WheelEvent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
-import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.CustomProperty;
-import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.TouchAction;
 import dev.nthings.tessera.visualization.Interval;
 import dev.nthings.tessera.visualization.IntervalPlot;
-import dev.nthings.tessera.visualization.SeriesChart;
-import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeNavigation;
 import dev.nthings.tessera.visualization.TimeViewport;
 import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.Optional;
 import java.util.function.BiConsumer;
-import java.util.function.LongFunction;
 import org.jspecify.annotations.Nullable;
 
 /// Horizontal range selection on a full-domain overview. Keep one instance per stable host and key
@@ -50,6 +41,7 @@ public final class TimeBrush {
   private final ElementRef preview;
   private final double svgWidth;
   private final BiConsumer<BrowserServices, SvgPoint> pick;
+  private final WheelZoom zoom = new WheelZoom();
   private @Nullable Drag drag;
 
   private record Drag(
@@ -57,7 +49,7 @@ public final class TimeBrush {
       double x,
       double y,
       long start,
-      TimeWindow domain,
+      TimeViewport view,
       BrowserServices.PreviewFrame frame,
       BrowserElement.Held target,
       BrowserElement.@Nullable Held overlay) {
@@ -127,63 +119,6 @@ public final class TimeBrush {
         .inlineSize(CssLength.pct(100).times(CssNumber.property(WIDTH)));
   }
 
-  /// Show the full series with the current interval outlined and a translucent drag preview. Keep
-  /// the chart prepared from [dev.nthings.tessera.visualization.SeriesView#overview], and render
-  /// all linked details from its visible slice. For custom layers use [#bind] directly.
-  public LiveContent overview(
-      BrowserRoot root,
-      SeriesChart<?> chart,
-      SeriesView<?> view,
-      CssColor accent,
-      LongFunction<String> format) {
-    var plot = chart.plot();
-    var viewport = view.viewport();
-    if (Double.compare(svgWidth, plot.width()) != 0 || !plot.window().equals(viewport.domain())) {
-      throw new IllegalArgumentException("Use the full time domain and the brush's SVG width");
-    }
-    var selection =
-        plot.range(viewport.window())
-            .orElseThrow()
-            .fill(accent)
-            .attr("fill-opacity", ".18")
-            .stroke(accent)
-            .strokeWidth(CssLength.px(2))
-            .nonScalingStroke();
-    var range = ElementRef.anonymous();
-    var window = viewport.window();
-    var summary = "Selected " + format.apply(window.start()) + " to " + format.apply(window.end());
-    // Keep the polite region mounted before the first key press. A moving live window updates
-    // only the ordinary text, so every refresh need not interrupt a reader.
-    var label =
-        Elements.div(
-                Elements.span(view.following() ? summary : ""),
-                Elements.span(view.following() ? "" : summary).role(Role.STATUS))
-            .id(range)
-            .tabularNums();
-    return Live.compose(at ->
-        Elements.div(
-            label,
-            chart.layout(
-                Optional.empty(),
-                svg -> {
-                  var keys = ElementRef.anonymous();
-                  svg.ariaDescribedBy(range, keys)
-                      .cursor(Cursor.GRAB)
-                      .on(
-                          State.FOCUS_VISIBLE,
-                          s -> s.outline(Border.solid(CssLength.px(2), accent)))
-                      .child(selection);
-                  return Elements.div(
-                          Elements.span(
-                                  "Use arrows to pan, plus and minus to zoom, Home to reset and Escape to cancel a drag.")
-                              .id(keys)
-                              .visuallyHidden(),
-                          at.place(bind(root, svg, view)),
-                          overlay().bg(accent).opacity(.3))
-                      .relative();
-                })));
-  }
-
   /// Installs pointer capture, cancellation and navigation. Changes and taps invalidate the root. A
   /// move only updates the CSS preview. Arrow keys pan, +/- zoom, Home resets. Alt+wheel zooms
   /// toward the cursor. Other wheel events and pinch gestures retain their browser defaults.
@@ -195,7 +130,7 @@ public final class TimeBrush {
       element.attr("dir", "ltr").styles(PREVIEW);
     }
     return LiveElement.of(element)
-        .on(Events.POINTERDOWN, e -> begin(root, e, navigation.viewport().domain()))
+        .on(Events.POINTERDOWN, e -> begin(root, e, navigation.viewport()))
         .on(Events.POINTERMOVE, e -> move(services, e))
         .on(Events.POINTERUP, e -> finish(root, e, navigation))
         .on(Events.POINTERCANCEL, e -> cancel(e.pointerId()))
@@ -206,7 +141,7 @@ public final class TimeBrush {
         .child(Live.effect("time-brush", owner -> owner.onDispose(this::cancel)));
   }
 
-  private void begin(BrowserRoot root, PointerEvent e, TimeWindow domain) {
+  private void begin(BrowserRoot root, PointerEvent e, TimeViewport view) {
     if (drag != null || !e.isPrimary() || e.button() != 0) {
       return;
     }
@@ -226,8 +161,8 @@ public final class TimeBrush {
             id,
             e.clientX(),
             e.clientY(),
-            time(domain, at.orElseThrow()),
-            domain,
+            time(view, at.orElseThrow()),
+            view,
             services.previewFrame(),
             target,
             overlay);
@@ -249,11 +184,12 @@ public final class TimeBrush {
         .submit(() ->
             point(services, x, y)
                 .ifPresent(p -> {
-                  var domain = active.domain();
-                  double start = domain.fraction(active.start());
-                  double end = domain.fraction(time(domain, p));
-                  overlay.previewNumber(START, Math.min(start, end));
-                  overlay.previewNumber(WIDTH, Math.abs(end - start));
+                  // Show the range that releasing here would commit.
+                  var view = active.view();
+                  var mark =
+                      view.selection(active.start(), time(view, p)).flatMap(view.domain()::clip);
+                  overlay.previewNumber(START, mark.map(TimeWindow.Mark::offset).orElse(0.0));
+                  overlay.previewNumber(WIDTH, mark.map(TimeWindow.Mark::length).orElse(0.0));
                 }));
   }
 
@@ -265,7 +201,7 @@ public final class TimeBrush {
     var at = point(root.services(), e.clientX(), e.clientY());
     cancel();
     var view = navigation.viewport();
-    if (at.isEmpty() || !active.domain().equals(view.domain())) {
+    if (at.isEmpty() || !active.view().sameGrid(view)) {
       return;
     }
     var p = at.orElseThrow();
@@ -275,7 +211,7 @@ public final class TimeBrush {
       }
       return;
     }
-    var next = view.brush(active.start(), time(view.domain(), p));
+    var next = view.brush(active.start(), time(view, p));
     commit(root, navigation, next);
   }
 
@@ -289,8 +225,8 @@ public final class TimeBrush {
         : Optional.empty();
   }
 
-  private long time(TimeWindow domain, SvgPoint point) {
-    return domain.timeAt(svgWidth > 0 ? point.x() / svgWidth : point.x());
+  private long time(TimeViewport view, SvgPoint point) {
+    return view.domain().timeAt(svgWidth > 0 ? point.x() / svgWidth : point.x());
   }
 
   private void cancel(int id) {
@@ -344,16 +280,15 @@ public final class TimeBrush {
     }
     e.preventDefault();
     var view = navigation.viewport();
-    var anchor = view.window().fraction(time(view.domain(), at.orElseThrow()));
-    var delta =
+    double turn =
         e.deltaY()
             * switch (e.deltaMode()) {
               case PIXEL -> .002;
               case LINE -> .04;
               case PAGE -> .5;
             };
-    var next = view.zoom(Math.pow(2, -Math.clamp(delta, -1, 1)), anchor);
-    commit(root, navigation, next);
+    long time = time(view, at.orElseThrow());
+    commit(root, navigation, zoom.turn(view, Math.clamp(turn, -1, 1), time));
   }
 
   private static void commit(BrowserRoot root, TimeNavigation navigation, TimeViewport next) {

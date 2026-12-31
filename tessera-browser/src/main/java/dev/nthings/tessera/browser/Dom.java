@@ -1,5 +1,6 @@
 package dev.nthings.tessera.browser;
 
+import dev.nthings.tessera.core.TagName;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.graalvm.webimage.api.JS;
@@ -47,18 +48,25 @@ final class Dom {
           """)
   static native JSObject host(String id);
 
+  /// Creates a detached element in the namespace of `tag`, so SVG children get SVG behavior.
+  /// Strings are costly to pass, so an HTML element does not name its namespace.
+  static JSObject element(TagName tag) {
+    return tag.namespace() == TagName.Namespace.HTML
+        ? element(tag.tagName())
+        : element(tag.namespace().uri(), tag.tagName());
+  }
+
   @JS.Coerce
   @JS(
       args = {"tag"},
       value = "return document.createElement(tag);")
-  static native JSObject element(String tag);
+  private static native JSObject element(String tag);
 
-  /// Creates an element named `tag` in the namespace `uri`, so SVG children get SVG behavior.
   @JS.Coerce
   @JS(
       args = {"uri", "tag"},
       value = "return document.createElementNS(uri, tag);")
-  static native JSObject element(String uri, String tag);
+  private static native JSObject element(String uri, String tag);
 
   @JS.Coerce
   @JS(
@@ -515,16 +523,8 @@ final class Dom {
       value = "location.hash=encodeURIComponent(node.id);")
   static native void goToFragment(JSObject node);
 
-  @JS.Coerce
-  @JS(
-      args = {"changed"},
-      value =
-          """
-          const listener=()=>changed();
-          window.addEventListener('hashchange', listener);
-          return ()=>window.removeEventListener('hashchange',listener);
-          """)
-  static native JSObject listenFragment(Runnable changed);
+  @JS("return window;")
+  static native JSObject window();
 
   // The entry we leave owns the return link. A fragment alone cannot distinguish two
   // visits or different links to the same task. Do not keep detached controls alive.
@@ -603,14 +603,17 @@ final class Dom {
       value = "if (node.checked !== checked) node.checked = checked;")
   static native void checked(JSObject node, boolean checked);
 
-  /// The form state of `node` while `event` is dispatched, read in one call and decoded by
+  /// The form state of the current target of `event`, read in one call and decoded by
   /// [ControlCodec#state]: the checked and composing flags as `0` or `1`, then the value and each
-  /// selected option's value (a select's options only), each as `<length>:<text>`.
+  /// selected option's value (a select's options only), each as `<length>:<text>`. `null` when the
+  /// target is not a form control or the dispatch has ended.
   @JS.Coerce
   @JS(
-      args = {"node", "event"},
+      args = {"event"},
       value =
           """
+          const node = event.currentTarget;
+          if (!['input', 'textarea', 'select'].includes(node?.localName)) return null;
           const text = value => value.length + ':' + value;
           let state = (node.checked === true ? '1' : '0') + (event.isComposing === true ? '1' : '0');
           state += text(String(node.value));
@@ -619,7 +622,7 @@ final class Dom {
           }
           return state;
           """)
-  static native String controlState(JSObject node, JSObject event);
+  static native @Nullable String controlState(JSObject event);
 
   /// Selects exactly the options of a multiple select whose values are in `values`, encoded by
   /// [ControlCodec#values], changing only options whose state differs.

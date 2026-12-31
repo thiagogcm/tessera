@@ -39,9 +39,10 @@ public sealed interface ViewNode<M>
     return new Group<>(null, FragmentElement.class, location, children);
   }
 
-  /// An expanded element. Only expansion builds one, handing over collections it no longer touches,
-  /// so linking reuses them without copying. `references` are the attributes that name other
-  /// elements, `initial` the authored defaults of a control, and `companion` its tooltip, if any.
+  /// An expanded element. Only expansion builds one, handing over collections it no longer touches.
+  /// `attributes` stays writable: a scope marks its host there and linking, which happens once,
+  /// adds the resolved `references`. `references` are the attributes that name other elements,
+  /// `initial` the authored defaults of a control, and `companion` its tooltip, if any.
   record Tag<M>(
       TagName tag,
       Location location,
@@ -54,24 +55,10 @@ public sealed interface ViewNode<M>
       @Nullable Tag<M> companion)
       implements ViewNode<M> {
     public Tag {
-      attributes = attributes.isEmpty() ? Map.of() : Collections.unmodifiableMap(attributes);
       references = references.isEmpty() ? Map.of() : Collections.unmodifiableMap(references);
       children = Collections.unmodifiableList(children);
       liveProperties =
           liveProperties.isEmpty() ? Map.of() : Collections.unmodifiableMap(liveProperties);
-    }
-
-    Tag<M> withAttributes(Map<String, String> attributes) {
-      return new Tag<>(
-          tag,
-          location,
-          payload,
-          attributes,
-          references,
-          children,
-          liveProperties,
-          initial,
-          companion);
     }
   }
 

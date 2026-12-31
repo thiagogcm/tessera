@@ -43,6 +43,10 @@ class ModuleReferencesTest {
         argumentSet("other uses of import.meta", "if (import.meta.env) f()", List.of()),
         argumentSet("a method named import", "loader.import('./a.js'); a?.import(b)", List.of()),
         argumentSet(
+            "a declared method named import",
+            "x = { import(name) { return import(name); } }; class A { async import() {} }",
+            List.of("COMPUTED ")),
+        argumentSet(
             "comments, strings and templates",
             "// import './a.js'\n/* import './b.js' */ `import './c.js'`; \"import './d.js'\"",
             List.of()),

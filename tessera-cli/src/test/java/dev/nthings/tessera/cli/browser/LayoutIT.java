@@ -1,55 +1,32 @@
 package dev.nthings.tessera.cli.browser;
 
+import static dev.nthings.tessera.cli.browser.Inspections.*;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.px;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.LIST;
 
-import com.google.gson.JsonParser;
-import dev.nthings.tessera.cli.protocol.Request;
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.Inspector;
+import dev.nthings.tessera.cli.protocol.Request.Inspection;
+import dev.nthings.tessera.cli.protocol.Request.Measure;
 import dev.nthings.tessera.css.Overflow;
+import dev.nthings.tessera.css.WritingMode;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteRoute;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class LayoutIT {
   @ParameterizedTest
   @ValueSource(strings = {"chromium", "firefox"})
   void positionalProbesStayAtTheirOwnWidthWhenCardsReorder(String engine) {
-    var snapshot =
-        Inspector.of(Compiler.forSite())
-            .route(
-                () -> {
-                  DocumentComponent report =
-                      context -> {
-                        context.contributeScript(
-                            PageScript.of(
-                                "cards",
-                                """
-                                const row = document.querySelector("main");
-                                if (matchMedia("(min-width: 900px)").matches) row.append(row.firstElementChild);
-                                row.dataset.ready = "true";
-                                """));
-                        return main(
-                            section().text("Orders").inlineSize(px(210)),
-                            section().text("Revenue").inlineSize(px(280)),
-                            section().text("Forecast").ariaLabel("Forecast"));
-                      };
-                  return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Dashboard", report)));
-                },
-                "/")
-            .orElseThrow();
     var request =
-        new Request.Measure(
+        new Measure(
             "/",
             "section",
-            Request.Inspection.LAYOUT,
+            Inspection.LAYOUT,
             "",
             List.of(390, 1440),
             engine,
@@ -58,8 +35,26 @@ class LayoutIT {
             "",
             List.of());
     var reply =
-        BrowserInspection.inspect(
-            request, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
+        inspect(
+            request,
+            () -> {
+              DocumentComponent report =
+                  context -> {
+                    context.contributeScript(
+                        PageScript.of(
+                            "cards",
+                            """
+                            const row = document.querySelector("main");
+                            if (matchMedia("(min-width: 900px)").matches) row.append(row.firstElementChild);
+                            row.dataset.ready = "true";
+                            """));
+                    return main(
+                        section().text("Orders").inlineSize(px(210)),
+                        section().text("Revenue").inlineSize(px(280)),
+                        section().text("Forecast").ariaLabel("Forecast"));
+                  };
+              return PageDocument.of("Dashboard", report);
+            });
     assertThat(reply.exit()).as(reply.text()).isZero();
     assertThat(reply.next())
         .anySatisfy(command ->
@@ -84,42 +79,19 @@ class LayoutIT {
   @ParameterizedTest
   @ValueSource(strings = {"chromium", "firefox"})
   void wideTimelineScrollsInsideItsPanelOnPhones(String engine) {
-    var snapshot =
-        Inspector.of(Compiler.forSite())
-            .route(
-                () -> {
-                  var timeline =
-                      section(div("Recorded minute").inlineSize(px(720)))
-                          .ariaLabel("Timeline")
-                          .overflowX(Overflow.AUTO);
-                  return SiteDefinition.of(
-                      SiteRoute.of("/", PageDocument.of("Traffic", main(timeline))));
-                },
-                "/")
-            .orElseThrow();
-    var measure =
-        new Request.Measure(
-            "/",
-            "section",
-            Request.Inspection.LAYOUT,
-            "",
-            List.of(390, 1024),
-            engine,
-            "rest",
-            "",
-            "",
-            List.of());
     var reply =
-        BrowserInspection.inspect(
-            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
-    assertThat(reply.exit()).as(reply.text()).isZero();
-    var views =
-        JsonParser.parseString(reply.json())
-            .getAsJsonObject()
-            .getAsJsonObject("data")
-            .getAsJsonArray("viewports");
-    var phone = views.get(0).getAsJsonObject().getAsJsonObject("report");
-    var panel = phone.getAsJsonArray("boxes").get(0).getAsJsonObject();
+        inspect(
+            measure(engine, Inspection.LAYOUT, "section", 390, 1024),
+            () -> {
+              var timeline =
+                  section(div("Recorded minute").inlineSize(px(720)))
+                      .ariaLabel("Timeline")
+                      .overflowX(Overflow.AUTO);
+              return PageDocument.of("Traffic", main(timeline));
+            });
+    var views = viewports(reply);
+    var phone = views.get(0).getAsJsonObject("report");
+    var panel = objects(phone, "boxes").getFirst();
     assertThat(phone.get("pageOverflowX").getAsInt()).isZero();
     assertThat(panel.get("overflowX").getAsInt()).isPositive();
     assertThat(panel.get("width").getAsDouble()).isBetween(300d, 390d);
@@ -130,55 +102,49 @@ class LayoutIT {
                 .get("file")
                 .getAsString())
         .isEqualTo("LayoutIT.java");
-    var desktop = views.get(1).getAsJsonObject().getAsJsonObject("report");
-    assertThat(desktop.getAsJsonArray("boxes").get(0).getAsJsonObject().get("overflowX").getAsInt())
-        .isZero();
+    var desktop = views.get(1).getAsJsonObject("report");
+    assertThat(objects(desktop, "boxes").getFirst().get("overflowX").getAsInt()).isZero();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "chromium,h1,width,inline-size",
+    "chromium,h1,height,block-size",
+    "chromium,p,width,block-size",
+    "firefox,p,height,inline-size"
+  })
+  void followsAPhysicalSizeWithItsLogicalSize(
+      String engine, String selector, String property, String logical) {
+    var reply =
+        inspect(
+            property(engine, selector, property),
+            () ->
+                PageDocument.of(
+                    "Service",
+                    main(h1("Latency"), p("Traffic").writingMode(WritingMode.VERTICAL_RL))));
+    assertThat(reply.next())
+        .singleElement()
+        .asInstanceOf(LIST)
+        .containsSequence("--property", logical);
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"chromium", "firefox"})
   void detectsAMisalignedLeftEdgeWithoutTreatingCollapsedContentAsABlockAtZero(String engine) {
-    var snapshot =
-        Inspector.of(Compiler.forSite())
-            .route(
-                () -> {
-                  var panels =
-                      main(
-                          section().text("Latency"),
-                          section().text("Traffic").ms(px(12.5)),
-                          section().text("Legend").hidden());
-                  return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Service", panels)));
-                },
-                "/")
-            .orElseThrow();
-    var measure =
-        new Request.Measure(
-            "/",
-            "section",
-            Request.Inspection.LAYOUT,
-            "",
-            List.of(390),
-            engine,
-            "rest",
-            "",
-            "",
-            List.of());
-    var reply =
-        BrowserInspection.inspect(
-            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
-    assertThat(reply.exit()).as(reply.text()).isZero();
     var report =
-        JsonParser.parseString(reply.json())
-            .getAsJsonObject()
-            .getAsJsonObject("data")
-            .getAsJsonArray("viewports")
-            .get(0)
-            .getAsJsonObject()
-            .getAsJsonObject("report");
+        report(
+            inspect(
+                measure(engine, Inspection.LAYOUT, "section", 390),
+                () ->
+                    PageDocument.of(
+                        "Service",
+                        main(
+                            section().text("Latency"),
+                            section().text("Traffic").ms(px(12.5)),
+                            section().text("Legend").hidden()))));
     var edges = report.getAsJsonObject("edgeSpread");
     assertThat(edges.get("left").getAsDouble()).isEqualTo(12.5);
     assertThat(edges.get("right").getAsDouble()).isZero();
-    assertThat(report.getAsJsonArray("boxes").get(2).getAsJsonObject().get("hasBox").getAsBoolean())
-        .isFalse();
+    assertThat(objects(report, "boxes").get(2).get("hasBox").getAsBoolean()).isFalse();
   }
 }

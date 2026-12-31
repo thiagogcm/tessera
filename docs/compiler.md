@@ -1,6 +1,6 @@
 # Compiler internals
 
-The static compiler in `tessera-compiler` separates page preparation from HTML emission so multi-page sites can validate every route, resolve cross-page links, and merge one deterministic stylesheet before writing output. It shares expansion, linking, validation, and CSS collection with the [browser runtime](browser-internals.md).
+The static compiler in `tessera-compiler` separates page preparation from HTML emission so multi-page sites can validate every route, resolve cross-page links, and merge styles in a fixed order before writing output. It shares expansion, linking, validation, and CSS collection with the [browser runtime](browser-internals.md).
 
 See [Architecture](architecture.md) for package boundaries and [Sites](sites.md) for public compilation inputs and outputs.
 
@@ -14,7 +14,7 @@ sequenceDiagram
     accDescr: PageCompiler delegates layout to DocumentPass, which invokes shared ViewExpansion and ReferenceLinker, then runs ViewValidation before creating a PreparedPage.
     participant Page as PageCompiler
     participant Doc as DocumentPass
-    participant Expand as ViewExpansion
+    participant Expand as ViewExpansion (its base class)
     participant Link as ReferenceLinker
     participant Validate as ViewValidation
     participant Prepared as PreparedPage
@@ -36,13 +36,13 @@ sequenceDiagram
 
 | Collaborator | Responsibility |
 | --- | --- |
-| `DocumentPass` | Orders deferred priorities, resolves late callbacks, collects scripts and bundles, expands document-end sections and head contributions, and resolves outline heading refs |
-| `DocumentExpansion` | Lowers the placements only documents have (raw HTML, deferred and late content, Wasm mounts), collects outline headings, registers `BundlePublication` entries, and contributes bundled widget scripts |
+| `DocumentPass` | The `ViewExpansion` of a document. Orders deferred priorities, late callbacks, document-end sections and head contributions. Lowers the placements only documents have (raw HTML, scripts, deferred and late content, Wasm mounts). Collects outline headings, page scripts, bundled widget scripts and bundles |
 | `ViewExpansion` | Expands components and scopes, enforces one element host per scope, allocates `ViewScope` identities, collects styles, and preserves origins |
 | `ViewState` | Tracks `StateKey` values, reference bindings, DOM IDs, scope counters, transition keys, and expansion diagnostics |
 | `ReferenceLinker` | Resolves `ElementRef` targets and late slots, validates sibling keys, lowers form defaults (`ControlLowerer`), preserves transparent groups, and places tooltip companions |
 | `ViewValidation` / `AccessibilityRules` | Runs markup, security, image, command, URL, and ARIA checks |
-| `PreparedPage` | Record of the linked trees, page `StyleSheet`, IDs, headings, URLs, transition keys, scripts, and bundle assets |
+| `MountRules` | Checks where Wasm mounts are placed and that a press-activated one has a start button |
+| `PreparedPage` | Record of the linked trees, page `StyleSheet`, IDs, headings, URLs, transition keys, scripts, and Wasm mounts |
 
 ### Placement, linking, and defensive copying
 
@@ -73,10 +73,10 @@ stateDiagram-v2
     Preparing: Prepare routes concurrently on virtual threads
     Preparing --> Rejected: Page errors (in route order)
     Preparing --> Validating: Every page prepared
-    Validating: Validate links, fragments, transitions, and generated asset paths
+    Validating: Merge CSS in route order, then validate links, fragments, transitions, and generated asset paths
     Validating --> Rejected: Site diagnostics
     Validating --> Emitting: Site is valid
-    Emitting: Merge CSS in route order and emit pages concurrently
+    Emitting: Emit pages concurrently
     Emitting --> Compiled: Assemble CompiledSite, search index, and sitemap
     Rejected: Throw CompilationException
     Rejected --> [*]
@@ -91,7 +91,7 @@ stateDiagram-v2
 
 ## Emit resources
 
-`HtmlWriter` handles context-sensitive OWASP encoding and the HTML envelope. `PageResources` hashes and encodes the final stylesheet once and each distinct `PageScript` once per compilation, and publishes the vendored `ScriptModule`s those scripts import under `<assetBase>/modules/` with a per-page import map (`ScriptModules`). `BundlePublication` resolves each `WasmBundle` into content-hashed files under `<assetBase>/wasm/`, publishes the shared `wasm-bootstrap.js`, and supplies deployment CSP headers.
+`HtmlWriter` handles context-sensitive OWASP encoding and the HTML envelope. It returns a `PageHtml`: the text, its sizes when measured, and its deployment headers. The writer records every inline script and style it writes, so the policy of a page with a bundle allows exactly those by hash. `PageResources` hashes and encodes the final stylesheet once and each distinct `PageScript` once per compilation, and publishes the vendored `ScriptModule`s those scripts import under `<assetBase>/modules/` with a per-page import map. `BundlePublication` resolves each `WasmBundle` into content-hashed files under `<assetBase>/wasm/`, publishes the shared `wasm-bootstrap.js`, and builds the policy from the recorded texts.
 
 Inline output publishes none of these files. `EmbeddedModule` turns each file of a vendored module into a `data:` URL. Such a URL cannot be the base of a relative path, so `EmbeddedModule` gives each file a name in the import map and rewrites the references that `ModuleReferences` finds by reading the module's tokens. `HtmlWriter` writes each launcher and image at the end of `<body>` as gzip in base64, in a `<script type="application/gzip">` element that the browser does not run. The bootstrap finds the element by the file's URL, decompresses it into a `blob:` URL, and then loads it as it would load the published file, with the same integrity check.
 

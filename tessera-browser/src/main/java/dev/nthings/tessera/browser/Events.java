@@ -66,23 +66,27 @@ public final class Events {
 
   // --- Form, focus, overlay, and media events -----------------------------------------------
 
-  public static final EventType<BasicEvent> SUBMIT = new EventType<>("submit", BasicEvent.class);
-  public static final EventType<BasicEvent> RESET = new EventType<>("reset", BasicEvent.class);
-  public static final EventType<BasicEvent> FOCUS = new EventType<>("focus", BasicEvent.class);
-  public static final EventType<BasicEvent> BLUR = new EventType<>("blur", BasicEvent.class);
-  public static final EventType<BasicEvent> FOCUSIN = new EventType<>("focusin", BasicEvent.class);
-  public static final EventType<BasicEvent> FOCUSOUT =
-      new EventType<>("focusout", BasicEvent.class);
-  public static final EventType<BasicEvent> CLOSE = new EventType<>("close", BasicEvent.class);
-  public static final EventType<BasicEvent> CANCEL = new EventType<>("cancel", BasicEvent.class);
-  public static final EventType<BasicEvent> TOGGLE = new EventType<>("toggle", BasicEvent.class);
-  public static final EventType<BasicEvent> PLAY = new EventType<>("play", BasicEvent.class);
-  public static final EventType<BasicEvent> PAUSE = new EventType<>("pause", BasicEvent.class);
-  public static final EventType<BasicEvent> ENDED = new EventType<>("ended", BasicEvent.class);
+  public static final EventType<BrowserEvent> SUBMIT =
+      new EventType<>("submit", BrowserEvent.class);
+  public static final EventType<BrowserEvent> RESET = new EventType<>("reset", BrowserEvent.class);
+  public static final EventType<BrowserEvent> FOCUS = new EventType<>("focus", BrowserEvent.class);
+  public static final EventType<BrowserEvent> BLUR = new EventType<>("blur", BrowserEvent.class);
+  public static final EventType<BrowserEvent> FOCUSIN =
+      new EventType<>("focusin", BrowserEvent.class);
+  public static final EventType<BrowserEvent> FOCUSOUT =
+      new EventType<>("focusout", BrowserEvent.class);
+  public static final EventType<BrowserEvent> CLOSE = new EventType<>("close", BrowserEvent.class);
+  public static final EventType<BrowserEvent> CANCEL =
+      new EventType<>("cancel", BrowserEvent.class);
+  public static final EventType<BrowserEvent> TOGGLE =
+      new EventType<>("toggle", BrowserEvent.class);
+  public static final EventType<BrowserEvent> PLAY = new EventType<>("play", BrowserEvent.class);
+  public static final EventType<BrowserEvent> PAUSE = new EventType<>("pause", BrowserEvent.class);
+  public static final EventType<BrowserEvent> ENDED = new EventType<>("ended", BrowserEvent.class);
 
   /// Creates an event key for a custom or unlisted native event `name`. Throws
   /// IllegalArgumentException if `name` is blank.
-  public static EventType<BasicEvent> custom(String name) {
-    return new EventType<>(name, BasicEvent.class);
+  public static EventType<BrowserEvent> custom(String name) {
+    return new EventType<>(name, BrowserEvent.class);
   }
 }

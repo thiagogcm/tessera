@@ -25,8 +25,9 @@ import java.util.function.Function;
 /// - Text: `textColor`, `fontSize`, `fontFamily`, `fontWeight`, `lineHeight`, `typography`,
 ///   `writingMode`, `textIndent`, `wordSpacing`, `textAlign`, [#textWrap(TextWrap)], `whiteSpace`,
 ///   `underline`, `strikethrough`, `highlight`.
-/// - Effects: [#transition(Transition)] (including [Spring] transitions), [#animation(Animation)],
-///   `transform`, `translate`, `backdropFilter`, [#cursor(Cursor)].
+/// - Effects: [#transition(Transition, Transition...)] (including [Spring] transitions),
+///   [#animation(Animation, Animation...)], `transform`, `translate`, `backdropFilter`,
+///   [#cursor(Cursor)].
 /// - Conditions: [#on(Condition, StyleBlock)] for states, group states, media features and
 ///   container queries.
 /// - Presets: [#styles(StyleBlock)] runs a shared [StyleBlock] on this target.
@@ -52,7 +53,7 @@ public interface Styled<SELF extends Styled<SELF>>
   /// contrast check of `components.ThemeContrast`, at the element or scope that sets it. Derive the
   /// theme from the site's theme to retain its values.
   default SELF theme(Theme theme) {
-    return styles(theme::emitTokens);
+    return styles(theme::applyTo);
   }
 
   /// Overrides a single custom property with a value of the token's category. This leaves inherited
@@ -78,7 +79,7 @@ public interface Styled<SELF extends Styled<SELF>>
   /// `gridColumns(TrackList...)`, `gridRows(TrackList...)`, `bg(token)`, `shadow(token)`). Pass a
   /// plain property name and a value without a trailing semicolon or `!important`. Never pass user
   /// input. Known properties share the typed setters' precedence. Other names are emitted after
-  /// them in first-use order.
+  /// them in the order of their last write.
   default SELF css(String property, String value) {
     return styles(style -> style.authored(property, value));
   }

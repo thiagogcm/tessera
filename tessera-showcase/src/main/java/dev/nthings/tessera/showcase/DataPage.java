@@ -22,6 +22,7 @@ import dev.nthings.tessera.components.TableColumn;
 import dev.nthings.tessera.components.TableColumns;
 import dev.nthings.tessera.components.TableGrid;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.TableLayout;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.components.CodeControls;
@@ -37,7 +38,7 @@ final class DataPage {
 
   static Page page() {
     return Page.ofDemos(
-        "/data",
+        "/data/",
         "Data & code",
         "Data & code",
         "Tables that turn into labelled cards in narrow containers, compact reference tables, and "
@@ -51,22 +52,23 @@ final class DataPage {
   }
 
   private static Demo longList() {
-    var list = ul().listStyleNone().flex().flexCol().gap(CssLength.rem(0.75));
+    var list = ul().listStyleNone().styles(Layout.stack(CssLength.rem(0.75)));
     for (var minor = 24; minor >= 1; minor--) {
       list.child(
           Demo.surface(
                   li().p(CssLength.rem(1)).contentVisibilityAuto(CssLength.rem(3)),
                   CssLength.rem(0.75))
               .children(
-                  strong().text("Release 1." + minor),
+                  strong("Release 1." + minor),
                   p().textColor(Tokens.TEXT_MUTED)
                       .text(
                           "Compiler, component and stylesheet changes shipped in release 1."
                               + minor
                               + ", with migration notes for each breaking change.")));
     }
-    return Demo.of("long-list", "Long lists")
-        .summary(
+    return Demo.of(
+            "long-list",
+            "Long lists",
             "Each entry skips layout and paint until it nears the viewport, reserving an "
                 + "estimated height so the scrollbar stays steady. Entries stay in the "
                 + "accessibility tree and find-in-page.")
@@ -97,8 +99,9 @@ final class DataPage {
             latency,
             TableColumn.of("Rate", ServiceMetric::throughput).align(NUMERIC),
             TableColumn.of("Uptime", ServiceMetric::availability).align(NUMERIC));
-    return Demo.of("data-table", "Data table")
-        .summary(
+    return Demo.of(
+            "data-table",
+            "Data table",
             "Services are ordered by latency before formatting, with slow responses in bold. "
                 + "Headers stick as you scroll. Below 36rem of container width, "
                 + "rows become cards with the same labels.")
@@ -119,8 +122,9 @@ final class DataPage {
   }
 
   private static Demo groupedTable() {
-    return Demo.of("grouped-table", "Grouped table")
-        .summary(
+    return Demo.of(
+            "grouped-table",
+            "Grouped table",
             "Two header rows and separate regional sections use OTSL merge slots. "
                 + "The table keeps its grid and scrolls horizontally on narrow screens.")
         .features("rowspan", "colspan", "headers", "<tbody>")
@@ -168,8 +172,8 @@ final class DataPage {
   }
 
   private static Demo referenceTable() {
-    return Demo.of("reference-table", "Reference table")
-        .summary("A captioned table for small reference data.")
+    return Demo.of(
+            "reference-table", "Reference table", "A captioned table for small reference data.")
         .features("<caption>", "border-collapse: separate")
         .example(
             DataTable.of(
@@ -191,15 +195,16 @@ final class DataPage {
   }
 
   private static Demo codeBlock() {
-    return Demo.of("code-block", "Code block")
-        .summary(
+    return Demo.of(
+            "code-block",
+            "Code block",
             "A focusable, scrollable <pre> with CSS counter line numbers, highlighted lines, and "
                 + "+/- diff markers detected automatically.")
         .features("counter-increment", "tabindex=\"0\" region", "white-space: pre")
         .example(
             CodeControls.of(
                     CodeBlock.ofLines(
-                            "public IntoElement expand(DocumentContext context) {",
+                            "public IntoElement expand(ViewContext context) {",
                             "-  return div().attr(\"id\", \"dialog\");",
                             "+  var dialog = ElementRef.scoped(\"dialog\");",
                             "+  return dialog().id(dialog).closedBy(ClosedBy.ANY);",
@@ -222,8 +227,9 @@ final class DataPage {
             + " \n"
             + "return main(heading, plans);\n";
     var start = source.indexOf("CardGrid");
-    return Demo.of("annotated-code", "Annotated code")
-        .summary(
+    return Demo.of(
+            "annotated-code",
+            "Annotated code",
             "A name in the code links to its documentation and tells its type on hover and focus. "
                 + "The syntax colors and the copied text stay the same.")
         .features("popover=\"hint\"", "text-decoration: dotted")
@@ -236,9 +242,7 @@ final class DataPage {
                             start,
                             start + "CardGrid".length(),
                             a("/layout/")
-                                .tooltip(tip ->
-                                    Demo.surface(tip.p(CssLength.rem(0.5)), CssLength.rem(0.375))
-                                        .text("Cards in columns that fit the page"))))
+                                .tooltip(Demo.tooltip("Cards in columns that fit the page"))))
                 .copyButton()
                 .wrapButton()
                 .separateToolbar())

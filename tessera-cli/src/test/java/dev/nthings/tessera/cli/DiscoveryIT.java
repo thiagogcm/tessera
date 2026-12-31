@@ -1123,6 +1123,13 @@ class DiscoveryIT {
   }
 
   @Test
+  void printsTheSchemaWithoutHtmlEscapes() throws Exception {
+    assertThat(execute(0, List.of("tessera", "schema")))
+        .contains("the module's src/main")
+        .doesNotContain("\\u0027", "\\u003c");
+  }
+
+  @Test
   void layoutRetryDoesNotLeaveAPortableCssTokenAsAnExtraRoute() throws Exception {
     var error =
         run(

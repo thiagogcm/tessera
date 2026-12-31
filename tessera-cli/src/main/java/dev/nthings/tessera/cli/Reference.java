@@ -1,6 +1,9 @@
 package dev.nthings.tessera.cli;
 
-import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import dev.nthings.tessera.cli.browser.JourneyPlan;
+import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -8,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.DocFormat;
 import org.aesh.command.option.Argument;
@@ -48,117 +52,91 @@ final class Reference {
       Map<Integer, String> exitCodes,
       List<List<String>> examples) {}
 
+  private record JourneyGuide(
+      Entry command,
+      String instructions,
+      JsonElement example,
+      Map<String, List<String>> actions,
+      String observations,
+      JsonElement preferences,
+      List<String> states,
+      List<String> checkpointProperties,
+      String timeoutMs,
+      String requests) {}
+
+  private static final String PLAN =
+      """
+      {
+        "width": 390, "height": 844, "density": 2,
+        "scheme": "dark", "motion": "reduce", "forcedColors": "none",
+        "steps": [
+          {"action": "waitVisible", "selector": "h1"},
+          {"action": "measure", "selector": "h1"},
+          {"action": "checkpoint", "name": "heading", "selector": "h1", "properties": ["focused"]},
+          {"action": "reveal", "selector": "h1"},
+          {"action": "waitState", "selector": "h1", "state": "inViewport", "value": "true"},
+          {"action": "compare", "name": "heading"}
+        ]
+      }
+      """;
+
   static Reply journey() {
-    var entries = new ArrayList<Entry>();
-    collect(Journey.class, List.of("tessera"), entries);
-    var example =
-        Map.of(
-            "width",
-            390,
-            "height",
-            844,
-            "density",
-            2,
-            "scheme",
-            "dark",
-            "motion",
-            "reduce",
-            "forcedColors",
-            "none",
-            "steps",
-            List.of(
-                Map.of("action", "waitVisible", "selector", "h1"),
-                Map.of("action", "measure", "selector", "h1"),
-                Map.of(
-                    "action",
-                    "checkpoint",
-                    "name",
-                    "heading",
-                    "selector",
-                    "h1",
-                    "properties",
-                    List.of("focused")),
-                Map.of("action", "reveal", "selector", "h1"),
-                Map.of(
-                    "action",
-                    "waitState",
-                    "selector",
-                    "h1",
-                    "state",
-                    "inViewport",
-                    "value",
-                    "true"),
-                Map.of("action", "compare", "name", "heading")));
-    var actions = dev.nthings.tessera.cli.browser.JourneyPlan.actions();
-    var observations =
-        "measure reads bounds, viewport intersection, clipping and scroll offsets without"
-            + " scrolling. Use reveal to scroll and waitState inViewport=true to require positive"
-            + " area after clipping. waitDecoded awaits image decoding. waitAccessible checks the"
-            + " exact computed role and name. checkpoint saves named properties locally. compare"
-            + " reuses the selector and reports equality only. Use resource (for example"
-            + " search.image or search.index) from data.resources or path for a local file. Network"
-            + " events give startedStep, completedStep, publishedBytes and encodedBodyBytes. Null"
-            + " means unavailable.";
-    var guidance =
-        "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.";
+    var guide =
+        new JourneyGuide(
+            describe(Journey.class),
+            "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.",
+            JsonParser.parseString(PLAN),
+            JourneyPlan.actions(),
+            "measure reads bounds, viewport intersection, clipping and scroll offsets without"
+                + " scrolling. Use reveal to scroll and waitState inViewport=true to require"
+                + " positive area after clipping. waitDecoded awaits image decoding. waitAccessible"
+                + " checks the exact computed role and name. checkpoint saves named properties"
+                + " locally. compare reuses the selector and reports equality only. Use resource"
+                + " (for example search.image or search.index) from data.resources or path for a"
+                + " local file. Network events give startedStep, completedStep, publishedBytes and"
+                + " encodedBodyBytes. Null means unavailable.",
+            JsonParser.parseString(
+                """
+                {"scheme": ["dark", "light"], "motion": ["reduce", "no-preference"], "forcedColors": ["active", "none"]}
+                """),
+            JourneyPlan.STATES,
+            JourneyPlan.PROPERTIES,
+            "Per wait, 1 to 30000. Default 10000.",
+            "Choose one resource ID on the route or an exact local path without a query. Use 400 to"
+                + " 599 for failOnce and 100 to 599 for waitRequest.");
     return Reply.ok(
-            Map.of(
-                "command",
-                entries.getFirst(),
-                "instructions",
-                guidance,
-                "example",
-                example,
-                "actions",
-                actions,
-                "observations",
-                observations,
-                "preferences",
-                Map.of(
-                    "scheme",
-                    List.of("dark", "light"),
-                    "motion",
-                    List.of("reduce", "no-preference"),
-                    "forcedColors",
-                    List.of("active", "none")),
-                "states",
-                dev.nthings.tessera.cli.browser.JourneyPlan.STATES,
-                "checkpointProperties",
-                dev.nthings.tessera.cli.browser.JourneyPlan.PROPERTIES,
-                "timeoutMs",
-                "Per wait, 1 to 30000. Default 10000.",
-                "requests",
-                "Choose one resource ID on the route or an exact local path without a query. Use 400–599 for failOnce and 100–599 for waitRequest."),
-            guidance
+            guide,
+            guide.instructions()
                 + "\n"
-                + new GsonBuilder().setPrettyPrinting().create().toJson(example)
+                + PLAN
+                + guide.actions()
                 + "\n"
-                + actions
-                + "\n"
-                + observations
+                + guide.observations()
                 + "\nCheckpoint properties "
-                + dev.nthings.tessera.cli.browser.JourneyPlan.PROPERTIES)
+                + guide.checkpointProperties())
         .then(Reply.command("prepare"));
   }
 
   static Reply snapshot(boolean release) {
-    var entries = new ArrayList<Entry>();
-    collect(release ? ProjectCommands.Build.class : Prepare.class, List.of("tessera"), entries);
     return Reply.ok(
-            entries.getFirst(),
+            describe(release ? ProjectCommands.Build.class : Prepare.class),
             "Use build --sizes for the exact release or prepare for authoring evidence. Pass data.snapshot.id to inspect, journey or serve with --snapshot.")
         .then(release ? Reply.command("build", "--sizes") : Reply.command("prepare"));
   }
 
   static Reply inspect(String... options) {
-    var entries = new ArrayList<Entry>();
-    collect(Inspect.class, List.of("tessera"), entries);
-    var command = new ArrayList<>(Reply.command("inspect", "/"));
+    var command = new ArrayList<>(List.of("inspect", "/"));
     command.addAll(List.of(options));
     return Reply.ok(
-            entries.getFirst(),
+            describe(Inspect.class),
             "Choose the route in your trusted project and inspect it in a browser.")
-        .then(List.copyOf(command));
+        .then(Reply.command(command.toArray(String[]::new)));
+  }
+
+  private static Entry describe(Class<?> command) {
+    var entries = new ArrayList<Entry>();
+    collect(command, List.of("tessera"), entries);
+    return entries.getFirst();
   }
 
   static Reply schema() {
@@ -168,17 +146,13 @@ final class Reference {
         new Schema(
             2,
             entries,
-            Map.of(
-                0,
-                "success",
-                1,
-                "unexpected failure",
-                2,
-                "invalid arguments",
-                3,
-                "missing or ambiguous target",
-                4,
-                "failed check"),
+            new TreeMap<>(
+                Map.of(
+                    0, "success",
+                    1, "unexpected failure",
+                    2, "invalid arguments",
+                    3, "missing or ambiguous target",
+                    4, "failed check")),
             List.of(
                 Reply.command("api", "live dashboard"),
                 Reply.command("api", "prepare snapshot"),
@@ -187,7 +161,7 @@ final class Reference {
                 Reply.command("examples", "show", "monitor"),
                 Reply.command("examples", "create", "checkout"),
                 Reply.command("diagnose", "[image-dimensions]")));
-    return Reply.ok(schema, new GsonBuilder().setPrettyPrinting().create().toJson(schema));
+    return Reply.ok(schema, Packaged.JSON.newBuilder().setPrettyPrinting().create().toJson(schema));
   }
 
   private static void collect(Class<?> type, List<String> parent, List<Entry> entries) {

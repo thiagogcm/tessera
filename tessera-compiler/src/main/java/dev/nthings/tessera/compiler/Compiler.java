@@ -18,6 +18,7 @@ import dev.nthings.tessera.internal.site.SiteCompiler;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.page.PublicationSizes;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;

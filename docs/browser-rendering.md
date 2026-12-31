@@ -696,7 +696,7 @@ See [Browser runtime internals](browser-internals.md) for commit phases, reconci
 
 ## Rebuild one Web Image
 
-Run `dev.nthings.tessera.inspect.WebImageBuild` in a Java process on the application runtime class path during Maven packaging. Pass the entry properties file, compiled application directory and output directory. The [showcase POM](../tessera-browser-showcase/pom.xml) runs this step before publication. Keep source-tracked output in its own directory and pass `-Dtessera.sources=true` to the process for that profile.
+Run `dev.nthings.tessera.webimage.WebImageBuild` in a Java process on the application runtime class path during Maven packaging. Pass the entry properties file, compiled application directory and output directory. The [showcase POM](../tessera-browser-showcase/pom.xml) runs this step before publication. Keep source-tracked output in its own directory and pass `-Dtessera.sources=true` to the process for that profile.
 
 ```properties
 search.main=example.search.Main

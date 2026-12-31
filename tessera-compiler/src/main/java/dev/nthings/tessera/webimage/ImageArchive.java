@@ -1,4 +1,4 @@
-package dev.nthings.tessera.internal.resource;
+package dev.nthings.tessera.webimage;
 
 import dev.nthings.tessera.document.WasmBundle;
 import java.io.BufferedInputStream;
@@ -11,11 +11,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /// One atomic file for the input fingerprints and the exact pair that publication imports.
-public record ImageArchive(
-    String toolchain, String dependencies, String inputs, WasmBundle bundle) {
+record ImageArchive(String toolchain, String dependencies, String inputs, WasmBundle bundle) {
   private static final String FORMAT = "Tessera Web Image 1";
 
-  public static ImageArchive read(Path file) throws IOException {
+  static ImageArchive read(Path file) throws IOException {
     try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
       if (!FORMAT.equals(in.readUTF())) {
         throw new IOException("Unknown Web Image format");
@@ -39,7 +38,7 @@ public record ImageArchive(
     }
   }
 
-  public void publish(Path file) throws IOException {
+  void publish(Path file) throws IOException {
     var temp = Files.createTempFile(file.resolveSibling("."), "image-", ".tmp");
     try {
       try (var out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(temp)))) {

@@ -16,13 +16,14 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.compiler.PublicationSizes.Embedded;
-import dev.nthings.tessera.compiler.PublicationSizes.File;
-import dev.nthings.tessera.compiler.PublicationSizes.Kind;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.page.PublicationSizes;
+import dev.nthings.tessera.page.PublicationSizes.Embedded;
+import dev.nthings.tessera.page.PublicationSizes.File;
+import dev.nthings.tessera.page.PublicationSizes.Kind;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;

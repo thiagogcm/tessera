@@ -28,7 +28,9 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.jar.JarEntry;
@@ -46,24 +48,27 @@ public final class SourceOverlay {
   private SourceOverlay() {}
 
   public static void main(String[] args) throws IOException, URISyntaxException {
-    arguments(
+    writeArguments(
         Path.of(args[0]).toAbsolutePath(),
         Objects.requireNonNull(System.getProperty("java.class.path")),
-        args);
+        Arrays.stream(args).skip(1).map(Path::of).toList());
   }
 
-  static void arguments(Path file, String path, String[] args)
+  /// Writes the argument file `file` for `classPath`, tracing the classes under `applications` when
+  /// `-Dtessera.sources=true` is set.
+  public static void writeArguments(Path file, String classPath, List<Path> applications)
       throws IOException, URISyntaxException {
     Files.createDirectories(Objects.requireNonNull(file.getParent()));
+    var path = classPath;
     if (Boolean.getBoolean("tessera.sources")) {
       var overlay = file.resolveSibling(file.getFileName() + ".jar");
-      new SourceOverlay().write(overlay, args);
+      new SourceOverlay().write(overlay, applications);
       path = overlay + File.pathSeparator + path;
     }
     Files.writeString(file, "-cp \"" + path.replace("\\", "\\\\").replace("\"", "\\\"") + "\"\n");
   }
 
-  private void write(Path overlay, String[] args) throws IOException, URISyntaxException {
+  private void write(Path overlay, List<Path> applications) throws IOException, URISyntaxException {
     var core =
         Path.of(
             Objects.requireNonNull(
@@ -79,8 +84,8 @@ public final class SourceOverlay {
           transform(jar.getPath("/"), out, true);
         }
       }
-      for (int i = 1; i < args.length; i++) {
-        transform(Path.of(args[i]), out, false);
+      for (var classes : applications) {
+        transform(classes, out, false);
       }
     }
   }

@@ -18,6 +18,7 @@ import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
 import dev.nthings.tessera.internal.document.DocumentTree;
+import dev.nthings.tessera.internal.document.MountAttributes;
 import dev.nthings.tessera.internal.engine.ExpansionContext;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.Placement;
@@ -91,10 +92,10 @@ final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
       case DocumentTree.Mount mount -> {
         var host = Elements.div().id(ElementRef.page(mount.id()));
         assembly.contributeBundle(mount).forEach(host::attr);
-        host.attr("data-tessera-view", mount.view());
+        host.attr(MountAttributes.VIEW, mount.view());
         styles.registerPercentage("--tessera-progress");
         if (mount.activation() != WasmActivation.LOAD) {
-          host.attr("data-tessera-activation", mount.activation().name().toLowerCase(Locale.ROOT));
+          host.attr(MountAttributes.ACTIVATION, mount.activation().name().toLowerCase(Locale.ROOT));
         }
         // The fallback takes the ids the live root will render, so its first commit can hand
         // focus and the reading position over by id.

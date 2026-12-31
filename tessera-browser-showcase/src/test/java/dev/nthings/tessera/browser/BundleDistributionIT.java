@@ -4,8 +4,8 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 
 import com.microsoft.playwright.options.AriaRole;
 import com.sun.net.httpserver.SimpleFileServer;
-import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.publish.SiteWriter;
+import dev.nthings.tessera.webimage.GraalWebImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;

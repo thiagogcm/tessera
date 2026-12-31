@@ -5,9 +5,9 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.webimage.GraalWebImage;
 import java.nio.file.Path;
 
 public class Sizes {

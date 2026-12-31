@@ -1,10 +1,10 @@
 package dev.nthings.tessera.site;
 
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.compiler.PublicationSizes.Bundle;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.page.CompiledPage;
+import dev.nthings.tessera.page.PublicationSizes.Bundle;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;

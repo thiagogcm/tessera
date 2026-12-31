@@ -1,4 +1,4 @@
-package dev.nthings.tessera.compiler;
+package dev.nthings.tessera.page;
 
 import dev.nthings.tessera.document.WasmActivation;
 import java.util.Collections;

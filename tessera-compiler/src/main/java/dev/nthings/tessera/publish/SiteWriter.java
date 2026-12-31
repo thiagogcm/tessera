@@ -1,7 +1,7 @@
 package dev.nthings.tessera.publish;
 
 import dev.nthings.tessera.document.PageAddress;
-import dev.nthings.tessera.internal.site.OutputPaths;
+import dev.nthings.tessera.internal.resource.OutputPaths;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.IOException;
 import java.io.UncheckedIOException;

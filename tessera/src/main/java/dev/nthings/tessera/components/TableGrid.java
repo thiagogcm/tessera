@@ -299,8 +299,8 @@ public final class TableGrid {
     };
   }
 
-  /// Whether rows can become independent cards with one plain-text label per data column.
-  boolean supportsCards() {
+  /// Whether one row of column headers names the data and row headers of every body, without spans.
+  boolean isFlat() {
     if (groups.getFirst().kind() != SectionKind.HEAD || groups.getFirst().rows().size() != 1) {
       return false;
     }

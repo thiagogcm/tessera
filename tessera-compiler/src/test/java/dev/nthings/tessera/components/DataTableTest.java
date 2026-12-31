@@ -99,6 +99,25 @@ class DataTableTest {
   }
 
   @Test
+  @DisplayName("a flat table names its cells by header scope alone, unless it stacks into cards")
+  void flatTablesUseScopes() {
+    var grid =
+        TableGrid.of(
+            head(row(columnHeader("Region"), columnHeader("Sales"))),
+            body(row(rowHeader("East"), data("12"))));
+
+    var flat = renderMain(DataTable.of("Sales", grid));
+    assertThat(flat.elements("thead th[scope=col]")).hasSize(2);
+    assertThat(flat.elements("tbody th[scope=row]")).hasSize(1);
+    assertThat(flat.elements("table [headers], th[id]")).isEmpty();
+
+    var cards = renderMain(DataTable.of("Sales", grid).stackBelow(CssLength.rem(30)));
+    assertThat(cards.referenced(cards.element("tbody td"), "headers"))
+        .extracting(Element::text)
+        .containsExactly("Sales", "East");
+  }
+
+  @Test
   @DisplayName("logical widths span two header rows and a total is styled on its cell")
   void sizesLogicalColumnsAndStylesCells() {
     var grid =

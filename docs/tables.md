@@ -111,7 +111,7 @@ Grid construction validates topology immediately and throws `IllegalArgumentExce
 
 ## Classify headers and align cells
 
-`TableGrid` distinguishes four header roles so `DataTable` can bind table-local IDs and emit accurate HTML `headers` attributes automatically:
+`TableGrid` distinguishes four header roles so `DataTable` can name each cell. A [flat grid](#scroll-stick-and-stack-on-narrow-viewports) needs only the `scope` of its headers. Other grids, and tables in card mode, also get table-local IDs and accurate HTML `headers` attributes:
 
 | Cell factory | Role and header scope |
 | --- | --- |

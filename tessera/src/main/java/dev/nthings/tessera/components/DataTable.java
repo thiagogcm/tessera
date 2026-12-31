@@ -26,8 +26,8 @@ import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 
 /// A captioned [TableGrid] in a labelled, keyboard-scrollable region. Cells emit native table
-/// markup with resolved spans and symbolic header references. Create one with [#of] for merged
-/// cells or [TableColumns#table] for typed rows and sortable columns.
+/// markup with resolved spans, and header references where a header's `scope` is not enough. Create
+/// one with [#of] for merged cells or [TableColumns#table] for typed rows and sortable columns.
 ///
 /// Scrolling is the default narrow layout. [#stackBelow] enables labelled cards for flat grids.
 /// Sticky head groups and the first row-header column are opt-in. All generated ids are local to
@@ -124,7 +124,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
   /// IllegalArgumentException. Rich headers supply their card label through
   /// [TableGrid#columnHeader(String, Content)].
   public DataTable stackBelow(CssLength width) {
-    if (!grid.supportsCards()) {
+    if (!grid.isFlat()) {
       throw new IllegalArgumentException(
           "Stacked cards require a flat grid with one column-header row");
     }
@@ -300,6 +300,9 @@ public final class DataTable extends BuiltinScope<DataTable> {
       List<TagElement> cardLabels,
       Map<Integer, Element> controls) {
     var cell = anchor.cell();
+    // In a flat grid, the scope of each header names the same cells at a fraction of the markup.
+    // Cards hide the head row, so their cells still have to name it.
+    var explicitHeaders = stackBelow != null || !grid.isFlat();
     var tag = cell.kind() == Kind.DATA ? Elements.td() : Elements.th();
     tag.ifPresent(cell.styles(), TagElement::styles);
     if (cell.align() != TableGrid.Align.START) {
@@ -311,7 +314,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
     if (anchor.columnSpan() > 1) {
       tag.attr("colspan", Integer.toString(anchor.columnSpan()));
     }
-    if (cell.kind() != Kind.DATA) {
+    if (explicitHeaders && cell.kind() != Kind.DATA) {
       tag.id(references.computeIfAbsent(anchor, _ -> ElementRef.anonymous()));
     }
     switch (cell.kind()) {
@@ -331,12 +334,14 @@ public final class DataTable extends BuiltinScope<DataTable> {
       case SECTION_HEADER -> tag.attr("scope", "rowgroup");
       case DATA, CORNER_HEADER -> {}
     }
-    var headers =
-        grid.headers(anchor).stream()
-            .map(header -> references.computeIfAbsent(header, _ -> ElementRef.anonymous()))
-            .toArray(ElementRef[]::new);
-    if (headers.length > 0) {
-      tag.idRef("headers", headers);
+    if (explicitHeaders) {
+      var headers =
+          grid.headers(anchor).stream()
+              .map(header -> references.computeIfAbsent(header, _ -> ElementRef.anonymous()))
+              .toArray(ElementRef[]::new);
+      if (headers.length > 0) {
+        tag.idRef("headers", headers);
+      }
     }
     if (!cardLabels.isEmpty() && cell.kind() == Kind.DATA) {
       tag.child(cardLabels.get(anchor.column()));

@@ -51,10 +51,8 @@ class TableColumnsTest {
     var peak = highest.element("tbody td");
     assertThat(peak).hasText("100 ms");
     assertThat(highest.ruleOf(peak)).contains("font-weight:700");
-    assertThat(highest.referenced(peak, "headers"))
-        .containsExactly(highest.element("[aria-sort=descending]"), highest.element("tbody th"));
-    assertThat(lowest.element("tbody tr:nth-child(3) th").id())
-        .isEqualTo(highest.element("tbody th").id());
+    assertThat(highest.element("[aria-sort=descending]")).hasAttribute("scope", "col");
+    assertThat(peak.previousElementSibling()).hasText("Stock").hasAttribute("scope", "row");
     assertThat(highest.elements("[aria-sort]")).hasSize(1);
     assertThat(highest.elements("thead button, thead a")).isEmpty();
     assertThat(highest.ruleOf(highest.element("col:last-child"))).contains("inline-size:12ch");

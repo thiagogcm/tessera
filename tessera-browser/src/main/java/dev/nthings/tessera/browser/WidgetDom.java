@@ -29,11 +29,12 @@ final class WidgetDom {
   @JS("return document;")
   static native JSObject document();
 
-  /// The tooltip of `node`, which its `data-tessera-tooltip` attribute names.
+  /// The tooltip of `node` beneath `host`, which its `data-tessera-tooltip` attribute names.
+  /// Content the page adds outside the root with the same id is not its tooltip.
   @JS(
-      args = {"node"},
-      value = "return document.getElementById(node.dataset.tesseraTooltip);")
-  static native JSObject tooltip(JSObject node);
+      args = {"host", "node"},
+      value = "return host.querySelector('#' + CSS.escape(node.dataset.tesseraTooltip));")
+  static native JSObject tooltip(JSObject host, JSObject node);
 
   @JS.Coerce
   @JS(

@@ -29,11 +29,15 @@ abstract class WidgetController {
 
   /// Listens on `target` until the controller closes.
   final void listen(JSObject target, String type, Consumer<JSObject> handler) {
-    listeners.add(
-        Dom.listen(
-            target,
-            type,
-            event -> root.run("Widget '" + type + "' handler", () -> handler.accept(event))));
+    listeners.add(listener(target, type, handler));
+  }
+
+  /// Listens on `target` until the caller releases the result.
+  final JSObject listener(JSObject target, String type, Consumer<JSObject> handler) {
+    return Dom.listen(
+        target,
+        type,
+        event -> root.run("Widget '" + type + "' handler", () -> handler.accept(event)));
   }
 
   /// The item whose element has focus, or `null`. Call it from [#beforePatch] to remember focus

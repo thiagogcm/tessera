@@ -175,6 +175,11 @@ public final class BrowserRoot implements AutoCloseable {
     return hostId;
   }
 
+  /// The element whose content this root owns.
+  JSObject host() {
+    return hostElement;
+  }
+
   /// Whether [#close()] has started: the root renders, schedules and dispatches nothing more.
   boolean closed() {
     return phase == Phase.CLOSED;

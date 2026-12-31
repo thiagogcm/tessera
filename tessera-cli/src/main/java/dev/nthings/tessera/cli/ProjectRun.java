@@ -10,9 +10,9 @@ import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.cli.worker.ProjectWorker;
 import java.io.File;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
@@ -221,7 +221,7 @@ record ProjectRun(
     }
     try {
       path.add(ProjectInputs.freeze(root(), classes, classpath, sources, work.folder()));
-    } catch (IOException | UncheckedIOException unstable) {
+    } catch (NoSuchFileException removed) {
       return ProjectInputs.changed(project, publish);
     }
     var reply = launch(request, work, exchange, String.join(File.pathSeparator, path), sources);

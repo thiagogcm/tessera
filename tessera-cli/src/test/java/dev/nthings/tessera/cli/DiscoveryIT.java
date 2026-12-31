@@ -38,6 +38,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -137,6 +138,17 @@ class DiscoveryIT {
     assertThat(error.get("message").getAsString())
         .contains("First step", "The cause")
         .hasSizeLessThan(8000);
+  }
+
+  @Test
+  void namesTheFileItCannotCopyInsteadOfAskingForARetry() throws Exception {
+    assumeTrue(Files.getFileStore(directory).supportsFileAttributeView("posix"));
+    var file = project(Handbook.class).resolve("classes/private.txt");
+    Files.setPosixFilePermissions(Files.createFile(file), Set.of());
+    assumeTrue(!Files.isReadable(file));
+    var error = run(4, "prepare", "--reuse").getAsJsonObject("error");
+    assertThat(error.get("code").getAsString()).isEqualTo("project.io");
+    assertThat(error.get("message").getAsString()).contains("private.txt");
   }
 
   @Test

@@ -46,10 +46,17 @@ public record ProjectInputs(
         List.of(project.command(retry.toArray(String[]::new))));
   }
 
+  /// Copies the runtime files and returns the class path of the copy. Throws NoSuchFileException
+  /// when another build removes a file meanwhile.
   public static String freeze(Path root, Path classes, Path runtime, boolean sources, Path work)
       throws IOException {
     var entries = entries(root, classes, runtime);
-    var fingerprint = scan(root, entries, sources, work);
+    String fingerprint;
+    try {
+      fingerprint = scan(root, entries, sources, work);
+    } catch (UncheckedIOException failure) {
+      throw failure.getCause();
+    }
     var inputs = new ProjectInputs(runtime.toString(), entries, sources, fingerprint);
     Files.writeString(work.resolve("inputs.json"), Packaged.JSON.toJson(inputs));
     var path = new ArrayList<String>();

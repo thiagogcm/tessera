@@ -30,15 +30,15 @@ class KeyboardIT {
                     SiteRoute.of(
                         "/",
                         PageDocument.of(
-                            "Orders", main(a("/tea/", "Tea"), section().text("Orders")))),
-                    SiteRoute.of("/tea/", PageDocument.of("Tea", main(section().text("Tea"))))));
+                            "Orders", main(a("/thé/", "Tea"), section().text("Orders")))),
+                    SiteRoute.of("/thé/", PageDocument.of("Tea", main(section().text("Tea"))))));
     var reply = inspect(press(property(engine, "section", "inline-size"), "a", "Enter"), orders);
     assertThat(reply.error().code()).isEqualTo("keyboard.navigation");
     assertThat(reply.error().next())
         .singleElement()
         .satisfies(command -> {
           assertThat(command)
-              .containsSequence("inspect", "/tea/")
+              .containsSequence("inspect", "/thé/")
               .containsSequence("--target", "web")
               .doesNotContain("--press", "--from");
         });

@@ -120,7 +120,7 @@ public final class BrowserInspection {
             .setReducedMotion(ReducedMotion.REDUCE);
     try (var page = browser.browser().newPage(options)) {
       page.setDefaultTimeout(10000);
-      var address = browser.origin() + route;
+      var address = browser.origin() + route.toASCIIString();
       var response = page.navigate(address);
       if (response == null || !response.ok()) {
         throw new Refusal(4, "browser.navigation", "Could not load " + route);
@@ -193,12 +193,23 @@ public final class BrowserInspection {
         output.append(report.toText());
       }
       case PROPERTY -> {
-        var report =
-            BrowserStyleReport.from(
-                target.evaluate(BrowserStyleReport.script(), request.property()));
+        var report = styles(target);
         views.add(new Viewport(width, steps, report, report.related(authored)));
         output.append(report.toText(authored));
       }
+    }
+  }
+
+  private BrowserStyleReport styles(Locator target) {
+    try {
+      return BrowserStyleReport.from(
+          target.evaluate(BrowserStyleReport.script(), request.property()));
+    } catch (PlaywrightException error) {
+      if (String.valueOf(error.getMessage()).contains("Expected a CSS longhand")) {
+        throw new Refusal(
+            Reply.usage("Expected a CSS longhand or custom property: " + request.property()));
+      }
+      throw error;
     }
   }
 
@@ -250,7 +261,7 @@ public final class BrowserInspection {
                 ? List.of()
                 : List.of(
                     command(
-                        path,
+                        LocalBrowser.decode(path),
                         List.of(width),
                         "--selector",
                         "body",

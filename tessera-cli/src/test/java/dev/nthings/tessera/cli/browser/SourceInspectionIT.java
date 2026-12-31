@@ -9,12 +9,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.cli.protocol.Request.Inspection;
+import dev.nthings.tessera.cli.protocol.Request.Measure;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -76,6 +78,17 @@ class SourceInspectionIT {
 
   @ParameterizedTest
   @ValueSource(strings = {"chromium", "firefox"})
+  void aMisspelledPropertyIsAUsageError(String engine) {
+    var reply =
+        inspect(
+            property(engine, "main", "inline-sise"),
+            () -> PageDocument.of("Monitor", main(h1("Monitor"))));
+    assertThat(reply.exit()).isEqualTo(2);
+    assertThat(reply.error().message()).contains("inline-sise");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"chromium", "firefox"})
   void anEmbeddedWidgetCanOnlyUseItsHostAsContext(String engine) {
     var reply =
         inspect(
@@ -98,5 +111,20 @@ class SourceInspectionIT {
           assertThat(context.getAsJsonObject("site").get("file").getAsString())
               .isEqualTo("SourceInspectionIT.java");
         });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"chromium", "firefox"})
+  void readsARouteWhoseUrlTheBrowserEncodes(String engine) {
+    var menu =
+        build(
+            Compiler.forSite(),
+            "/thé",
+            () -> SiteDefinition.of(SiteRoute.of("/thé", PageDocument.of("Tea", main(h1("Tea"))))));
+    var request =
+        new Measure(
+            "/thé", "h1", Inspection.LAYOUT, "", List.of(390), engine, "rest", "", "", List.of());
+    var reply = inspect(request, menu);
+    assertThat(data(reply).get("route").getAsString()).isEqualTo("/thé/");
   }
 }

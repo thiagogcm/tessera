@@ -8,6 +8,7 @@ import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,6 +51,15 @@ record LocalBrowser(Playwright playwright, Browser browser, SitePreviewServer se
   /// The encoded path of a URL on this site, or null for a URL elsewhere.
   @Nullable String path(String url) {
     return url.startsWith(origin() + "/") ? URI.create(url).getRawPath() : null;
+  }
+
+  /// The decoded form of `path`, which names a route or a published file.
+  static String decode(String path) {
+    try {
+      return String.valueOf(new URI("http://localhost" + path).getPath());
+    } catch (URISyntaxException rejected) {
+      return path;
+    }
   }
 
   // Closing Playwright closes its browser.

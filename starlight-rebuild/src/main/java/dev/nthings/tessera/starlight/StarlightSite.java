@@ -86,7 +86,8 @@ public final class StarlightSite implements SiteProject {
     return SiteDefinition.of(routes)
         .withAssets(StarlightAssets.all())
         .withIcon(StarlightAssets.file("/assets/favicon.svg"))
-        .withBaseUrl(URI.create("http://127.0.0.1:8088"));
+        .withBaseUrl(URI.create(
+            System.getenv().getOrDefault("RECONSTRUCTION_URL", "http://127.0.0.1:8088")));
   }
 
   @Override

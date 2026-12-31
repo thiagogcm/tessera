@@ -197,7 +197,7 @@ final class GettingStartedPage {
 
   private static Heading heading3(String id, String title) {
     var ref = ElementRef.page(id);
-    return Heading.of(3, title).id(ref).outline(ref).permalink();
+    return Heading.of(3, title).id(ref).outline(ref).permalink().styles(StarlightStyles.SUBHEADING);
   }
 
   private static ContentTabs pkgTabs(String id, String npm, String pnpm, String yarn) {

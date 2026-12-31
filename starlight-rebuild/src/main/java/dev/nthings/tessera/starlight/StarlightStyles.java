@@ -22,6 +22,7 @@ import dev.nthings.tessera.css.ResponsiveGrid;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.ScrollbarGutter;
 import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
@@ -45,6 +46,10 @@ final class StarlightStyles {
   private static final Typography DISPLAY = HEADING.size(CssLength.rem(4)).wrap(TextWrap.BALANCE);
   private static final Typography DOC_TITLE = HEADING.size(CssLength.rem(2.625));
   private static final Typography FEATURE_TITLE = HEADING.size(CssLength.rem(1.5));
+
+  static final StyleBlock SUBHEADING = s -> s.textColor(Tokens.TEXT_PRIMARY)
+      .lineHeight(1.2).fontSize(CssLength.rem(1.8))
+      .on(WIDTHS.below(Width.TABLET), phone -> phone.fontSize(CssLength.rem(1.5)));
 
   private StarlightStyles() {}
 
@@ -206,8 +211,7 @@ final class StarlightStyles {
         .select(".sl-markdown", s -> s.mt(CssLength.rem(1.5))
             .token(Tokens.FONT_SIZE_2XL, CssLength.px(35)))
         .select(".sl-markdown section", s -> s.mt(CssLength.rem(3)))
-        .select(".sl-markdown h2, .sl-markdown h3", s -> s.textColor(Tokens.TEXT_PRIMARY).lineHeight(1.2))
-        .select(".sl-markdown h3", s -> s.fontSize(CssLength.rem(1.8)))
+        .select(".sl-markdown h2", s -> s.textColor(Tokens.TEXT_PRIMARY).lineHeight(1.2))
         .select(".sl-markdown section > *", s -> s.minInlineSize(CssLength.zero()))
         .select(".drawer-sidebar", s -> s.p(CssLength.zero()));
   }
@@ -393,7 +397,6 @@ final class StarlightStyles {
         .select(".sl-markdown section", s -> s.mt(CssLength.rem(2.5)))
         .select(".doc-article", s -> s.pt(CssLength.rem(2.5)))
         .select(".doc-title", s -> s.fontSize(CssLength.px(35)))
-        .select(".sl-markdown", s -> s.token(Tokens.FONT_SIZE_2XL, CssLength.px(29)))
-        .select(".sl-markdown h3", s -> s.fontSize(CssLength.rem(1.5))));
+        .select(".sl-markdown", s -> s.token(Tokens.FONT_SIZE_2XL, CssLength.px(29))));
   }
 }

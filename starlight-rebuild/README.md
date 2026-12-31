@@ -26,17 +26,30 @@ Search uses Tessera’s palette (`Ctrl+K` or `/`). Theme uses a Starlight-style 
 select backed by Tessera’s `data-color-scheme` attribute. Package-manager samples use Tessera
 content tabs. Navigation is full page loads.
 
+## Preview under a path
+
+Set `RECONSTRUCTION_URL` on the build to publish this draft under a project path. Keep application routes and CLI journey arguments relative to the site root. Tessera adds the prefix when it publishes links and serves the snapshot.
+
+```sh
+RECONSTRUCTION_URL=https://example.org/demos/starlight \
+  tessera --json build --sizes --output target/site-prefix > target/preview.json
+id=$(jq -er '.data.snapshot.id' target/preview.json)
+tessera serve --snapshot "$id" --port 8088
+```
+
+Open `http://localhost:8088/demos/starlight/`. To replay the plans on this build, read the ID from `target/preview.json` in the commands below.
+
 ## Stylesheets
 
-The splash is a `DocumentScope`. Its hero, feature grid, logo wall, testimonials and responsive rules are compiled with the home route. The shared stylesheet covers the common page shell. Open Getting Started directly to check the docs without warming the home cache. Resizing across the tablet breakpoint should preserve the sidebar and the content outline.
+The guide styles each linked subheading directly through `Heading.styles`. The splash is a `DocumentScope`. Its hero, feature grid, logo wall, testimonials and responsive rules are compiled with the home route. The shared stylesheet covers the common page shell. Open Getting Started directly to check the docs without warming the home cache. Resizing across the tablet breakpoint should preserve the sidebar and the content outline.
 
 ## Browser journeys
 
-Dismiss the search dialog with Escape and verify that the title regains focus. The theme plan compares the saved choice across a reload, then checks that system appearance changes update the logo while the selector keeps its value and focus.
+The first search simulates an unavailable index. Follow the keyboard focus to the authored Getting Started link, then dismiss search with Escape. On reopening, the browser retries the index and can navigate to the Add content heading. The theme plan compares the saved choice across a reload, then checks that system appearance changes update the logo while the selector keeps its value and focus.
 
 Use the ID in `target/release.json` for both engines. Stop the preview with Ctrl+C or open another terminal in the project directory.
 
-Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate a plan without starting a browser.
+Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate the plan and snapshot without installing browser tools.
 
 ```sh
 id=$(jq -er '.data.snapshot.id' target/release.json)

@@ -1,6 +1,7 @@
 package dev.nthings.tessera.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -133,6 +134,36 @@ class DiscoveryIT {
     assertThat(error.get("message").getAsString())
         .contains("First step", "The cause")
         .hasSizeLessThan(8000);
+  }
+
+  @Test
+  void stopsTheProjectAndRemovesItsCopyWhenTerminated() throws Exception {
+    project(Bulletin.class);
+    Files.createFile(directory.resolve("hold"));
+    var temporary = Files.createDirectory(directory.resolve("temporary"));
+    var build =
+        start(
+            List.of("tessera", "--json", "build", "--reuse"),
+            Map.of("JAVA_TOOL_OPTIONS", "-Djava.io.tmpdir=" + temporary));
+    try {
+      assumeTrue(build.supportsNormalTermination());
+      var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+      while (!Files.exists(directory.resolve("loading")) && System.nanoTime() < deadline) {
+        Thread.sleep(20);
+      }
+      assertThat(directory.resolve("loading")).exists();
+      assertThat(temporary).isNotEmptyDirectory();
+      var workers = build.descendants().toList();
+      assertThat(workers).isNotEmpty();
+      build.destroy();
+      assertThat(build.waitFor(30, TimeUnit.SECONDS)).isTrue();
+      assertThat(workers).noneMatch(ProcessHandle::isAlive);
+      assertThat(temporary).isEmptyDirectory();
+    } finally {
+      build.descendants().forEach(ProcessHandle::destroyForcibly);
+      build.destroyForcibly();
+      Files.delete(directory.resolve("hold"));
+    }
   }
 
   @Test

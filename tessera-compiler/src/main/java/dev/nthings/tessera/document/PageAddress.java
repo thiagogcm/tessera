@@ -4,8 +4,10 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.asset.OutputPath;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /// Where a page is published: its normalized route path, its browser URL, and, when the site has a
@@ -23,6 +25,8 @@ import org.jspecify.annotations.Nullable;
 /// | `/guide` | `/guide/` | `https://example.com/guide/` |
 /// | `/about.html` | `/about.html` | `https://example.com/about.html` |
 public final class PageAddress {
+
+  private static final Pattern DOT = Pattern.compile("%2e", Pattern.CASE_INSENSITIVE);
 
   private final String routePath;
   private final URI documentUri;
@@ -120,27 +124,19 @@ public final class PageAddress {
   /// Resolves a reference to its local decoded path, ignoring the query and fragment. References
   /// with an authority require a configured base URL with the same scheme, host and effective port.
   public Optional<String> resolvePath(URI reference) {
-    String path;
+    var rawPath = Objects.requireNonNullElse(reference.getRawPath(), "");
     if (reference.isAbsolute() || reference.getRawAuthority() != null) {
-      if (absoluteUrl == null) {
+      if (absoluteUrl == null || !sameOrigin(absoluteUrl.resolve(reference), absoluteUrl)) {
         return Optional.empty();
       }
-      var resolved = absoluteUrl.resolve(reference);
-      if (!sameOrigin(resolved, absoluteUrl)) {
-        return Optional.empty();
-      }
-      path = resolved.normalize().getPath();
-    } else {
-      var rawPath = reference.getRawPath();
-      if (rawPath == null || rawPath.isEmpty()) {
-        return Optional.of(Objects.requireNonNull(documentUri.getPath()));
-      }
-      path = documentUri.resolve(reference).normalize().getPath();
+      return Optional.of(withoutDots(rawPath.isEmpty() ? "/" : rawPath));
     }
-    if (path == null || path.isEmpty()) {
-      path = "/";
+    if (rawPath.isEmpty()) {
+      return Optional.of(Objects.requireNonNull(documentUri.getPath()));
     }
-    return Optional.of(withinRoot(path));
+    var page = documentUri.toString();
+    var directory = page.substring(0, page.lastIndexOf('/') + 1);
+    return Optional.of(withoutDots(rawPath.startsWith("/") ? rawPath : directory + rawPath));
   }
 
   private static boolean sameOrigin(URI a, URI b) {
@@ -158,13 +154,25 @@ public final class PageAddress {
     return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
   }
 
-  /// `path` with the `..` segments that climb above the root dropped, as browsers resolve them.
-  private static String withinRoot(String path) {
-    var resolved = path;
-    while (resolved.startsWith("/../") || resolved.equals("/..")) {
-      resolved = resolved.substring(3);
+  /// The absolute `rawPath` decoded, without its `.` and `..` segments, as browsers resolve them. A
+  /// `..` that climbs above the root is dropped. Empty segments stay: `/a//b` is not `/a/b`.
+  private static String withoutDots(String rawPath) {
+    var segments = new ArrayList<String>();
+    var directory = false;
+    for (var segment : rawPath.substring(1).split("/", -1)) {
+      var name = DOT.matcher(segment).replaceAll(".");
+      directory = name.equals(".") || name.equals("..");
+      if (!directory) {
+        segments.add(segment);
+      } else if (name.equals("..") && !segments.isEmpty()) {
+        segments.removeLast();
+      }
     }
-    return resolved.isEmpty() ? "/" : resolved;
+    if (directory) {
+      segments.add("");
+    }
+    return Objects.requireNonNull(
+        URI.create("http://localhost/" + String.join("/", segments)).getPath());
   }
 
   private static String normalize(String rawPath) {

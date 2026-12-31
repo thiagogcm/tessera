@@ -18,13 +18,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.StringJoiner;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /// Walk the declared entry in dependency order. No worker has the document's import map.
 final class WorkerGraph {
-  private static final Pattern SCHEME = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:");
-
   static final String RUNTIME =
       PageScript.fromResource("workers", WorkerGraph.class, "workers.js").module();
 
@@ -127,15 +124,13 @@ final class WorkerGraph {
     var path = reference.specifier();
     switch (reference.kind()) {
       case IMPORT, FILE -> {
-        if (path.startsWith("/") || SCHEME.matcher(path).find()) {
+        if (path.startsWith("/") || reference.absolute()) {
           source.report(
               reference,
               null,
               "Workers require module-relative dependencies.",
               "Include the file in the worker build and reference it with a relative path.");
-        } else if (reference.kind() == Kind.IMPORT
-            && !path.startsWith("./")
-            && !path.startsWith("../")) {
+        } else if (reference.kind() == Kind.IMPORT && !reference.relative()) {
           source.report(
               reference,
               null,

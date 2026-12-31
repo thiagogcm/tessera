@@ -70,8 +70,9 @@ public final class PageResources {
     var base = output.assetBase();
     var resources = new PageResources(null, List.of(stylesheet(output, css)));
     for (var module : ScriptModules.imported(behaviors)) {
-      var directory = resources.publish(base + "/modules", module.name(), module.files());
-      resources.specifiers.put(module, Map.of(module.name(), directory + module.entry()));
+      var url =
+          resources.publish(base + "/modules", module.name(), module.files(), module.entry());
+      resources.specifiers.put(module, Map.of(module.name(), url));
     }
     if (!workers.isEmpty()) {
       var path = hashedPath(base + "/scripts", "workers", WorkerGraph.RUNTIME, ".js");
@@ -79,8 +80,8 @@ public final class PageResources {
       resources.workerRuntime = path;
       for (var worker : workers) {
         var files = new WorkerGraph(worker, reporter).files();
-        var directory = resources.publish(base + "/workers", worker.name(), files);
-        resources.workerData.put(worker, Json.string(directory + files.getLast().url()));
+        var url = resources.publish(base + "/workers", worker.name(), files, worker.entry());
+        resources.workerData.put(worker, Json.string(url));
       }
     }
     for (var behavior : behaviors) {
@@ -89,13 +90,19 @@ public final class PageResources {
     return resources;
   }
 
-  private String publish(String base, String name, List<Asset> files) {
+  /// Publishes `files` under one content-hashed directory and returns the URL of `entry`.
+  private String publish(String base, String name, List<Asset> files, String entry) {
     var directory = ScriptModules.directory(base, name, files);
+    var url = "";
     for (var file : files) {
-      vendored.add(
-          new Asset(OutputPath.of(directory + file.path()), file.contentType(), file.content()));
+      var published =
+          new Asset(OutputPath.of(directory + file.path()), file.contentType(), file.content());
+      vendored.add(published);
+      if (file.path().value().equals(entry)) {
+        url = published.url();
+      }
     }
-    return directory;
+    return url;
   }
 
   /// The resources one page holds itself. Reports a vendored module it cannot embed to `reporter`.

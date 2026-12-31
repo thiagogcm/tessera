@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /// Finds where an ES module names other files: static and dynamic imports, and `new URL("file",
@@ -27,8 +28,20 @@ final class ModuleReferences {
     RESOLVE
   }
 
+  private static final Pattern SCHEME = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*:");
+
   /// Offsets delimit the literal including quotes, or the unsupported expression for a diagnostic.
-  record Reference(Kind kind, String specifier, int start, int end) {}
+  record Reference(Kind kind, String specifier, int start, int end) {
+    /// Whether the specifier is a whole URL, such as `https:` or `data:`.
+    boolean absolute() {
+      return SCHEME.matcher(specifier).lookingAt();
+    }
+
+    /// Whether the specifier is an import path from its importer, not a name.
+    boolean relative() {
+      return specifier.startsWith("./") || specifier.startsWith("../");
+    }
+  }
 
   private enum Type {
     WORD,
@@ -111,10 +124,14 @@ final class ModuleReferences {
     if (next.is("(")) {
       var specifier = token(index + 2);
       var after = token(index + 3);
-      return List.of(
-          specifier.type() == Type.STRING && (after.is(")") || after.is(","))
-              ? literal(Kind.DYNAMIC, specifier)
-              : expression(Kind.COMPUTED, index, index + 1));
+      if (specifier.type() == Type.STRING && (after.is(")") || after.is(","))) {
+        return List.of(literal(Kind.DYNAMIC, specifier));
+      }
+      var close = closing(index + 1);
+      // A method declaration, `import(name) {`, is not a call.
+      return token(close + 1).is("{")
+          ? List.of()
+          : List.of(expression(Kind.COMPUTED, index, close));
     }
     if (!next.is(".")) {
       return next.type() == Type.STRING ? List.of(literal(Kind.IMPORT, next)) : source(index + 1);
@@ -134,7 +151,7 @@ final class ModuleReferences {
       property = token(at++).text();
     }
     if (property.equals("resolve")) {
-      return List.of(expression(Kind.RESOLVE, index, at));
+      return List.of(expression(Kind.RESOLVE, index, token(at).is("(") ? closing(at) : at - 1));
     }
     if (!property.equals("url")) {
       return List.of();
@@ -147,11 +164,10 @@ final class ModuleReferences {
         return List.of(
             open == index - 3 && value.type() == Type.STRING
                 ? literal(Kind.FILE, value)
-                : new Reference(
-                    Kind.COMPUTED_URL, "", token(open - 2).start(), token(close).end()));
+                : expression(Kind.COMPUTED_URL, open - 2, close));
       }
     }
-    return List.of(new Reference(Kind.META_URL, "", token(index).start(), token(at - 1).end()));
+    return List.of(expression(Kind.META_URL, index, at - 1));
   }
 
   private int opening(int comma) {
@@ -166,20 +182,21 @@ final class ModuleReferences {
     return -1;
   }
 
-  private Reference expression(Kind kind, int start, int open) {
-    var end = token(open - 1).end();
-    if (token(open).is("(")) {
-      var depth = 0;
-      for (var at = open; at < tokens.size(); at++) {
-        if (token(at).is("(")) {
-          depth++;
-        } else if (token(at).is(")") && --depth == 0) {
-          end = token(at).end();
-          break;
-        }
+  /// The index of the `)` that closes the `(` at `open`, or `open` if nothing does.
+  private int closing(int open) {
+    var depth = 0;
+    for (var at = open; at < tokens.size(); at++) {
+      if (token(at).is("(")) {
+        depth++;
+      } else if (token(at).is(")") && --depth == 0) {
+        return at;
       }
     }
-    return new Reference(kind, "", token(start).start(), end);
+    return open;
+  }
+
+  private Reference expression(Kind kind, int first, int last) {
+    return new Reference(kind, "", token(first).start(), token(last).end());
   }
 
   /// The specifier after the `from` that ends the import or export clause starting at `index`. An

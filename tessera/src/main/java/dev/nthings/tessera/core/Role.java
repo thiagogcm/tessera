@@ -69,8 +69,10 @@ public enum Role {
   DOC_FOOTNOTE,
   DOC_NOTEREF;
 
+  private final String wireValue = Identifiers.fromConstant(name());
+
   /// The `role` attribute value, such as `doc-noteref`.
   public String wireValue() {
-    return Identifiers.fromConstant(name());
+    return wireValue;
   }
 }

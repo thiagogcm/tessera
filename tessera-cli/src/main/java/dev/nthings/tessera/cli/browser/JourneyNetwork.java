@@ -7,7 +7,6 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.site.CompiledSite;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -124,10 +123,10 @@ final class JourneyNetwork {
     step = index;
   }
 
-  void observe(Page page, String origin) {
+  void observe(Page page, LocalBrowser local) {
     page.onRequest(request -> {
-      if (request.url().startsWith(origin + "/")) {
-        var path = URI.create(request.url()).getRawPath();
+      var path = local.path(request.url());
+      if (path != null) {
         transfers.put(
             request,
             new Transfer(step, path, path.endsWith(".wasm") ? "wasm" : request.resourceType()));
@@ -137,7 +136,7 @@ final class JourneyNetwork {
         "**/*",
         route -> {
           var request = route.request();
-          if (!request.url().startsWith(origin + "/")) {
+          if (local.path(request.url()) == null) {
             route.abort();
             return;
           }
@@ -181,7 +180,7 @@ final class JourneyNetwork {
     var result = new ArrayList<Observation>();
     for (var entry : List.copyOf(transfers.entrySet())) {
       var transfer = entry.getValue();
-      var asset = files.get(URI.create("http://localhost" + transfer.path).getPath());
+      var asset = files.get(LocalBrowser.decode(transfer.path));
       result.add(
           new Observation(
               transfer.started,

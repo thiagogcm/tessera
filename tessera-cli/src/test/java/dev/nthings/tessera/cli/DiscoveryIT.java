@@ -36,6 +36,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,6 +51,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class DiscoveryIT {
   @TempDir Path directory;
+  private final Map<String, String> environment = new HashMap<>();
 
   @Test
   void findsJavaBeforeCheckoutAndAfterCompilationBreaks() throws Exception {
@@ -332,6 +334,7 @@ class DiscoveryIT {
                 PageScript.of(
                     "controls",
                     """
+                    fetch("/lookup?terms=a|b");
                     const main = document.querySelector("main");
                     main.innerHTML = `
                       <div style="height:45px;overflow:auto">
@@ -708,6 +711,47 @@ class DiscoveryIT {
     assertThat(failure.get("completedStep").getAsInt())
         .isBetween(failure.get("startedStep").getAsInt(), 3);
     assertThat(images.getLast().get("encodedBodyBytes").getAsInt()).isEqualTo(8);
+  }
+
+  @Test
+  void keepsTheMeasuredTransfersOfAJourneyThatTimesOut() throws Exception {
+    project(Search.class);
+    var id = snapshot(run(0, "prepare", "--reuse"));
+    var plan =
+        Files.writeString(
+            directory.resolve("search.json"),
+            """
+            {"timeoutMs":1000,"steps":[
+              {"action":"activate","selector":"button"},
+              {"action":"waitRequest","resource":"search.image","status":200},
+              {"action":"waitText","selector":"output","text":"never"}]}
+            """);
+    var report =
+        run(4, "journey", "/search/", "--snapshot", id, "--plan", plan.toString(), "--run");
+    assertThat(report.getAsJsonObject("error").get("message").getAsString()).contains("waitText");
+    assertThat(report.getAsJsonObject("data").getAsJsonArray("network").asList())
+        .map(JsonElement::getAsJsonObject)
+        .filteredOn(event -> event.get("type").getAsString().equals("wasm"))
+        .singleElement()
+        .satisfies(image ->
+            assertThat(image.get("encodedBodyBytes")).isEqualTo(image.get("publishedBytes")));
+  }
+
+  @Test
+  void aJourneyWithoutItsBrowserSuggestsTheInstallation() throws Exception {
+    var id = journeyPage();
+    var plan =
+        Files.writeString(
+            directory.resolve("tour.json"),
+            """
+            {"steps":[{"action":"measure","selector":"main"}]}
+            """);
+    environment.put("PLAYWRIGHT_BROWSERS_PATH", directory.resolve("browsers").toString());
+    var error =
+        run(4, "journey", "/", "--snapshot", id, "--plan", plan.toString(), "--run")
+            .getAsJsonObject("error");
+    assertThat(error.get("code").getAsString()).isEqualTo("browser.missing");
+    assertThat(error.getAsJsonArray("next").toString()).contains("install", "chromium");
   }
 
   @Test
@@ -1222,6 +1266,7 @@ class DiscoveryIT {
             .redirectError(stderr.toFile());
     builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
     builder.environment().put("PATH", directory.toString());
+    builder.environment().putAll(environment);
     var process = builder.start();
     process.getOutputStream().close();
     if (!process.waitFor(60, TimeUnit.SECONDS)) {

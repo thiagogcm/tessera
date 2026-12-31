@@ -48,9 +48,12 @@ record LocalBrowser(Playwright playwright, Browser browser, SitePreviewServer se
     return server.baseUrl();
   }
 
-  /// The encoded path of a URL on this site, or null for a URL elsewhere.
+  /// The encoded path of a URL on this site, or null for a URL elsewhere. Browsers send characters
+  /// that [URI] rejects, such as `|`, so the URL is not parsed.
   @Nullable String path(String url) {
-    return url.startsWith(origin() + "/") ? URI.create(url).getRawPath() : null;
+    return url.startsWith(origin() + "/")
+        ? url.substring(origin().length()).split("[?#]", 2)[0]
+        : null;
   }
 
   /// The decoded form of `path`, which names a route or a published file.

@@ -3,11 +3,12 @@ package dev.nthings.tessera.cli.browser;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.ForcedColors;
 import com.microsoft.playwright.options.ReducedMotion;
+import com.microsoft.playwright.options.ServiceWorkerPolicy;
+import com.microsoft.playwright.options.WaitForSelectorState;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Action;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Preferences;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
@@ -19,7 +20,6 @@ import dev.nthings.tessera.cli.publication.ProjectSources;
 import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.inspect.BrowserSource;
-import dev.nthings.tessera.publish.SitePreviewServer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -170,91 +170,98 @@ public final class BrowserJourney {
         new Browser.NewPageOptions()
             .setViewportSize(plan.width(), plan.height())
             .setDeviceScaleFactor(plan.density())
-            .setServiceWorkers(com.microsoft.playwright.options.ServiceWorkerPolicy.BLOCK);
-    try (var playwright =
-            Playwright.create(
-                new Playwright.CreateOptions()
-                    .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
-        var browser =
-            (request.engine().equals("chromium") ? playwright.chromium() : playwright.firefox())
-                .launch();
-        var server = SitePreviewServer.start(content.site(), 0);
-        var page = browser.newPage(options)) {
-      engineVersion = browser.version();
-      if (!request.screenshots().isEmpty()) {
-        problem = "Choose a new screenshot directory with an existing parent.";
-        Files.createDirectory(Path.of(request.screenshots()));
-      }
-      page.setDefaultTimeout(plan.timeoutMs());
-      var origin = server.baseUrl();
-      network.observe(page, origin);
-      emulate(page, plan.preferences());
-      // Leading failures are armed before navigation, including load-activated images.
-      while (index < plan.steps().size() && plan.steps().get(index).action() == Action.FAIL_ONCE) {
-        var step = plan.steps().get(index++);
-        network.arm(step);
-        steps.add(new Observation(index, step.action().id, step.preferences(), Map.of(), Map.of()));
-      }
-      problem = "The starting document did not load.";
-      var response = page.navigate(origin + route);
-      if (response == null || !response.ok()) {
+            .setServiceWorkers(ServiceWorkerPolicy.BLOCK);
+    try (var local = LocalBrowser.open(request.engine(), content.site());
+        var page = local.browser().newPage(options)) {
+      engineVersion = local.browser().version();
+      // Report a failed step while the page is open. Its transfer sizes are gone after closing.
+      try {
+        return play(local, page, route);
+      } catch (IOException | PlaywrightException | IllegalStateException failure) {
         return failure();
       }
-      while (index < plan.steps().size()) {
-        var step = plan.steps().get(index++);
-        problem =
-            "The "
-                + step.action().id
-                + " action failed or timed out. Check its target and readiness.";
-        network.begin(index);
-        var measurement = perform(page, step);
-        var focus = page.evaluate("() => (" + STATE + ")(document.activeElement || document.body)");
-        steps.add(
-            new Observation(
-                index,
-                step.action().id,
-                step.preferences(),
-                Objects.requireNonNull(focus),
-                measurement));
-        if (measurement instanceof JourneyCheckpoint.Comparison comparison
-            && comparison.equal().containsValue(false)) {
-          problem = comparison.describeFailure();
-          return failure();
-        }
-      }
-      if (network.unusedFailure()) {
-        problem = "A simulated failure was never requested.";
-        return failure();
-      }
-      var report = report();
-      var text = new StringBuilder(report.snapshot().describe());
-      text.append("\n")
-          .append(report.engine())
-          .append(" ")
-          .append(engineVersion)
-          .append(" ")
-          .append(plan.width())
-          .append("x")
-          .append(plan.height())
-          .append(" @")
-          .append(plan.density());
-      for (var step : steps) {
-        text.append("\n")
-            .append(step.step())
-            .append(" ")
-            .append(step.action())
-            .append(" focus ")
-            .append(step.focus())
-            .append(" ")
-            .append(step.measurement());
-      }
-      for (var resource : report.network()) {
-        text.append("\n").append(resource);
-      }
-      return Reply.ok(ProjectSources.describe(report, content.paths()), text.toString());
-    } catch (IOException | PlaywrightException | IllegalStateException failure) {
+    } catch (Refusal refusal) {
+      return refusal.reply();
+    } catch (PlaywrightException failure) {
       return failure();
     }
+  }
+
+  private Reply play(LocalBrowser local, Page page, String route) throws IOException {
+    if (!request.screenshots().isEmpty()) {
+      problem = "Choose a new screenshot directory with an existing parent.";
+      Files.createDirectory(Path.of(request.screenshots()));
+    }
+    page.setDefaultTimeout(plan.timeoutMs());
+    network.observe(page, local);
+    emulate(page, plan.preferences());
+    // Leading failures are armed before navigation, including load-activated images.
+    while (index < plan.steps().size() && plan.steps().get(index).action() == Action.FAIL_ONCE) {
+      var step = plan.steps().get(index++);
+      network.arm(step);
+      steps.add(new Observation(index, step.action().id, step.preferences(), Map.of(), Map.of()));
+    }
+    problem = "The starting document did not load.";
+    var response = page.navigate(local.origin() + route);
+    if (response == null || !response.ok()) {
+      return failure();
+    }
+    while (index < plan.steps().size()) {
+      var step = plan.steps().get(index++);
+      problem =
+          "The "
+              + step.action().id
+              + " action failed or timed out. Check its target and readiness.";
+      network.begin(index);
+      var measurement = perform(page, step);
+      var focus = page.evaluate("() => (" + STATE + ")(document.activeElement || document.body)");
+      steps.add(
+          new Observation(
+              index,
+              step.action().id,
+              step.preferences(),
+              Objects.requireNonNull(focus),
+              measurement));
+      if (measurement instanceof JourneyCheckpoint.Comparison comparison
+          && comparison.equal().containsValue(false)) {
+        problem = comparison.describeFailure();
+        return failure();
+      }
+    }
+    if (network.unusedFailure()) {
+      problem = "A simulated failure was never requested.";
+      return failure();
+    }
+    var report = report();
+    return Reply.ok(ProjectSources.describe(report, content.paths()), describe(report));
+  }
+
+  private static String describe(Report report) {
+    var text = new StringBuilder(report.snapshot().describe());
+    text.append("\n")
+        .append(report.engine())
+        .append(" ")
+        .append(report.engineVersion())
+        .append(" ")
+        .append(report.width())
+        .append("x")
+        .append(report.height())
+        .append(" @")
+        .append(report.density());
+    for (var step : report.steps()) {
+      text.append("\n")
+          .append(step.step())
+          .append(" ")
+          .append(step.action())
+          .append(" focus ")
+          .append(step.focus())
+          .append(" ")
+          .append(step.measurement());
+    }
+    for (var resource : report.network()) {
+      text.append("\n").append(resource);
+    }
+    return text.toString();
   }
 
   private Reply failure() {
@@ -298,11 +305,7 @@ public final class BrowserJourney {
 
   private Locator unique(Page page, String selector) {
     var locator = page.locator("css=" + selector);
-    locator
-        .first()
-        .waitFor(
-            new Locator.WaitForOptions()
-                .setState(com.microsoft.playwright.options.WaitForSelectorState.ATTACHED));
+    locator.first().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
     var count = locator.count();
     if (count != 1) {
       problem = "The selector matched " + count + " elements. Narrow it to one control.";

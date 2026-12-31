@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -253,7 +254,7 @@ class ImageVariantsTest {
     var chunk =
         ByteBuffer.allocate(data.length + 12)
             .putInt(data.length)
-            .put(type.getBytes(java.nio.charset.StandardCharsets.US_ASCII))
+            .put(type.getBytes(StandardCharsets.US_ASCII))
             .put(data);
     var crc = new CRC32();
     crc.update(chunk.array(), 4, data.length + 4);

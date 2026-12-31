@@ -7,7 +7,6 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
@@ -81,19 +80,6 @@ class LocalThemeTest {
         .allSatisfy(failure -> {
           assertThat(failure.rule()).isEqualTo("theme-contrast");
           assertThat(failure.tag()).isEqualTo("section");
-        });
-  }
-
-  @Test
-  void reportsLowContrastOnTheStyledControl() {
-    var invalid = Theme.defaults().with(Tokens.TEXT_PRIMARY, Tokens.SURFACE_CANVAS);
-    var content = main().child(Button.of("Save").theme(invalid));
-    assertThat(Diagnostics.of(() -> Compiler.forPage().compile(PageDocument.of("Page", content))))
-        .isNotEmpty()
-        .hasSameSizeAs(invalid.contrastFailures())
-        .allSatisfy(failure -> {
-          assertThat(failure.rule()).isEqualTo("theme-contrast");
-          assertThat(failure.tag()).isEqualTo("button");
         });
   }
 

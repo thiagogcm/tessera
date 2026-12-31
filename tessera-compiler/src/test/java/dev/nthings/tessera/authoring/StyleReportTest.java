@@ -30,12 +30,14 @@ import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.util.List;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 
 class StyleReportTest {
   @Test
   void measuredSiteAndDeclarationHistoryBelongToTheSameEdition() {
-    var editions = java.util.List.of("Morning", "Evening").iterator();
+    var editions = List.of("Morning", "Evening").iterator();
     var snapshot =
         Inspector.of(Compiler.forSite())
             .route(
@@ -77,7 +79,7 @@ class StyleReportTest {
                             "Story", main(p("Story").fontWeight(400).fontWeight(600))))));
     for (var path : publication.site().pages().keySet()) {
       var block =
-          java.util.Objects.requireNonNull(publication.styles().get(path))
+          Objects.requireNonNull(publication.styles().get(path))
               .overrides()
               .forProperty("font-weight")
               .blocks()

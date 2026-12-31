@@ -1,8 +1,11 @@
 package dev.nthings.tessera.browser;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
+import com.microsoft.playwright.Locator;
 import java.util.List;
+import java.util.Map;
 
 class WaterfallIT {
   @BothEngines
@@ -22,8 +25,7 @@ class WaterfallIT {
     assertThat(session.text("Showing 64–104 ms")).isVisible();
     var box = ruler.boundingBox();
     var band = ruler.locator("span").boundingBox();
-    org.assertj.core.api.Assertions.assertThat(Math.abs(band.x - box.x - box.width * .4))
-        .isLessThan(1);
+    assertThat(Math.abs(band.x - box.x - box.width * .4)).isLessThan(1);
     ruler.press("Home");
     assertThat(session.text("Showing 0–160 ms")).isVisible();
     String edit =
@@ -92,12 +94,8 @@ class WaterfallIT {
           }));
         }
         """;
-    org.assertj.core.api.Assertions.assertThat(
-            ruler.evaluate(wheel, java.util.Map.of("ctrlKey", true)))
-        .isEqualTo(true);
-    org.assertj.core.api.Assertions.assertThat(
-            ruler.evaluate(wheel, java.util.Map.of("altKey", true)))
-        .isEqualTo(false);
+    assertThat(ruler.evaluate(wheel, Map.of("ctrlKey", true))).isEqualTo(true);
+    assertThat(ruler.evaluate(wheel, Map.of("altKey", true))).isEqualTo(false);
     assertThat(session.text("Showing 40–120 ms")).isVisible();
   }
 
@@ -113,8 +111,7 @@ class WaterfallIT {
     mouse.move(box.x + box.width * .75, box.y + 8);
     var band = ruler.locator(":scope > :last-child");
     assertThat(band).isVisible();
-    org.assertj.core.api.Assertions.assertThat(Math.abs(band.boundingBox().width - box.width * .5))
-        .isLessThan(1);
+    assertThat(Math.abs(band.boundingBox().width - box.width * .5)).isLessThan(1);
     page.keyboard().press("Escape");
     mouse.up();
     assertThat(band).isHidden();
@@ -157,10 +154,7 @@ class WaterfallIT {
   @BothEngines
   void staticLinksReachFullDetails(Session session) {
     var page = session.open("/waterfall/static/");
-    var bank =
-        page.locator("a")
-            .filter(
-                new com.microsoft.playwright.Locator.FilterOptions().setHasText("Authorize card"));
+    var bank = page.locator("a").filter(new Locator.FilterOptions().setHasText("Authorize card"));
     assertThat(bank).containsText("82 ms");
     bank.click();
     assertThat(page.locator(":target")).containsText("Bank authorization");

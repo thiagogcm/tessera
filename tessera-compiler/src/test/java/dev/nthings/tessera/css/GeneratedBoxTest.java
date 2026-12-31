@@ -8,6 +8,7 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.support.Diagnostics;
+import java.util.LinkedHashMap;
 import org.junit.jupiter.api.Test;
 
 class GeneratedBoxTest {
@@ -39,7 +40,7 @@ class GeneratedBoxTest {
             .styles(Layout.overlay(s -> s.on(Media.FORCED_COLORS, h -> h.hidden())));
     assertThat(preset.needsColumn()).isTrue();
     var shape = new Declarations();
-    preset.writeLiveShape(shape, new java.util.LinkedHashMap<>(), _ -> {});
+    preset.writeLiveShape(shape, new LinkedHashMap<>(), _ -> {});
     var sink = new CssSink.Text();
     shape.writeBody(sink);
     assertThat(sink.toString())

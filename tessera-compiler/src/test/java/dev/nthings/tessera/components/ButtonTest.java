@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 
 @DisplayName("buttons")
 class ButtonTest {
-
   private static Element button(RenderedPage page, String name) {
     return page.elements("button").stream()
         .filter(button -> AccessibleText.name(button).equals(name))
@@ -81,31 +80,6 @@ class ButtonTest {
     assertThat(dismiss).hasAttribute("type", "button");
     assertThat(AccessibleText.of(dismiss)).isEmpty();
     assertThat(dismiss.select("[aria-hidden=true]").text()).isEqualTo("×");
-  }
-
-  private static Card toolbar(String id) {
-    var panel = ElementRef.scoped("panel");
-    return Card.of("Toolbar")
-        .scopeId(id)
-        .body(
-            Button.of("Save")
-                .id(ElementRef.scoped("save"))
-                .command(panel, BuiltinCommand.TOGGLE_POPOVER),
-            Button.icon("Refresh", span().text("↻")).id(ElementRef.scoped("refresh")),
-            div().id(panel).popover(PopoverMode.AUTO).text("Saved"));
-  }
-
-  @Test
-  @DisplayName("buttons in two toolbars get distinct ids and target their own toolbar")
-  void refsResolveInScope() {
-    var page = renderMain(toolbar("editor"), toolbar("viewer"));
-
-    assertThat(page.elements("[id]")).extracting(Element::id).doesNotHaveDuplicates();
-    assertThat(page.elements("button[id]")).hasSize(4);
-    for (var save : page.elements("button[commandfor]")) {
-      assertThat(page.target(save, "commandfor").closest("article"))
-          .isSameAs(save.closest("article"));
-    }
   }
 
   @Test

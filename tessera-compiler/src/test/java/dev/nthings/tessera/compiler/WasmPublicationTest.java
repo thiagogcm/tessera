@@ -1,5 +1,6 @@
 package dev.nthings.tessera.compiler;
 
+import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
@@ -292,12 +293,7 @@ class WasmPublicationTest {
             "wasm-mount-placement"),
         argumentSet(
             "a fallback action that cannot launch Java",
-            wasmMount(
-                "host",
-                "view",
-                bundle,
-                WasmActivation.PRESS,
-                dev.nthings.tessera.core.Elements.button("About")),
+            wasmMount("host", "view", bundle, WasmActivation.PRESS, button("About")),
             "wasm-activation"),
         argumentSet(
             "an unlabeled image in the fallback",

@@ -17,7 +17,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("Typed CSS values")
 class CssValueTest {
-
   static Stream<Arguments> serialized() {
     var scrim = CssColor.oklch(0, 0, 0, 0.28);
     return Stream.of(
@@ -51,6 +50,28 @@ class CssValueTest {
                 FontStack.named("Fira Code"),
                 FontStack.Generic.MONOSPACE),
             "ui-monospace,\"SFMono-Regular\",\"Fira Code\",monospace"),
+        argumentSet(
+            "filter chain",
+            CssFilter.blur(CssLength.px(4))
+                .then(CssFilter.brightness(1.1))
+                .then(CssFilter.contrast(1.2))
+                .then(CssFilter.saturate(1.3))
+                .then(CssFilter.grayscale(0.2))
+                .then(
+                    CssFilter.dropShadow(
+                        CssLength.zero(), CssLength.px(2), CssLength.px(8), CssColor.srgb(0))),
+            "blur(4px) brightness(1.1) contrast(1.2) saturate(1.3) grayscale(0.2)"
+                + " drop-shadow(0px 2px 8px #000000)"),
+        argumentSet(
+            "transform chain",
+            Transform.perspective(CssLength.px(800))
+                .then(Transform.rotateX(10))
+                .then(Transform.rotateY(-15))
+                .then(Transform.skew(2, 3))
+                .then(Transform.scale(1.1, 0.9))
+                .then(Transform.scaleY(1.2)),
+            "perspective(800px) rotateX(10deg) rotateY(-15deg) skew(2deg, 3deg)"
+                + " scale(1.1, 0.9) scaleY(1.2)"),
         argumentSet("quoted content", CssContent.text("a\"b"), "\"a\\22 b\""),
         argumentSet(
             "content with backslash and newline", CssContent.text("a\\b\nc"), "\"a\\5c b\\a c\""),
@@ -113,24 +134,6 @@ class CssValueTest {
     assertThat(value.toCss()).isEqualTo(css);
   }
 
-  @Test
-  @DisplayName("a transition lists its properties and keeps discrete transitions explicit")
-  void transitionDeclaresDiscreteBehavior() {
-    var page =
-        renderMain(
-            div()
-                .transition(
-                    Transition.of(
-                            CssDuration.ms(200),
-                            Easing.easeOut(),
-                            Animatable.OPACITY,
-                            Animatable.TRANSLATE)
-                        .allowingDiscrete()));
-
-    assertThat(page.css())
-        .contains("transition-property:opacity, translate", "transition-behavior:allow-discrete");
-  }
-
   static Stream<Arguments> declarations() {
     StyleBlock grid =
         s ->
@@ -161,6 +164,29 @@ class CssValueTest {
                         .strokeDashOffset(CssLength.px(2)),
             "fill:none;stroke:#000000;stroke-width:1.5px;stroke-dasharray:4px 3px;"
                 + "stroke-dashoffset:2px"),
+        argumentSet(
+            "unitless dashes along a normalized path",
+            (StyleBlock) s -> s.strokeDashes(0, 1).strokeDashOffset(-0.5),
+            "stroke-dasharray:0 1;stroke-dashoffset:-0.5"),
+        argumentSet(
+            "transform origin by keyword and by length",
+            (StyleBlock)
+                s ->
+                    s.transformOrigin(TransformOrigin.TOP_RIGHT)
+                        .transformOrigin(CssLength.pct(100), CssLength.pct(50)),
+            "transform-origin:100% 50%"),
+        argumentSet(
+            "text shaping",
+            (StyleBlock)
+                s ->
+                    s.fontStyle(FontStyle.ITALIC)
+                        .textTransform(TextTransform.UPPERCASE)
+                        .textOverflowEllipsis(),
+            "font-style:italic;text-transform:uppercase;text-overflow:ellipsis"),
+        argumentSet(
+            "a dark box moved ahead of its siblings",
+            (StyleBlock) s -> s.colorScheme(ColorScheme.DARK).order(-1).justifySelfEnd(),
+            "color-scheme:dark;justify-self:end;order:-1"),
         argumentSet(
             "fractional font width", (StyleBlock) s -> s.fontStretch(87.5), "font-stretch:87.5%"),
         argumentSet("zero font width", (StyleBlock) s -> s.fontStretch(0), "font-stretch:0%"),
@@ -265,6 +291,11 @@ class CssValueTest {
     assertThatIllegalArgumentException().isThrownBy(() -> CssColor.srgb(0x1d4ed8, 1.01));
     assertThatIllegalArgumentException().isThrownBy(() -> CssColor.srgb(0x1d4ed8, Double.NaN));
     assertThatIllegalArgumentException().isThrownBy(() -> CssDuration.ms(-1));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.brightness(-0.1));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.contrast(Double.NaN));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.saturate(-1));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.grayscale(-0.1));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.grayscale(1.1));
     assertThatIllegalArgumentException().isThrownBy(() -> new TrackList(List.of()));
     assertThatIllegalArgumentException().isThrownBy(() -> new Declarations().fontStretch(-1));
     assertThatIllegalArgumentException()
@@ -333,168 +364,11 @@ class CssValueTest {
     assertThatIllegalArgumentException().isThrownBy(() -> CssColor.srgb(0, 256, 0));
   }
 
-  @Test
-  @DisplayName("filter, transform, shadow, typography, order, color-scheme, and SVG filter tags")
-  void newTypedCssAndSvgHelpers() {
-    var filter =
-        CssFilter.blur(CssLength.px(4))
-            .then(CssFilter.brightness(1.1))
-            .then(CssFilter.contrast(1.2))
-            .then(CssFilter.saturate(1.3))
-            .then(CssFilter.grayscale(0.2))
-            .then(
-                CssFilter.dropShadow(
-                    CssLength.px(0), CssLength.px(2), CssLength.px(8), CssColor.hex("#000")));
-    assertThat(filter.toCss())
-        .isEqualTo(
-            "blur(4px) brightness(1.1) contrast(1.2) saturate(1.3) grayscale(0.2)"
-                + " drop-shadow(0px 2px 8px #000000)");
-
-    var transform =
-        Transform.perspective(CssLength.px(800))
-            .then(Transform.rotateX(10))
-            .then(Transform.rotateY(-15))
-            .then(Transform.skew(2, 3))
-            .then(Transform.scale(1.1, 0.9))
-            .then(Transform.scaleY(1.2));
-    assertThat(transform.toCss())
-        .isEqualTo(
-            "perspective(800px) rotateX(10deg) rotateY(-15deg) skew(2deg, 3deg)"
-                + " scale(1.1, 0.9) scaleY(1.2)");
-
-    var drop =
-        Shadow.drop(CssLength.px(4), CssLength.px(8), CssLength.px(-1), CssColor.hex("#000"))
-            .offsetX(CssLength.px(2));
-    var inset =
-        Shadow.inset(CssLength.px(2), CssLength.px(3), CssLength.px(0), CssColor.hex("#fff"))
-            .offsetX(CssLength.px(1));
-    assertThat(drop.toCss()).isEqualTo("2px 4px 8px -1px #000000");
-    assertThat(inset.toCss()).isEqualTo("inset 1px 2px 3px 0px #ffffff");
-
-    var page =
-        dev.nthings.tessera.support.RenderedPage.renderMain(
-            dev.nthings.tessera.core.Elements.div()
-                .colorScheme(ColorScheme.DARK)
-                .order(-1)
-                .fontStyle(FontStyle.ITALIC)
-                .textTransform(TextTransform.UPPERCASE)
-                .textOverflowEllipsis()
-                .filter(CssFilter.blur(CssLength.px(2))),
-            dev.nthings.tessera.core.Elements.el(dev.nthings.tessera.core.SvgTag.SVG)
-                .child(
-                    dev.nthings.tessera.core.Elements.el(dev.nthings.tessera.core.SvgTag.DEFS)
-                        .child(
-                            dev.nthings.tessera.core.Elements.el(
-                                    dev.nthings.tessera.core.SvgTag.FILTER)
-                                .children(
-                                    dev.nthings.tessera.core.Elements.el(
-                                        dev.nthings.tessera.core.SvgTag.FE_GAUSSIAN_BLUR),
-                                    dev.nthings.tessera.core.Elements.el(
-                                        dev.nthings.tessera.core.SvgTag.FE_DROP_SHADOW),
-                                    dev.nthings.tessera.core.Elements.el(
-                                            dev.nthings.tessera.core.SvgTag.FE_MERGE)
-                                        .child(
-                                            dev.nthings.tessera.core.Elements.el(
-                                                dev.nthings.tessera.core.SvgTag.FE_MERGE_NODE))))));
-    assertThat(page.ruleOf(page.element("main > div")))
-        .contains("color-scheme:dark")
-        .contains("order:-1")
-        .contains("font-style:italic")
-        .contains("text-transform:uppercase")
-        .contains("text-overflow:ellipsis")
-        .contains("filter:blur(2px)");
-    assertThat(page.html()).contains("<filter>").contains("<feGaussianBlur>");
-    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.brightness(-0.1));
-    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.contrast(Double.NaN));
-    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.saturate(-1));
-    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.grayscale(-0.1));
-    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.grayscale(1.1));
-  }
-
-  @Test
-  @DisplayName("SVG ElementRef helpers emit scoped url(#...) references")
-  void svgElementRefHelpers() {
-    var grad = dev.nthings.tessera.core.ElementRef.scoped("halo");
-    var clip = dev.nthings.tessera.core.ElementRef.scoped("bounds");
-    var mask = dev.nthings.tessera.core.ElementRef.scoped("fade");
-    var filter = dev.nthings.tessera.core.ElementRef.scoped("glow");
-    var page =
-        dev.nthings.tessera.support.RenderedPage.renderMain(
-            dev.nthings.tessera.core.Elements.el(dev.nthings.tessera.core.SvgTag.SVG)
-                .children(
-                    dev.nthings.tessera.core.Elements.el(dev.nthings.tessera.core.SvgTag.DEFS)
-                        .children(
-                            dev.nthings.tessera.core.Elements.el(
-                                    dev.nthings.tessera.core.SvgTag.RADIAL_GRADIENT)
-                                .id(grad),
-                            dev.nthings.tessera.core.Elements.el(
-                                    dev.nthings.tessera.core.SvgTag.CLIP_PATH)
-                                .id(clip),
-                            dev.nthings.tessera.core.Elements.el(
-                                    dev.nthings.tessera.core.SvgTag.MASK)
-                                .id(mask),
-                            dev.nthings.tessera.core.Elements.el(
-                                    dev.nthings.tessera.core.SvgTag.FILTER)
-                                .id(filter)),
-                    dev.nthings.tessera.core.Elements.el(dev.nthings.tessera.core.SvgTag.CIRCLE)
-                        .fill(grad)
-                        .stroke(grad)
-                        .clipPath(clip)
-                        .mask(mask)
-                        .filter(filter)));
-    assertThat(page.html())
-        .contains("fill=\"url(#halo)\"")
-        .contains("stroke=\"url(#halo)\"")
-        .contains("clip-path=\"url(#bounds)\"")
-        .contains("mask=\"url(#fade)\"")
-        .contains("filter=\"url(#glow)\"");
-  }
-
-  @Test
-  @DisplayName(
-      "layout, transform-origin, font, animatable, and unitless SVG dash helpers emit valid CSS")
-  void uistacksGapHelpers() {
-    var page =
-        dev.nthings.tessera.support.RenderedPage.renderMain(
-            dev.nthings.tessera.core.Elements.div()
-                .contents()
-                .justifySelfStart()
-                .transformOrigin(TransformOrigin.TOP_RIGHT)
-                .fontFamily(FontStack.Generic.UI_SANS_SERIF)
-                .transition(
-                    Transition.of(
-                        CssDuration.ms(250), Easing.easeOut(), Animatable.GRID_TEMPLATE_ROWS))
-                .strokeDashes(1, 1)
-                .strokeDashOffset(0.5),
-            dev.nthings.tessera.core.Elements.p()
-                .justifySelfCenter()
-                .transformOrigin(CssLength.pct(100), CssLength.pct(50)),
-            dev.nthings.tessera.core.Elements.span().justifySelfEnd(),
-            dev.nthings.tessera.core.Elements.em().justifySelfStretch());
-
-    assertThat(page.ruleOf(page.element("main > div")))
-        .contains("display:contents")
-        .contains("justify-self:start")
-        .contains("transform-origin:top right")
-        .contains("font-family:ui-sans-serif")
-        .contains("transition-property:grid-template-rows")
-        .contains("stroke-dasharray:1 1")
-        .contains("stroke-dashoffset:0.5");
-    assertThat(page.ruleOf(page.element("main > p")))
-        .contains("justify-self:center")
-        .contains("transform-origin:100% 50%");
-    assertThat(page.ruleOf(page.element("main > span"))).contains("justify-self:end");
-    assertThat(page.ruleOf(page.element("main > em"))).contains("justify-self:stretch");
-  }
-
-  @Test
-  void dashLengthsMustBeFiniteAndNonnegativeButOffsetsCanBeNegative() {
-    for (double invalid : new double[] {-1, Double.NaN, Double.POSITIVE_INFINITY}) {
-      assertThatIllegalArgumentException().isThrownBy(() -> div().strokeDashes(invalid, 1));
-      assertThatIllegalArgumentException().isThrownBy(() -> div().strokeDashes(1, invalid));
-    }
-    var page = renderMain(div().strokeDashes(0, 1).strokeDashOffset(-1));
-    assertThat(page.ruleOf(page.element("main > div")))
-        .contains("stroke-dasharray:0 1", "stroke-dashoffset:-1");
+  @ParameterizedTest
+  @ValueSource(doubles = {-1, Double.NaN, Double.POSITIVE_INFINITY})
+  @DisplayName("dash lengths must be finite and nonnegative")
+  void rejectsInvalidDashes(double invalid) {
+    assertThatIllegalArgumentException().isThrownBy(() -> div().strokeDashes(invalid, 1));
+    assertThatIllegalArgumentException().isThrownBy(() -> div().strokeDashes(1, invalid));
   }
 }

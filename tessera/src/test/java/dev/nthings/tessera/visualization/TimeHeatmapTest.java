@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import dev.nthings.tessera.visualization.Distribution.Bucket;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 
 class TimeHeatmapTest {
@@ -14,7 +15,7 @@ class TimeHeatmapTest {
     var data =
         new TimeSeries<>(
             new TimeWindow(0, 5000),
-            java.util.stream.LongStream.rangeClosed(0, 5)
+            LongStream.rangeClosed(0, 5)
                 .mapToObj(i -> new TimeSeries.Sample<>(1000 * i, Distribution.of(10 * i)))
                 .toList());
     var seconds = data.regular(1000);

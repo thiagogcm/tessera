@@ -2,8 +2,7 @@ package dev.nthings.tessera.browser;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
-import com.microsoft.playwright.Route;
-import java.util.ArrayList;
+import java.util.List;
 
 class WaterfallIT {
   @BothEngines
@@ -37,10 +36,10 @@ class WaterfallIT {
           });
         }
         """;
-    page.evaluate(edit, java.util.List.of(20, 119));
+    page.evaluate(edit, List.of(20, 119));
     assertThat(session.text("Showing 20–120 ms")).isVisible();
     // The end offset still refers to 21 ms, even after the start moves to 100.
-    page.evaluate(edit, java.util.List.of(100, 12));
+    page.evaluate(edit, List.of(100, 12));
     assertThat(session.text("Showing 100–101 ms")).isVisible();
   }
 
@@ -169,16 +168,12 @@ class WaterfallIT {
 
   @BothEngines
   void selectionAndFocusSurviveStartupAndReorder(Session session) {
-    var held = new ArrayList<Route>();
-    var page = session.page();
-    page.route("**/*.wasm", held::add);
-    session.open("/waterfall/");
+    var images = session.hold("**/*.wasm");
+    var page = session.open("/waterfall/");
     var bank = page.locator("[role=list] a[href$='detail-bank']");
     bank.click();
     bank.focus();
-    page.waitForCondition(() -> !held.isEmpty());
-    page.unrouteAll();
-    held.forEach(Route::resume);
+    session.release(images);
     assertThat(bank).hasAttribute("aria-current", "true");
     assertThat(bank).isFocused();
     session.button("Longest first").click();

@@ -213,8 +213,7 @@ class BundleLoadingIT {
     assertThat(retry).isFocused();
     for (int width : List.of(320, 390)) {
       page.setViewportSize(width, 844);
-      Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-          .isEqualTo(true);
+      session.assertNoSidewaysScroll();
     }
     retry.press("Enter");
     session.button("Increment").click();

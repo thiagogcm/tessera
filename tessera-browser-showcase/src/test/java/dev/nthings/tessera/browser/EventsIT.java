@@ -2,6 +2,7 @@ package dev.nthings.tessera.browser;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import com.microsoft.playwright.options.AriaRole;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 
@@ -56,7 +57,7 @@ class EventsIT {
     pad.click();
     pad.hover();
     session.page().mouse().wheel(0, 60);
-    var log = session.role(com.microsoft.playwright.options.AriaRole.LIST, "Event log");
+    var log = session.role(AriaRole.LIST, "Event log");
     assertThat(log).containsText("mouse");
     assertThat(log).containsText("PIXEL");
   }

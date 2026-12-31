@@ -116,6 +116,20 @@ final class Session {
         });
   }
 
+  /// Holds every request that matches `pattern` until [#release].
+  List<Route> hold(String pattern) {
+    var held = new ArrayList<Route>();
+    page.route(pattern, held::add);
+    return held;
+  }
+
+  /// Waits until a request is held, then lets it and every later one through.
+  void release(List<Route> held) {
+    page.waitForCondition(() -> !held.isEmpty());
+    page.unrouteAll();
+    held.forEach(Route::resume);
+  }
+
   /// Allows errors containing non-empty `fragment`, however many are reported.
   void expectError(String fragment) {
     if (fragment.isBlank()) {
@@ -126,14 +140,8 @@ final class Session {
 
   /// Waits until an error containing `fragment` is reported, and allows it.
   void awaitError(String fragment) {
-    awaitErrors(1, fragment);
-  }
-
-  /// Waits until at least `count` errors matching `fragment` have been reported, and allows them.
-  void awaitErrors(int count, String fragment) {
     expectError(fragment);
-    page.waitForCondition(
-        () -> errors.stream().filter(error -> error.contains(fragment)).count() >= count);
+    page.waitForCondition(() -> errors.stream().anyMatch(error -> error.contains(fragment)));
   }
 
   /// Every error reported so far, expected or not.
@@ -176,6 +184,13 @@ final class Session {
     } else {
       assertThat(list).hasText(items);
     }
+  }
+
+  /// Asserts that the page needs no horizontal scrolling at its current width.
+  void assertNoSidewaysScroll() {
+    Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        .as("the page fits its width")
+        .isEqualTo(true);
   }
 
   /// `[selectionStart, selectionEnd, selectionDirection]` of a text control, as a list.

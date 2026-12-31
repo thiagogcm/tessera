@@ -9,16 +9,42 @@ import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ForcedColors;
 import com.microsoft.playwright.options.ReducedMotion;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 
 class MonitorIT {
-  @BothEngines
-  void movingFromTheHeatmapToTheCountKeepsTheSelectedRequests(Session session) {
+  /// Opens the monitor with one snapshot of the feed on screen.
+  private static Page openPaused(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    return page;
+  }
+
+  /// Opens the monitor on the 11 seconds of the latency spike.
+  private static Page openSpike(Session session) {
     var page = session.open("/monitor/");
     session.button("Compare spike").click();
     assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
+    return page;
+  }
+
+  /// Selects the range from `second` of a minute to `duration` seconds later.
+  private static void selectRange(Session session, int second, int duration) {
+    var start = session.field("Start");
+    int offset = Math.floorMod(second - second(start.getAttribute("aria-valuetext")), 60);
+    start.fill(Integer.toString(offset));
+    // The end counts from one second after the start, so wait until it follows the new start.
+    var end = session.field("End");
+    assertThat(end).hasAttribute("max", Integer.toString(58 - offset));
+    end.fill(Integer.toString(duration - 1));
+  }
+
+  @BothEngines
+  void movingFromTheHeatmapToTheCountKeepsTheSelectedRequests(Session session) {
+    var page = openSpike(session);
     var plot = session.role(AriaRole.SLIDER, "Requests by second and latency");
     plot.evaluate("el => el.scrollIntoView({block:'center'})");
     var box = Objects.requireNonNull(plot.boundingBox());
@@ -35,9 +61,7 @@ class MonitorIT {
 
   @BothEngines
   void narrowPlotsMakeRoomForCountsAndKeepTimeLabelsApart(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Compare spike").click();
-    assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
+    var page = openSpike(session);
     var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
     var latency = session.role(AriaRole.SLIDER, "Response time");
     var traffic = session.role(AriaRole.SLIDER, "Requests per second");
@@ -171,8 +195,7 @@ class MonitorIT {
     heat.evaluate("plot => plot.scrollIntoView({block:'center'})");
     assertThat(hint).containsText("00:38");
     checkHint(heat, .5);
-    Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-        .isEqualTo(true);
+    session.assertNoSidewaysScroll();
     page.keyboard().press("Escape");
     assertThat(hint).isHidden();
     assertThat(heat).isFocused();
@@ -204,9 +227,7 @@ class MonitorIT {
 
   @BothEngines
   void rowKeysFollowVisibleReportsAcrossGapsAndReturnToTheChart(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
+    var page = openPaused(session);
     page.locator("summary").press("Enter");
     var times = page.locator("details tbody th button");
     assertThat(times).hasCount(58);
@@ -291,9 +312,7 @@ class MonitorIT {
 
   @BothEngines
   void markerAndLabelsTrackTheSvgInsideARightToLeftDocument(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
+    var page = openPaused(session);
     var plot = page.locator("svg[aria-label='Response time']");
     page.locator("summary").click();
     var first = page.locator("details tbody tr").last();
@@ -322,7 +341,7 @@ class MonitorIT {
                   && Math.abs(point.top + point.height / 2 - area.top - area.height * (1 - value / 800)) < 1));
             }
             """,
-            java.util.List.of(median, p95));
+            List.of(median, p95));
     Assertions.assertThat(aligned).isEqualTo(true);
   }
 
@@ -354,8 +373,7 @@ class MonitorIT {
     assertThat(session.role(AriaRole.GROUP, "Range histogram")).containsText("≥700 ms");
     assertThat(page.locator("details thead")).containsText("<100 ms");
     page.setViewportSize(320, 780);
-    Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-        .isEqualTo(true);
+    session.assertNoSidewaysScroll();
   }
 
   @BothEngines
@@ -412,11 +430,9 @@ class MonitorIT {
 
   @BothEngines
   void bothPlotsUseTheSameCursorAndFreezeOneSnapshot(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
+    var page = openPaused(session);
     var latency = page.locator("svg[aria-label='Response time']");
     var rate = page.locator("svg[aria-label='Requests per second']");
-    session.button("Follow live").waitFor();
     var latest = latency.getAttribute("aria-valuetext");
     assertThat(page.locator("details tbody tr")).hasCount(0);
     page.locator("summary").click();
@@ -462,8 +478,7 @@ class MonitorIT {
     page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
     assertThat(latency.locator("path[pathLength]").first()).hasCSS("animation-name", "none");
     page.setViewportSize(390, 830);
-    Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-        .isEqualTo(true);
+    session.assertNoSidewaysScroll();
   }
 
   @BothEngines
@@ -528,9 +543,7 @@ class MonitorIT {
 
   @BothEngines
   void tappingTheOverviewOpensAPresetThenRecentersTheEditedRange(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
+    var page = openPaused(session);
     var overview = session.role(AriaRole.IMG, "Latency overview");
     var start = session.field("Start");
     var latency = session.role(AriaRole.SLIDER, "Response time");
@@ -556,9 +569,7 @@ class MonitorIT {
 
   @BothEngines
   void oneBrushedIntervalFiltersBothPlotsTotalsAndRowsAndCanRevealAPin(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
+    var page = openPaused(session);
     page.locator("summary").click();
     var rows = page.locator("details tbody tr");
     assertThat(rows).hasCount(58);
@@ -634,15 +645,9 @@ class MonitorIT {
 
   @BothEngines
   void selectingOnlyMissingReportsKeepsControlsAndDoesNotInventIdleTraffic(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
-    var start = session.field("Start");
+    var page = openPaused(session);
     var end = session.field("End");
-    int gap = Math.floorMod(16 - second(start.getAttribute("aria-valuetext")), 60);
-    start.fill(Integer.toString(gap));
-    assertThat(end).hasAttribute("max", Integer.toString(58 - gap));
-    end.fill("0");
+    selectRange(session, 16, 1);
     assertThat(session.text("No reports in this interval")).isVisible();
     var totals = session.role(AriaRole.GROUP, "Selected interval");
     assertThat(totals).containsText("0 of 2 seconds reported");
@@ -675,9 +680,7 @@ class MonitorIT {
 
   @BothEngines
   void inspectingAHeatmapColumnUpdatesBothPlotsAndReportsTheActualBucketCounts(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
+    var page = openPaused(session);
     page.locator("summary").click();
     var rows = page.locator("details tbody tr");
     assertThat(rows).hasCount(58);
@@ -706,9 +709,7 @@ class MonitorIT {
 
   @BothEngines
   void clickingAGapClearsThePreviewAndAnExpiredPinKeepsItsOriginalReading(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
+    var page = openPaused(session);
     var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
     var from = second(session.field("Start").getAttribute("aria-valuetext"));
     int gap = Math.floorMod(16 - from, 60);
@@ -738,15 +739,10 @@ class MonitorIT {
 
   @BothEngines
   void filteringTheSlowTailAlignsRequestsPercentilesAndPlotsEvenWithZeroMatches(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
+    var page = openPaused(session);
     var start = session.field("Start");
     var end = session.field("End");
-    int first = 37 - second(start.getAttribute("aria-valuetext"));
-    start.fill(Integer.toString(first));
-    assertThat(end).hasAttribute("max", Integer.toString(58 - first));
-    end.fill("1");
+    selectRange(session, 37, 2);
     var totals = session.role(AriaRole.GROUP, "Selected interval");
     assertThat(totals).containsText("00:37 – 00:39");
 
@@ -832,8 +828,7 @@ class MonitorIT {
     assertThat(start).hasAttribute("aria-valuetext", "00:37");
     assertThat(end).hasAttribute("aria-valuetext", "00:39");
     page.setViewportSize(320, 780);
-    Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-        .isEqualTo(true);
+    session.assertNoSidewaysScroll();
   }
 
   @BothEngines
@@ -892,9 +887,7 @@ class MonitorIT {
 
   @BothEngines
   void comparingTheSpikeKeepsTheRolloutAtItsTimeWhenResizingAndPanning(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
+    var page = openPaused(session);
     var comparison = session.role(AriaRole.TABLE, "Period comparison");
     assertThat(comparison).hasCount(0);
     page.locator("summary").click();
@@ -953,15 +946,8 @@ class MonitorIT {
 
   @BothEngines
   void anUnreportedBaselineCannotSupplyACountOrDelta(Session session) {
-    session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
-    var start = session.field("Start");
-    var end = session.field("End");
-    int first = 18 - second(start.getAttribute("aria-valuetext"));
-    start.fill(Integer.toString(first));
-    assertThat(end).hasAttribute("max", Integer.toString(58 - first));
-    end.fill("0");
+    openPaused(session);
+    selectRange(session, 18, 1);
     assertThat(session.role(AriaRole.GROUP, "Selected interval"))
         .containsText("2 of 2 seconds reported");
     assertThat(session.text("0 of 2 seconds reported")).isVisible();
@@ -982,9 +968,7 @@ class MonitorIT {
 
   @BothEngines
   void rapidKeysMoveAndPinBeforeTheNextRender(Session session) {
-    var page = session.open("/monitor/");
-    session.button("Pause").click();
-    session.button("Follow live").waitFor();
+    var page = openPaused(session);
     page.locator("summary").click();
     assertThat(page.locator("details tbody tr").first()).isVisible();
     var third = page.locator("details tbody th").allTextContents().reversed().get(2);

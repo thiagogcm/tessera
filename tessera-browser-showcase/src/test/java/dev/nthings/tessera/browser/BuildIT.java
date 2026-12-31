@@ -5,7 +5,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.ForcedColors;
 import com.microsoft.playwright.options.ReducedMotion;
-import org.assertj.core.api.Assertions;
 
 class BuildIT {
   @BothEngines
@@ -44,8 +43,7 @@ class BuildIT {
     assertThat(graph.locator("a[aria-current]")).containsText("Lint");
     page.setViewportSize(360, 780);
     assertThat(session.field("Start")).hasAttribute("aria-valuetext", "6 s");
-    Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-        .isEqualTo(true);
+    session.assertNoSidewaysScroll();
   }
 
   @BothEngines

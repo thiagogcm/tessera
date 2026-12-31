@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -118,7 +119,8 @@ public final class WebImageBuild {
               Path.of(report),
               message + "\n",
               StandardCharsets.UTF_8,
-              java.nio.file.StandardOpenOption.APPEND);
+              StandardOpenOption.CREATE,
+              StandardOpenOption.APPEND);
         }
         if (reuse) {
           continue;

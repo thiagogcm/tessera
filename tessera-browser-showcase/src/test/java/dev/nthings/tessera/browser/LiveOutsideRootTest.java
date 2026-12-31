@@ -3,6 +3,7 @@ package dev.nthings.tessera.browser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import dev.nthings.tessera.browser.event.EventOption;
 import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Card;
@@ -46,6 +47,7 @@ class LiveOutsideRootTest {
         Elements.section(
             note,
             LiveElement.of(Elements.button("Publish")).on(Events.CLICK, _ -> {}),
+            LiveElement.of(Elements.button("Send")).on(Events.CLICK, _ -> {}, EventOption.CAPTURE),
             LiveElement.of(Elements.button("About")).on(Events.FOCUS, _ -> {}),
             Live.when(() -> Elements.p("Loading"), _ -> Elements.p("Ready")),
             Live.when(_ -> Elements.p("Running")),
@@ -61,7 +63,8 @@ class LiveOutsideRootTest {
             Compiler.forPage().compile(PageDocument.of("Draft", Documents.still(view))).html());
 
     assertThat(page.select("textarea").text()).isEqualTo("Draft");
-    assertThat(page.select("section > button[disabled]").eachText()).containsExactly("Publish");
+    assertThat(page.select("section > button[disabled]").eachText())
+        .containsExactly("Publish", "Send");
     assertThat(page.select("p").eachText()).containsExactly("Loading", "First", "Second");
   }
 }

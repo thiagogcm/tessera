@@ -18,9 +18,11 @@ import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Shadow;
+import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
@@ -33,6 +35,25 @@ final class MealieDocs {
   private static final Container PAGE = Container.named("mealie-docs", Container.Type.INLINE_SIZE);
 
   private MealieDocs() {}
+
+  private record Introduction(DocumentElement article) implements DocumentScope {
+    @Override
+    public DocumentElement expand(DocumentContext context) {
+      return article;
+    }
+
+    @Override
+    public void configureScope(ScopeStyle scope) {
+      scope
+          .select(":scope h1", s -> s.fontSize(CssLength.px(28.125))
+              .lineHeight(1.3).mb(CssLength.px(35)))
+          .select(":scope h2", s -> s.fontSize(CssLength.px(22.5))
+              .lineHeight(1.4).mt(CssLength.px(36)).mb(CssLength.px(14)))
+          .select(":scope p", s -> s.mb(CssLength.px(15)))
+          .select(":scope ul, :scope ol", s -> s.ps(CssLength.px(28)))
+          .select(":scope li", s -> s.mb(CssLength.px(9)));
+    }
+  }
 
   static DocumentContent introduction(DocumentContext context) {
     var address = context.address().orElseThrow();
@@ -106,7 +127,6 @@ final class MealieDocs {
           DocumentElement.of(
                   article().id(ElementRef.page("content")).tabIndex(-1)
                       .scrollMarginBlockStart(CssLength.px(60))
-                      .attr("class", "introduction")
                       // Give the floating outline its own gutter when there is room beside the text.
                       .on(PAGE.between(CssLength.px(448), CssLength.px(960)),
                           s -> s.pe(CssLength.px(52)))
@@ -116,7 +136,7 @@ final class MealieDocs {
                       .textColor(Tokens.TEXT_PRIMARY))
               .child(markdown.body());
       return DocumentElement.of(frame)
-          .child(DocumentElement.of(layout, sidebar, prose, toc))
+          .child(DocumentElement.of(layout, sidebar, new Introduction(prose), toc))
           .child(mobileToc);
     } catch (IOException e) {
       throw new UncheckedIOException(e);

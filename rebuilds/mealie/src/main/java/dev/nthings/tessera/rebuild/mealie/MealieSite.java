@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.NavigationMetadata;
@@ -24,6 +25,7 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -64,15 +66,18 @@ public final class MealieSite implements SiteProject {
                             p("This rebuild includes the homepage and introduction page."),
                             a("/", "Home"))
                         .id(dev.nthings.tessera.core.ElementRef.page("content")).tabIndex(-1))));
-    return SiteDefinition.of(home, intro, notFound)
+    var site = SiteDefinition.of(home, intro, notFound)
         .withAssets(assets())
         .withFonts(fonts())
         .withIcon(asset(FAVICON));
+    var url = System.getenv("RECONSTRUCTION_URL");
+    return url == null ? site : site.withBaseUrl(URI.create(url));
   }
 
   @Override
   public Compiler compiler() {
     return Compiler.forSite()
+        .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
         .withTheme(MealieTheme.theme())
         .withDocumentStyles(
             document ->
@@ -81,19 +86,7 @@ public final class MealieSite implements SiteProject {
                         CssLength.fluid(CssLength.px(56), CssLength.dvh(20), CssLength.px(120))))
                     .select("body", s -> s.bg(MealieUi.canvas()))
                     .select("a", s -> s.textColor(Tokens.ACCENT_TEXT))
-                    .styles(MealieSite::introduction)
                     .styles(MealieSite::header));
-  }
-
-  private static void introduction(ScopeStyle document) {
-    document
-        .select(".introduction h1", s -> s.fontSize(CssLength.px(28.125))
-            .lineHeight(1.3).mb(CssLength.px(35)))
-        .select(".introduction h2", s -> s.fontSize(CssLength.px(22.5))
-            .lineHeight(1.4).mt(CssLength.px(36)).mb(CssLength.px(14)))
-        .select(".introduction p", s -> s.mb(CssLength.px(15)))
-        .select(".introduction ul, .introduction ol", s -> s.ps(CssLength.px(28)))
-        .select(".introduction li", s -> s.mb(CssLength.px(9)));
   }
 
   private static void header(ScopeStyle document) {

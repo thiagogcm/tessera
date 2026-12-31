@@ -192,7 +192,7 @@ Here `id` is `data.snapshot.id` from preparation. Save this plan as `search.json
 }
 ```
 
-Choose one CSS match per target. A plan takes 1 to 128 steps. Each wait defaults to ten seconds and accepts up to thirty seconds. A reload keeps the current storage and preferences. A new invocation starts clean.
+Choose one CSS match per target. A plan takes 1 to 128 steps. Each wait defaults to ten seconds and accepts up to thirty seconds. The whole run has five minutes. A reload keeps the current storage and preferences. A new invocation starts clean.
 
 - `activate` clicks a control. `press` sends a key to the current focus. `select` uses an option value. `drag` takes a source selector and a destination selector in `to`.
 - `waitRequest` consumes one completed local request with the given `resource` or `path` and numeric HTTP `status`, including completions that arrived during the previous action. Choose exactly one target. Use a stable ID from the starting route’s `data.resources` in validation output or an exact path without an origin, query or fragment. Both actions resolve IDs against the pinned snapshot, including builds without `--sizes`.

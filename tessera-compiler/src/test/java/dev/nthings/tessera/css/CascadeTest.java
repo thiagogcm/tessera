@@ -12,10 +12,8 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalStateE
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.support.CssBlocks;
+import dev.nthings.tessera.support.Scoped;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
@@ -248,7 +246,11 @@ class CascadeTest {
                         .on(row.state(State.HOVER), s -> s.opacity(1))
                         .on(State.DISABLED, s -> s.opacity(0.4))
                         .text("Edit")),
-            new GroupHover(row));
+            new Scoped(
+                section().child(a("/home").text("Home")),
+                scope ->
+                    scope.select(
+                        ":scope a", s -> s.on(row.state(State.OPEN), o -> o.opacity(0.8)))));
 
     assertThat(page.element("main > div").className()).isEqualTo("g-row");
     var rule = page.ruleOf(page.element("main > div > button"));
@@ -277,7 +279,14 @@ class CascadeTest {
                 .on(State.HOVER, h -> h.opacity(0.9).on(State.HOVER, s -> s.cursor(Cursor.POINTER)))
                 .on(wide, c -> c.flexRow().on(wide, s -> s.gap(CssLength.rem(1))))
                 .text("Save"),
-            new Wide(wide));
+            new Scoped(
+                section().child(p().text("Wide")),
+                scope ->
+                    scope.on(
+                        wide,
+                        w ->
+                            w.select(":scope p", s -> s.opacity(0.5))
+                                .on(wide, i -> i.select(":scope a", s -> s.opacity(0.8))))));
 
     assertThat(page.ruleOf(page.element("button")))
         .isEqualTo(
@@ -356,7 +365,23 @@ class CascadeTest {
   @Test
   @DisplayName("scope rules nest states and starting styles, and query groups follow plain rules")
   void scopeRules() {
-    var page = renderMain(new Linked());
+    var page =
+        renderMain(
+            new Scoped(
+                nav().child(a("/home").text("Home")),
+                scope ->
+                    scope
+                        .select(
+                            ":scope a",
+                            s ->
+                                s.opacity(1)
+                                    .on(State.HOVER, h -> h.opacity(0.8))
+                                    .startingStyle(start -> start.opacity(0)))
+                        .on(
+                            Container.unnamed(Container.Type.INLINE_SIZE)
+                                .atLeast(CssLength.rem(48)),
+                            c -> c.root(s -> s.flexRow()))
+                        .on(Media.MOTION_SAFE, m -> m.root(s -> s.opacity(1)))));
 
     var body = page.scopeBody(page.element("nav"));
     assertThat(CssBlocks.block(body, ":scope a{"))
@@ -377,8 +402,8 @@ class CascadeTest {
                 .on(State.FOCUS_VISIBLE, h -> h.opacity(0.8))
                 .on(wide, c -> c.flexRow())
                 .text("Three"),
-            new Pulsing(Keyframes.FADE_IN),
-            new Pulsing(Keyframes.FADE_IN));
+            pulsing(Keyframes.FADE_IN),
+            pulsing(Keyframes.FADE_IN));
 
     var buttons = page.elements("button").eachAttr("class");
     assertThat(buttons.get(1)).isEqualTo(buttons.get(0));
@@ -428,7 +453,7 @@ class CascadeTest {
             .start(s -> s.opacity(1))
             .at(50, s -> s.opacity(0.5))
             .end(s -> s.opacity(1));
-    var page = renderMain(new Pulsing(pulse), new Pulsing(pulse));
+    var page = renderMain(pulsing(pulse), pulsing(pulse));
 
     assertThat(page.css()).containsOnlyOnce("@keyframes pulse{");
     assertThat(CssBlocks.block(page.scopeBody(page.element("div")), MOTION_OK))
@@ -470,65 +495,10 @@ class CascadeTest {
         .toList();
   }
 
-  private record Linked() implements Scope {
-    @Override
-    public void configureScope(ScopeStyle scope) {
-      scope
-          .select(
-              ":scope a",
-              s ->
-                  s.opacity(1)
-                      .on(State.HOVER, h -> h.opacity(0.8))
-                      .startingStyle(start -> start.opacity(0)))
-          .on(
-              Container.unnamed(Container.Type.INLINE_SIZE).atLeast(CssLength.rem(48)),
-              c -> c.root(s -> s.flexRow()))
-          .on(Media.MOTION_SAFE, m -> m.root(s -> s.opacity(1)));
-    }
-
-    @Override
-    public TagElement expand(ViewContext context) {
-      return nav().child(a("/home").text("Home"));
-    }
-  }
-
-  private record GroupHover(Group group) implements Scope {
-    @Override
-    public void configureScope(ScopeStyle scope) {
-      scope.select(":scope a", s -> s.on(group.state(State.OPEN), o -> o.opacity(0.8)));
-    }
-
-    @Override
-    public TagElement expand(ViewContext context) {
-      return section().child(a("/home").text("Home"));
-    }
-  }
-
-  private record Wide(Condition.Query wide) implements Scope {
-    @Override
-    public void configureScope(ScopeStyle scope) {
-      scope.on(
-          wide,
-          w ->
-              w.select(":scope p", s -> s.opacity(0.5))
-                  .on(wide, i -> i.select(":scope a", s -> s.opacity(0.8))));
-    }
-
-    @Override
-    public TagElement expand(ViewContext context) {
-      return section().child(p().text("Wide"));
-    }
-  }
-
-  private record Pulsing(Keyframes pulse) implements Scope {
-    @Override
-    public void configureScope(ScopeStyle scope) {
-      scope.root(s -> s.animation(Animation.of(pulse, CssDuration.ms(800), Easing.ease())));
-    }
-
-    @Override
-    public TagElement expand(ViewContext context) {
-      return div().text("pulsing");
-    }
+  private static Scoped pulsing(Keyframes pulse) {
+    return new Scoped(
+        div().text("pulsing"),
+        scope ->
+            scope.root(s -> s.animation(Animation.of(pulse, CssDuration.ms(800), Easing.ease()))));
   }
 }

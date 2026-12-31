@@ -156,7 +156,7 @@ A `Heading` attaches `OutlineHeading` metadata to its element. `DocumentExpansio
 
 ## Stylesheet assembly
 
-`Styled` composes package-private property traits over `Declarations`, which enforces shorthand/longhand replacement and retains conditional rules and referenced `Keyframes`. The `css` package keeps serialization package-private and exposes rule collection to `internal.css.StyleSheet` via `CssAccess`. `Declarations` and `ScopeStyle` describe their rules once, as a walk over a package-private `CssSink`: one sink serializes the walk to text and another folds it into a 64-bit FNV-1a hash, so equal hashes mean equal text by construction, and a nested rule that writes nothing reaches neither. Element and scope rules are named by those structural hashes, and a stylesheet serializes a rule only the first time it registers that name. States, group states, media features, container queries, and starting styles are all a `Condition`, nested in the one rule of the style they are written on in a fixed order; a condition an enclosing rule already requires is not nested again. A live root builds each turn's stylesheet from the previous one, so a rule that persists across turns is serialized once for the life of the root.
+`Styled` composes package-private property traits over `Declarations`, which enforces shorthand/longhand replacement and retains conditional rules and referenced `Keyframes`. The `css` package keeps serialization package-private and exposes rule collection to `internal.css.StyleSheet` via `CssAccess`. `CssProperty` names the shorthand of each longhand, which gives both the emission order and what a shorthand replaces. `Declarations` and `ScopeStyle` describe their rules once, as a walk over a package-private `CssSink`: one sink serializes the walk to text and another folds it into a 64-bit FNV-1a hash, so equal hashes mean equal text by construction, and a nested rule that writes nothing reaches neither. Element and scope rules are named by those structural hashes, and a stylesheet serializes a rule only the first time it registers that name. States, group states, media features, container queries, and starting styles are all a `Condition`, nested in the one rule of the style they are written on in a fixed order; a condition an enclosing rule already requires is not nested again. A live root builds each turn's stylesheet from the previous one, so a rule that persists across turns is serialized once for the life of the root, and the styles a component shares between its placements are configured once.
 
 Both static documents and mounted browser roots emit from the same `StyleSheet` rules in this cascade order:
 
@@ -169,7 +169,7 @@ Both static documents and mounted browser roots emit from the same `StyleSheet` 
 | Element styles | One `u-*` class per element in `utilities`, with conditional rules nested in it |
 | `ScopeStyle` rules | Deduplicated `@scope ([data-scope="..."])` blocks in `components` |
 | Referenced `Keyframes` | Emitted once in `base` |
-| `Theme` overrides | CSS custom properties in `theme` |
+| `Theme` overrides | CSS custom properties in `theme`, written by the same walk as a theme set on an element |
 | `live(...)` declarations | Static declarations in HTML; element-local `--tl-*` custom properties with `@property` in browser roots |
 
 ## Backend ownership boundaries

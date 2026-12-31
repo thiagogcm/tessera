@@ -6,9 +6,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.components.CodeBlock;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.support.Scoped;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import org.junit.jupiter.api.Test;
@@ -59,7 +57,7 @@ class AuthoredCssTest {
   void collectsVerbatimRulesInTheirScopeAndHashesTheirContent() {
     var first = ":scope img{mask-mode:alpha}/* } */";
     var last = ":scope img{mask-mode:luminance}";
-    var page = renderMain(new Panel(first), new Panel(first), new Panel(last));
+    var page = renderMain(panel(first), panel(first), panel(last));
     assertThat(page.css()).containsOnlyOnce(first).containsOnlyOnce(last);
     var id = page.element("main > div:first-child").attr("data-scope");
     assertThat(page.css())
@@ -84,19 +82,14 @@ class AuthoredCssTest {
         .contains(":scope pre{tab-size:3}", "hyphens:none");
   }
 
-  private record Panel(String rules) implements Scope {
-    @Override
-    public void configureScope(ScopeStyle scope) {
-      scope
-          .stylesheet(rules)
-          .root(s -> s.opacity(0.8))
-          .on(Media.FORCED_COLORS, q -> q.stylesheet(":scope img{mask:none}"));
-    }
-
-    @Override
-    public TagElement expand(ViewContext context) {
-      return div();
-    }
+  private static Scoped panel(String rules) {
+    return new Scoped(
+        div(),
+        scope ->
+            scope
+                .stylesheet(rules)
+                .root(s -> s.opacity(0.8))
+                .on(Media.FORCED_COLORS, q -> q.stylesheet(":scope img{mask:none}")));
   }
 
   @ParameterizedTest

@@ -10,11 +10,9 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
+import dev.nthings.tessera.support.Scoped;
 import dev.nthings.tessera.support.Snapshots;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -103,23 +101,10 @@ class LocalThemeTest {
   @Test
   void reportsLowContrastInsideConditionsScopesAndDocumentStyles() {
     var invalid = Theme.defaults().with(Tokens.TEXT_PRIMARY, Tokens.SURFACE_CANVAS);
-    Scope panel =
-        new Scope() {
-          @Override
-          public String scopeName() {
-            return "panel";
-          }
-
-          @Override
-          public void configureScope(ScopeStyle scope) {
-            scope.on(Media.MOTION_SAFE, rules -> rules.root(s -> s.theme(invalid)));
-          }
-
-          @Override
-          public TagElement expand(ViewContext context) {
-            return div();
-          }
-        };
+    var panel =
+        new Scoped(
+            div(),
+            scope -> scope.on(Media.MOTION_SAFE, rules -> rules.root(s -> s.theme(invalid))));
 
     for (IntoElement content :
         List.of(div().on(State.HOVER, s -> s.theme(invalid)), main().child(panel))) {

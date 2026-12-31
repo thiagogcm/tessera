@@ -63,7 +63,8 @@ public final class TagElement
   /// identity, not configuration. The tooltip and live styles are copies.
   public TagElement copy() {
     var source = data.source;
-    return copy(source == null ? null : source.placedAt(SourceProvenance.capture()));
+    return copy(
+        source == null ? null : SourceProvenance.placedAt(source, SourceProvenance.capture()));
   }
 
   private TagElement copy(@Nullable SourceLocation location) {
@@ -104,7 +105,8 @@ public final class TagElement
   @Override
   public TagElement toTagElement() {
     var source = data.source;
-    return copy(source == null ? null : source.inContext(SourceProvenance.capture()));
+    return copy(
+        source == null ? null : SourceProvenance.inContext(source, SourceProvenance.capture()));
   }
 
   // --- Attributes -------------------------------------------------------------------------------

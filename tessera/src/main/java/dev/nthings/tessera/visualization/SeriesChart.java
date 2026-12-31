@@ -48,7 +48,7 @@ public final class SeriesChart<T> {
       var data = AuthoringAccess.get().tag(surface);
       var dimensions = tracking.dimensions(plot);
       if (data.source != null && dimensions != null) {
-        data.source = data.source.withDimensions(dimensions);
+        data.source = SourceProvenance.withDimensions(data.source, dimensions);
       }
     }
   }

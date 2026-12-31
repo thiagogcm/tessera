@@ -349,7 +349,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var placedBy = context.location();
     var source =
         element.source != null
-            ? element.source.inContext(placedBy.source())
+            ? SourceProvenance.inContext(element.source, placedBy.source())
             : context.fallbackSource();
     var location = new Location(null, null, placedBy.components(), tagName.tagName(), null, source);
     String domId = null;

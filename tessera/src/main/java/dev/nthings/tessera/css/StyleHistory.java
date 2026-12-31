@@ -57,7 +57,7 @@ final class StyleHistory {
 
   private static @Nullable SourceLocation writer() {
     var source = SourceProvenance.capture();
-    return source == null ? null : source.declaration();
+    return source == null ? null : SourceProvenance.declaration(source);
   }
 
   /// A merge carries the original write and any history it had at its source. Never attribute a

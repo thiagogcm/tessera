@@ -114,7 +114,7 @@ public final class SourceTracking {
     }
     return application == null && helper == null
         ? Optional.empty()
-        : Optional.of(SourceLocation.tracked(application, helper, caller));
+        : Optional.of(SourceProvenance.tracked(application, helper, caller));
   }
 
   private static @Nullable CallSite site(StackWalker.StackFrame frame) {

@@ -82,6 +82,7 @@ public final class ViewValidation {
     index(body, attributed);
     index(head, attributed);
     attributed.forEach(this::checkTag);
+    NestingRules.check(body, document, reporter);
     AccessibilityRules.check(body, this);
   }
 

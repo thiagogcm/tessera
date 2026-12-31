@@ -42,7 +42,7 @@ var intro = section(
     md("Redux helps you write applications that **behave consistently** and are *easy to test*."));
 ```
 
-`md` returns the same blocks as a page body, so a sentence becomes a `<p>`. Place it in a parent such as `section`, `div` or `li`, not in `p`. A diagnostic names the text by its first words, as in `md("Redux helps you write applications that ...")`.
+`md` returns the same blocks as a page body, so a sentence becomes a `<p>`. Place it in a parent such as `section`, `div` or `li`. In a `p` it reports [`invalid-nesting`](rules.md#invalid-nesting). A diagnostic names the text by its first words, as in `md("Redux helps you write applications that ...")`.
 
 ## Read front matter
 

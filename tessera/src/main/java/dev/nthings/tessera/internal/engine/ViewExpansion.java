@@ -59,6 +59,17 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   private final Set<ViewNode.Tag<M>> stretchedImages =
       Collections.newSetFromMap(new IdentityHashMap<>());
 
+  /// HTML parsers stop nesting at 512 open elements and flatten what is deeper. The limit also
+  /// stops content that includes itself before it fills the stack.
+  private static final int MAX_DEPTH = 512;
+
+  /// How many contents hold the one being expanded, across elements, components and fragments.
+  private int depth;
+
+  /// Whether content passed [#MAX_DEPTH]. The rest of the expansion is then left out, since content
+  /// that includes itself twice would otherwise reach the limit once per branch.
+  private boolean tooDeep;
+
   /// The failing themes already reported.
   private final Set<Theme> failingThemes = new HashSet<>();
 
@@ -122,6 +133,40 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   }
 
   protected final ViewNode<M> expand(Element node, ExpansionContext context) {
+    if (tooDeep) {
+      return new ViewNode.Empty<>();
+    }
+    if (depth == MAX_DEPTH) {
+      tooDeep = true;
+      reportDepth(context.location());
+      return new ViewNode.Empty<>();
+    }
+    depth++;
+    try {
+      return expandNested(node, context);
+    } finally {
+      depth--;
+    }
+  }
+
+  /// Reports content below `location`, naming only the ends of a component path that may hold
+  /// hundreds of entries.
+  private void reportDepth(Location location) {
+    var path = location.components();
+    if (path.size() > 6) {
+      path =
+          Stream.of(path.subList(0, 3), List.of("..."), path.subList(path.size() - 2, path.size()))
+              .flatMap(List::stream)
+              .toList();
+    }
+    state.report(
+        new Location(null, null, path, location.tag(), null, location.source()),
+        "nesting-depth",
+        "Content is nested more than " + MAX_DEPTH + " levels deep",
+        "Check for a component that places itself without an end, or flatten the content.");
+  }
+
+  private ViewNode<M> expandNested(Element node, ExpansionContext context) {
     return switch (node) {
       case FragmentElement fragment ->
           ViewNode.fragment(

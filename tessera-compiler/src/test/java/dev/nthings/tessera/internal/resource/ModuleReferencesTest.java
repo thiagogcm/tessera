@@ -61,6 +61,26 @@ class ModuleReferencesTest {
             "await import(name)\n{ let a }\nimport(name) // load\n{ let b }",
             List.of("COMPUTED ", "COMPUTED ")),
         argumentSet(
+            "a method body on the line after its parameters",
+            """
+            class A extends mix(B, {})
+            {
+              import(a)
+              { await import(b)
+                { let c }
+              }
+              static async import(d) // load
+              {}
+            }
+            e = { import(f)
+              {} }
+            """,
+            List.of("COMPUTED ")),
+        argumentSet(
+            "a block after a call in a method of an object with a class key",
+            "x = { class: 1, load() { import(name)\n{ let a } } }",
+            List.of("COMPUTED ")),
+        argumentSet(
             "a binding named from",
             "import { from } from './a.js'; import from from './b.js'",
             List.of("IMPORT ./a.js", "IMPORT ./b.js")),

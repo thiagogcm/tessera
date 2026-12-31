@@ -3,6 +3,7 @@ package dev.nthings.tessera.internal.resource;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -57,8 +58,9 @@ final class ModuleReferences {
     }
   }
 
-  /// An open bracket: `$` for a template substitution. `operand` is what its closing token ends.
-  private record Open(char bracket, int start, boolean operand) {}
+  /// An open bracket: `$` for a template substitution. `operand` is what its closing token ends,
+  /// and `members` whether it holds the members of a class or an object.
+  private record Open(char bracket, int start, boolean operand, boolean members) {}
 
   /// Keywords an expression follows.
   private static final Set<String> BEFORE_EXPRESSION =
@@ -90,6 +92,10 @@ final class ModuleReferences {
   private final String source;
   private final List<Token> tokens = new ArrayList<>();
   private final Deque<Open> open = new ArrayDeque<>();
+
+  /// The indexes of the words directly inside a class body or an object.
+  private final Set<Integer> members = new HashSet<>();
+
   private int position;
 
   private ModuleReferences(String source) {
@@ -128,7 +134,9 @@ final class ModuleReferences {
         return List.of(literal(Kind.DYNAMIC, specifier));
       }
       var close = closing(index + 1);
-      return methodBody(close) ? List.of() : List.of(expression(Kind.COMPUTED, index, close));
+      return methodBody(index, close)
+          ? List.of()
+          : List.of(expression(Kind.COMPUTED, index, close));
     }
     if (!next.is(".")) {
       return next.type() == Type.STRING ? List.of(literal(Kind.IMPORT, next)) : source(index + 1);
@@ -196,15 +204,10 @@ final class ModuleReferences {
     return new Reference(kind, "", token(first).start(), token(last).end());
   }
 
-  /// Whether a method body follows the `)` at `close`, so the name before the parentheses declares
-  /// a method. A line break in between ends a call, and a block follows it.
-  private boolean methodBody(int close) {
-    var body = token(close + 1);
-    return body.is("{")
-        && source
-            .substring(token(close).end(), body.start())
-            .chars()
-            .noneMatch(value -> lineBreak((char) value));
+  /// Whether the word at `index` names a method, whose body follows the `)` at `close`. In a
+  /// statement, a block may follow a call that ends without a semicolon.
+  private boolean methodBody(int index, int close) {
+    return members.contains(index) && token(close + 1).is("{");
   }
 
   /// The specifier after the `from` that ends the import or export clause starting at `index`. An
@@ -283,8 +286,12 @@ final class ModuleReferences {
                   start,
                   !(BEFORE_STATEMENT.contains(previous.text())
                       && previous.type() == Type.WORD
-                      && !token(tokens.size() - 2).is("."))));
-      case '{' -> open.push(new Open('{', start, !startsBlock(previous)));
+                      && !token(tokens.size() - 2).is(".")),
+                  false));
+      case '{' -> {
+        var object = !startsBlock(previous);
+        open.push(new Open('{', start, object, object || startsClass()));
+      }
       case ')' -> {
         close(start, open.poll());
         return;
@@ -335,6 +342,30 @@ final class ModuleReferences {
     };
   }
 
+  /// Whether a `{` after the tokens read so far opens a class body: `class` precedes it in the same
+  /// statement, with only a name and a superclass in between.
+  private boolean startsClass() {
+    var depth = 0;
+    for (var at = tokens.size() - 1; at >= 0; at--) {
+      var token = token(at);
+      if (token.is(")")) {
+        depth++;
+      } else if (token.is("(") && depth-- == 0) {
+        return false;
+      } else if (depth == 0) {
+        if (token.is(";") || token.is("{") || token.is("}")) {
+          return false;
+        }
+        if (token.is("class")
+            && !token(at - 1).is(".")
+            && (at == tokens.size() - 1 || token(at + 1).type() == Type.WORD)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /// Reads template text up to its end, or to a substitution whose tokens follow. A template
   /// without substitutions is a string.
   private void template(int start, boolean substituted) {
@@ -351,7 +382,7 @@ final class ModuleReferences {
         }
         return;
       } else if (source.startsWith("${", position)) {
-        open.push(new Open('$', start, true));
+        open.push(new Open('$', start, true, false));
         tokens.add(new Token(Type.PUNCTUATOR, "${", position, position + 2, false));
         position += 2;
         return;
@@ -404,6 +435,10 @@ final class ModuleReferences {
 
   private void add(Type type, String text, int start) {
     position = Math.min(position, source.length());
+    var opened = open.peek();
+    if (type == Type.WORD && opened != null && opened.members()) {
+      members.add(tokens.size());
+    }
     var operand =
         type != Type.WORD || !BEFORE_EXPRESSION.contains(text) || token(tokens.size() - 1).is(".");
     tokens.add(new Token(type, text, start, position, operand));

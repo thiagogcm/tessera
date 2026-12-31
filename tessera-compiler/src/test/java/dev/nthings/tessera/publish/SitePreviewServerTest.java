@@ -63,11 +63,32 @@ class SitePreviewServerTest {
   }
 
   private static HttpResponse<byte[]> get(String rawPath) throws IOException, InterruptedException {
-    var request = HttpRequest.newBuilder(URI.create(server.baseUrl() + rawPath)).build();
+    return send("GET", rawPath);
+  }
+
+  private static HttpResponse<byte[]> send(String method, String rawPath)
+      throws IOException, InterruptedException {
+    var request =
+        HttpRequest.newBuilder(URI.create(server.baseUrl() + rawPath))
+            .method(method, HttpRequest.BodyPublishers.noBody())
+            .build();
     return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"POST", "PUT", "DELETE"})
+  @DisplayName("a form that posts to a page fails in the preview as it does on a static host")
+  void refusesToChangeFiles(String method) throws Exception {
+    for (var path : List.of("/", "/guide", "/search-index.json", "/missing")) {
+      var response = send(method, path);
+
+      assertThat(response.statusCode()).as(path).isEqualTo(405);
+      assertThat(response.headers().firstValue("Allow")).hasValue("GET, HEAD");
+    }
+  }
+
   @Test
+  @DisplayName("a configured redirect keeps the query of the request")
   void servesConfiguredRedirects() throws Exception {
     var response = get("/old?lang=pt");
     assertThat(response.statusCode()).isEqualTo(301);
@@ -118,17 +139,16 @@ class SitePreviewServerTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/guide/", "/assets/logo.png", "/missing"})
+  @ValueSource(strings = {"/guide/", "/guide", "/old", "/assets/logo.png", "/missing"})
   @DisplayName("HEAD answers with the headers of GET and no body")
-  void answersHead(String url) throws Exception {
-    var full = get(url);
-    var request = HttpRequest.newBuilder(URI.create(server.baseUrl() + url)).HEAD().build();
-    var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+  void answersHead(String path) throws Exception {
+    var full = get(path);
+    var head = send("HEAD", path);
 
-    assertThat(response.statusCode()).isEqualTo(full.statusCode());
-    assertThat(response.body()).isEmpty();
-    for (var header : List.of("Content-Length", "Content-Type", "Cache-Control")) {
-      assertThat(response.headers().firstValue(header))
+    assertThat(head.statusCode()).isEqualTo(full.statusCode());
+    assertThat(head.body()).isEmpty();
+    for (var header : List.of("Content-Length", "Content-Type", "Cache-Control", "Location")) {
+      assertThat(head.headers().firstValue(header))
           .as(header)
           .isEqualTo(full.headers().firstValue(header));
     }
@@ -158,7 +178,7 @@ class SitePreviewServerTest {
   }
 
   @Test
-  @DisplayName("answers 404 for an unknown path")
+  @DisplayName("answers 404 for a path that names no page or file")
   void answersNotFound() throws Exception {
     assertThat(get("/missing").statusCode()).isEqualTo(404);
     assertThat(get("/assets/missing.png").statusCode()).isEqualTo(404);

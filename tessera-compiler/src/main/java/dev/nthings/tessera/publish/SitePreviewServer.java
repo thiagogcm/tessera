@@ -236,6 +236,12 @@ public final class SitePreviewServer implements AutoCloseable {
 
   private static void handleRequest(Snapshot snapshot, boolean live, HttpExchange exchange)
       throws IOException {
+    var method = exchange.getRequestMethod();
+    if (!method.equals("GET") && !method.equals("HEAD")) {
+      exchange.getResponseHeaders().set("Allow", "GET, HEAD");
+      sendResponse(exchange, 405, "text/plain; charset=utf-8", "405 Method Not Allowed: " + method);
+      return;
+    }
     var site = snapshot.site();
     var requestPath = exchange.getRequestURI().getPath();
     if (requestPath == null || requestPath.isBlank()) {

@@ -112,12 +112,13 @@ public final class TagElement
   // --- Attributes -------------------------------------------------------------------------------
 
   /// Sets an arbitrary attribute. An HTML element stores the name in lowercase, since HTML names
-  /// are case-insensitive; SVG names keep their case. The name must start with an ASCII letter, `_`
-  /// or `:` and contain only ASCII letters, digits, `-`, `_`, `.` and `:`, or
-  /// IllegalArgumentException is thrown. `id` ([#id(ElementRef)]), `role` and `aria-*` have typed
-  /// methods and are refused here with IllegalArgumentException. So are the attributes that embed
-  /// script or markup, inline event handlers (`on*`) and `srcdoc`: a portable element runs no
-  /// script of its own, and expansion reports a `javascript:` URL as `script-url`.
+  /// are case-insensitive; SVG names keep their case, except those of URL attributes such as
+  /// `href`. The name must start with an ASCII letter, `_` or `:` and contain only ASCII letters,
+  /// digits, `-`, `_`, `.` and `:`, or IllegalArgumentException is thrown. `id`
+  /// ([#id(ElementRef)]), `role` and `aria-*` have typed methods and are refused here with
+  /// IllegalArgumentException. So are the attributes that embed script or markup, inline event
+  /// handlers (`on*`) and `srcdoc`: a portable element runs no script of its own, and expansion
+  /// reports a `javascript:` URL as `script-url`.
   public TagElement attr(String name, String value) {
     return set(Attributes.generic(data.tag, name), value);
   }

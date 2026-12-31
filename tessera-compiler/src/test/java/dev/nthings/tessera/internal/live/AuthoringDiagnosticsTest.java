@@ -274,10 +274,14 @@ class AuthoringDiagnosticsTest {
     for (var url :
         List.of("javascript:alert(1)", "  JavaScript:alert(1)", "java\tscript:void(0)")) {
       var content =
-          main().children(a(url).text("Run"), Elements.el(HtmlTag.A).attr("HREF", url).text("Run"));
+          main()
+              .children(
+                  a(url).text("Run"),
+                  Elements.el(HtmlTag.A).attr("HREF", url).text("Run"),
+                  Icon.svg(16, 16).child(Elements.el(SvgTag.USE).attr("HREF", url)));
       assertThat(Diagnostics.rules(() -> page(content)))
           .filteredOn("script-url"::equals)
-          .hasSize(2);
+          .hasSize(3);
       assertThat(Diagnostics.rules(() -> render(content))).contains("script-url");
     }
     var frame =

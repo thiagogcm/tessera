@@ -113,6 +113,7 @@ final class Fixtures {
                                 choice == Choice.DARK ? "Switch to dark" : "Switch to light"),
                         ColorSchemeSelect.of("Appearance").choices(Choice.DARK, Choice.LIGHT)))));
     sites.put("dialogs", site("Dialog layouts", dialogsPage()));
+    sites.put("carousel", site("Carousel controls", carouselPage()));
     sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));
@@ -152,6 +153,21 @@ final class Fixtures {
                 drawer.triggerButton("Open drawer"),
                 drawer,
                 Dropdown.of("Actions").item(modal.triggerButton("Review"))));
+  }
+
+  /// A carousel with its own previous and next buttons outside the track.
+  private static DocumentElement carouselPage() {
+    var carousel = Carousel.of("Results");
+    for (var i = 1; i <= 5; i++) {
+      carousel.slide(p("Result " + i));
+    }
+    return DocumentElement.of(
+        main()
+            .children(
+                h1("Carousel controls"),
+                carousel.previousButton(),
+                carousel.nextButton(),
+                carousel));
   }
 
   private static DocumentElement compactPage() {

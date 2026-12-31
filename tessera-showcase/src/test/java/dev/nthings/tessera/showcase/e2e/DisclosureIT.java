@@ -7,6 +7,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
+import com.microsoft.playwright.options.ReducedMotion;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 
@@ -232,6 +233,35 @@ class DisclosureIT {
     assertThat(track.getByRole(AriaRole.HEADING, new Locator.GetByRoleOptions().setName("Slide 2")))
         .isInViewport();
   }
+
+  @BrowserTest
+  @DisplayName("buttons outside a carousel scroll it, smoothly unless motion is reduced")
+  void externalCarouselButtons(Session session) {
+    var page = session.reducedMotion().width(Session.PHONE_WIDTH).open("/fixtures/carousel/");
+    var track = session.role(AriaRole.REGION, "Results");
+    var previous = session.button("Previous slide");
+    var next = session.button("Next slide");
+    assertThat(previous).isDisabled();
+    // With reduced motion the track has moved by the time the click returns.
+    assertThat(Session.number(page.evaluate(CLICK_AND_READ, "Next slide"))).isPositive();
+    assertThat(previous).isEnabled();
+    assertThat(Session.number(page.evaluate(CLICK_AND_READ, "Previous slide"))).isZero();
+    assertThat(previous).isDisabled();
+
+    page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.NO_PREFERENCE));
+    assertThat(Session.number(page.evaluate(CLICK_AND_READ, "Next slide"))).isZero();
+    Session.waitUntil(track, "el => el.scrollLeft > 100");
+    assertThat(next).isEnabled();
+  }
+
+  /// Clicks the button of the given name and returns the scroll offset of the track right after.
+  private static final String CLICK_AND_READ =
+      """
+      name => {
+        document.querySelector(`button[aria-label="${name}"]`).click();
+        return document.querySelector('[role=region]').scrollLeft;
+      }
+      """;
 
   private static Locator tab(Session session, String name) {
     return session.role(AriaRole.TAB, name);

@@ -229,16 +229,15 @@ const matches = (event, shortcut) => {
   if (letter ? event.code !== `Key${key}` : event.key !== key) return false;
   if (event.ctrlKey !== parts.includes("Control") || event.metaKey !== parts.includes("Meta") ||
       event.altKey !== parts.includes("Alt")) return false;
-  if (letter && event.shiftKey !== parts.includes("Shift")) return false;
-  // A bare character is typing while focus is in a field.
-  return parts.length > 0 || !event.target.closest?.(EDITABLE);
+  return !letter || event.shiftKey === parts.includes("Shift");
 };
 
 // Each trigger lists its chords in aria-keyshortcuts. The first trigger that advertises the chord
 // pressed opens its palette, in every browser, whatever the browser does with accesskey.
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || event.repeat) return;
-  if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+  // A key without these modifiers is typing while focus is in a field.
+  if (!event.ctrlKey && !event.metaKey && !event.altKey &&
       event.target.closest?.(EDITABLE)) return;
   for (const trigger of document.querySelectorAll("button[aria-keyshortcuts][commandfor]")) {
     if (!(trigger.commandForElement instanceof TesseraSearch)) continue;

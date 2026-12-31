@@ -220,10 +220,8 @@ final class ServiceFilters {
             .grid()
             .gridColumns(TrackList.autoFit(px(242)))
             .gap(px(12));
-    var clear = control("Clear filters");
-    if (!filter.isFiltered()) {
-      clear.boolAttr("disabled");
-    }
+    // A native disabled button would drop keyboard focus once it has cleared the filters.
+    var clear = control("Clear filters").ariaDisabled(!filter.isFiltered());
     var count =
         range.total == 0
             ? "No reported checkouts"

@@ -865,8 +865,11 @@ class MonitorIT {
     session.button("Next").click();
     assertThat(rows.first().locator("th")).not().hasText(first.getFirst());
     Assertions.assertThat(rows.locator("th").allTextContents()).doesNotContainAnyElementsOf(first);
-    session.button("Previous").click();
+    var previous = session.button("Previous");
+    previous.press("Enter");
     assertThat(rows.locator("th")).hasText(first.toArray(String[]::new));
+    assertThat(previous).isDisabled();
+    assertThat(previous).isFocused();
     session.button("Follow live").click();
     session.button("Pause").waitFor();
     assertThat(rows).hasCount(0);
@@ -886,9 +889,11 @@ class MonitorIT {
           return total.startsWith(option.textContent.split(" · ")[1] + " of ");
         }
         """);
-    session.button("Clear filters").click();
+    var clear = session.button("Clear filters");
+    clear.press("Enter");
     assertThat(service).hasValue("");
-    assertThat(session.button("Clear filters")).isDisabled();
+    assertThat(clear).isDisabled();
+    assertThat(clear).isFocused();
     assertThat(session.button("Follow live")).isVisible();
   }
 

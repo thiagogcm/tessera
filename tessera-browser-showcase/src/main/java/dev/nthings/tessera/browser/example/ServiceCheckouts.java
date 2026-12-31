@@ -68,14 +68,9 @@ final class ServiceCheckouts {
     }
     int start = page(rows) * PAGE_SIZE;
     int end = Math.min(start + PAGE_SIZE, rows.size());
-    var previous = control("Previous");
-    if (start == 0) {
-      previous.boolAttr("disabled");
-    }
-    var next = control("Next");
-    if (end == rows.size()) {
-      next.boolAttr("disabled");
-    }
+    // A native disabled button would drop keyboard focus on the first and last page.
+    var previous = control("Previous").ariaDisabled(start == 0);
+    var next = control("Next").ariaDisabled(end == rows.size());
     header.child(
         row()
             .child(bind.button(previous, () -> turn(rows, -1)))

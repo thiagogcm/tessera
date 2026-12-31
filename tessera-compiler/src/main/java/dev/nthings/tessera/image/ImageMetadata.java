@@ -1,5 +1,6 @@
 package dev.nthings.tessera.image;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
@@ -72,6 +73,81 @@ final class ImageMetadata {
       data.position(offset + length);
     }
     throw new IllegalArgumentException("Incomplete JPEG");
+  }
+
+  /// `bytes` without the metadata that does not affect how the image looks: text, dates, camera and
+  /// location data, thumbnails and whatever follows the image. Its container must have passed
+  /// [#orientation].
+  static byte[] strip(byte[] bytes, String format) {
+    var stripped = new ByteArrayOutputStream(bytes.length);
+    if (format.equals("png")) {
+      stripPng(bytes, stripped);
+    } else {
+      stripJpeg(bytes, stripped);
+    }
+    return stripped.toByteArray();
+  }
+
+  private static void stripPng(byte[] bytes, ByteArrayOutputStream stripped) {
+    var data = ByteBuffer.wrap(bytes);
+    stripped.write(bytes, 0, 8);
+    var offset = 8;
+    while (true) {
+      var size = data.getInt(offset) + 12;
+      var type = data.getInt(offset + 4);
+      switch (type) {
+        // tEXt, zTXt, iTXt, tIME, eXIf
+        case 0x74455874, 0x7A545874, 0x69545874, 0x74494D45, 0x65584966 -> {}
+        default -> stripped.write(bytes, offset, size);
+      }
+      offset += size;
+      if (type == 0x49454E44) { // IEND
+        return;
+      }
+    }
+  }
+
+  private static void stripJpeg(byte[] bytes, ByteArrayOutputStream stripped) {
+    var data = ByteBuffer.wrap(bytes);
+    stripped.write(bytes, 0, 2);
+    var offset = 2;
+    while (offset + 1 < bytes.length) {
+      var marker = Byte.toUnsignedInt(bytes[offset + 1]);
+      if (bytes[offset] != (byte) 0xFF) { // compressed data
+        stripped.write(bytes[offset++]);
+        continue;
+      }
+      if (marker == 0xFF) { // fill byte
+        offset++;
+        continue;
+      }
+      // An escaped 0xFF or a restart marker inside compressed data, or a marker without a length.
+      if (marker <= 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
+        stripped.write(bytes, offset, 2);
+        offset += 2;
+        continue;
+      }
+      if (marker == 0xD9 || offset + 4 > bytes.length) { // end of image
+        break;
+      }
+      var size = 2 + Short.toUnsignedInt(data.getShort(offset + 2));
+      if (keeps(data, marker, offset + 4)) {
+        stripped.write(bytes, offset, Math.min(size, bytes.length - offset));
+      }
+      offset += size;
+    }
+    stripped.write(0xFF);
+    stripped.write(0xD9);
+  }
+
+  /// Whether the JPEG segment of `marker` with its content at `offset` affects how the image looks:
+  /// all but comments and application data other than the JFIF, color profile and Adobe segments.
+  private static boolean keeps(ByteBuffer data, int marker, int offset) {
+    return switch (marker) {
+      case 0xE2 -> offset + 4 <= data.limit() && data.getInt(offset) == 0x4943435F; // ICC_
+      case 0xE0, 0xEE -> true;
+      default -> marker != 0xFE && (marker < 0xE0 || marker > 0xEF);
+    };
   }
 
   private static int exif(ByteBuffer data) {

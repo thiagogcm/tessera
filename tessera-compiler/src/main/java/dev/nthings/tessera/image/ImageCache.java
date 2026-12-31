@@ -24,7 +24,7 @@ final class ImageCache {
     this.directory = Files.createDirectories(directory);
     // Bump the transform version when the resampling method or encoder settings change.
     var version =
-        "v1:" + format + ":" + Runtime.version() + ":" + System.getProperty("java.vendor");
+        "v2:" + format + ":" + Runtime.version() + ":" + System.getProperty("java.vendor");
     var digest = sha256();
     digest.update(version.getBytes(StandardCharsets.UTF_8));
     prefix = HexFormat.of().formatHex(digest.digest(source));

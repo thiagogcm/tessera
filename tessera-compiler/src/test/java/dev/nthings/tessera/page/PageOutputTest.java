@@ -29,6 +29,7 @@ import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.support.Json;
 import dev.nthings.tessera.support.RenderedPage;
 import java.net.URI;
 import java.util.List;
@@ -402,6 +403,28 @@ class PageOutputTest {
     assertThat(page.element("main > script[type=application/json]").data())
         .isEqualTo("{\"end\":\"<\\/script><b>x</b>\"}");
     assertThat(page.elements("b")).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "Put <!-- before <script> in HTML",
+        "<!--<SCRIPT src=x></SCRIPT>",
+        "<!-- <!-- <script",
+        "a <!-- note --> b"
+      })
+  @DisplayName("script data that quotes HTML keeps its value and the page after it")
+  void scriptDataKeepsQuotedMarkup(String text) {
+    var page =
+        render(
+            DocumentElement.of(main())
+                .child(Documents.script("application/json", "[\"" + text + "\"]"))
+                .child(p().text("Body")));
+
+    assertThat(page.element("main > p")).hasText("Body");
+    assertThat(Json.parse(page.element("main > script").data()).list())
+        .extracting(Json.Node::string)
+        .containsExactly(text);
   }
 
   @Test

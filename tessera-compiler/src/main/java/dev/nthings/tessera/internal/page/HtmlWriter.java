@@ -29,6 +29,11 @@ public final class HtmlWriter {
   // The replacement keeps the letter case, since the end tag may be part of a string.
   private static final Pattern SCRIPT_CLOSE =
       Pattern.compile("</(script)", Pattern.CASE_INSENSITIVE);
+
+  /// A `<script` after `<!--` makes HTML skip the next `</script>`, until a `-->`.
+  private static final Pattern NESTED_SCRIPT =
+      Pattern.compile("<!--(?=[\\s\\S]*<script)", Pattern.CASE_INSENSITIVE);
+
   private static final Pattern STYLE_CLOSE = Pattern.compile("</(style)", Pattern.CASE_INSENSITIVE);
 
   private final StringBuilder out = new StringBuilder(4096);
@@ -270,6 +275,15 @@ public final class HtmlWriter {
   /// written.
   private String writeScriptBody(String name, String source) {
     var body = SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/$1");
+    // Only a comment left open at the end hides the tag that closes the script. `<!-->` is closed.
+    var open = body.indexOf("<!--", body.lastIndexOf("-->") - 1);
+    if (open >= 0) {
+      // The escape reads as `<` in JSON and in JavaScript strings, templates and patterns. The raw
+      // text of a tagged template keeps the escape, which costs less than losing the page.
+      body =
+          body.substring(0, open)
+              + NESTED_SCRIPT.matcher(body.substring(open)).replaceAll("\\\\u003c!--");
+    }
     embedded(Kind.SCRIPT, name, source, body.length());
     out.append(body).append("</script>");
     return body;

@@ -115,7 +115,7 @@
                             <arguments>
                                 <argument>-cp</argument>
                                 <classpath/>
-                                <argument>dev.nthings.tessera.cli.IndexBuilder</argument>
+                                <argument>dev.nthings.tessera.cli.Packager</argument>
                                 <argument>${project.build.outputDirectory}</argument>
                                 <argument>${project.version}</argument>
                                 <argument>${project.build.directory}/tools</argument>

@@ -1,11 +1,13 @@
 package dev.nthings.tessera.visualization;
 
+import java.util.Optional;
+
 /// A fixed overview and its visible detail. Navigation never changes the source data. Pan by bucket
-/// count or elapsed time, zoom around a position on the visible axis, brush in overview time. A
-/// step greater than one keeps the endpoints on the reporting grid, including across gaps.
+/// count, zoom around a position on the visible axis, brush in overview time. A step greater than
+/// one keeps the endpoints on the reporting grid, including across gaps.
 public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
   public TimeViewport {
-    if (window.start() < domain.start() || window.end() > domain.end()) {
+    if (!domain.contains(window)) {
       throw new IllegalArgumentException("Keep the visible window inside the overview domain");
     }
     if (step <= 0
@@ -21,14 +23,39 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
   }
 
   public TimeViewport reset() {
-    return new TimeViewport(domain, domain, step);
+    return showing(domain);
   }
 
-  /// Reverse drags work too. A click or a drag entirely outside the overview leaves it unchanged.
-  public TimeViewport brush(long first, long last) {
+  /// Whether navigation can move between the two. A live domain that advanced meanwhile differs.
+  public boolean sameGrid(TimeViewport other) {
+    return domain.equals(other.domain) && step == other.step;
+  }
+
+  /// The range a drag between two times selects on the reporting grid. Reverse drags work too. A
+  /// click or a drag entirely outside the overview selects nothing.
+  public Optional<TimeWindow> selection(long first, long last) {
     long a = snap(Math.min(first, last));
     long b = snap(Math.max(first, last));
-    return a < b ? new TimeViewport(domain, new TimeWindow(a, b), step) : this;
+    return a < b ? Optional.of(new TimeWindow(a, b)) : Optional.empty();
+  }
+
+  /// Show the [#selection] of a drag. An empty one leaves the range unchanged.
+  public TimeViewport brush(long first, long last) {
+    return selection(first, last).map(this::showing).orElse(this);
+  }
+
+  /// Move one endpoint and keep the other. At least one interval stays visible.
+  public TimeViewport withStart(long time) {
+    return showing(new TimeWindow(Math.min(snap(time), window.end() - step), window.end()));
+  }
+
+  /// Move the last visible time under the same rule as [#withStart].
+  public TimeViewport withEnd(long time) {
+    return showing(new TimeWindow(window.start(), Math.max(snap(time), window.start() + step)));
+  }
+
+  private TimeViewport showing(TimeWindow next) {
+    return new TimeViewport(domain, next, step);
   }
 
   // Work relative to the origin, in integers. Even half a step can overflow an epoch value.
@@ -48,18 +75,7 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
             * step;
     return shift == 0
         ? this
-        : new TimeViewport(
-            domain, new TimeWindow(window.start() + shift, window.end() + shift), step);
-  }
-
-  /// Slide by a signed duration in timestamp units. Round half steps away from zero so opposite
-  /// movements cancel away from the boundaries. Bound first so even Long.MIN_VALUE has a magnitude.
-  public TimeViewport panTime(long delta) {
-    long distance = Math.clamp(delta, -domain.duration(), domain.duration());
-    long magnitude = Math.abs(distance);
-    long remainder = magnitude % step;
-    long buckets = magnitude / step + (remainder >= step - remainder ? 1 : 0);
-    return panBuckets(distance < 0 ? -buckets : buckets);
+        : showing(new TimeWindow(window.start() + shift, window.end() + shift));
   }
 
   /// Center a preset on a report time. Count both endpoints and any gaps on the grid. A preset
@@ -72,14 +88,10 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
     return centeredOnGrid(time, Math.min(buckets - 1, domain.duration() / step));
   }
 
-  /// Show a duration around an absolute time. Clamp the window as a whole, preserving its length at
-  /// the edges. A duration of 14 spans 15 integer sample positions.
-  public TimeViewport centered(long time, long duration) {
-    if (duration < 1) {
-      throw new IllegalArgumentException("Choose a positive visible duration");
-    }
-    long end = snap(domain.start() + Math.min(duration, domain.duration()));
-    return centeredOnGrid(time, Math.max(1, (end - domain.start()) / step));
+  /// Center the current range on a time. Clamp the window as a whole, keeping its length at the
+  /// edges.
+  public TimeViewport centered(long time) {
+    return centeredOnGrid(time, window.duration() / step);
   }
 
   private TimeViewport centeredOnGrid(long time, long intervals) {
@@ -109,6 +121,6 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
     long pivot = time - domain.start();
     long offset = Math.clamp(pivot - before, 0, domain.duration() - length);
     long start = snap(domain.start() + offset);
-    return new TimeViewport(domain, new TimeWindow(start, start + length), step);
+    return showing(new TimeWindow(start, start + length));
   }
 }

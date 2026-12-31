@@ -156,12 +156,9 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.BOX_SHADOW, shadow);
   }
 
-  /// Two or more box shadow layers, first on top.
-  default SELF shadow(Shadow first, Shadow second, Shadow... rest) {
-    var layers = new Shadow[rest.length + 1];
-    layers[0] = second;
-    System.arraycopy(rest, 0, layers, 1, rest.length);
-    return put(this, CssProperty.BOX_SHADOW, CssShadow.of(first, layers));
+  /// Box shadow layers, first on top.
+  default SELF shadow(Shadow first, Shadow... rest) {
+    return put(this, CssProperty.BOX_SHADOW, first, rest);
   }
 
   /// `outline`; [Border#none()] removes it.
@@ -213,7 +210,7 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
 
   /// `background-size`, the size of one tile of every background image.
   default SELF backgroundSize(CssLength inline, CssLength block) {
-    return put(this, CssProperty.BACKGROUND_SIZE, inline.toCss() + " " + block.toCss());
+    return put(this, CssProperty.BACKGROUND_SIZE, CssText.spaced(inline, block));
   }
 
   /// `clip-path`: the element is visible, and can be pressed, only inside `shape`. Its borders,

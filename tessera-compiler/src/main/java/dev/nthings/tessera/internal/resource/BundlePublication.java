@@ -3,12 +3,13 @@ package dev.nthings.tessera.internal.resource;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.asset.OutputPath;
-import dev.nthings.tessera.compiler.PublicationSizes.Bundle;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
-import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.Integrity;
+import dev.nthings.tessera.internal.document.MountAttributes;
+import dev.nthings.tessera.internal.foundation.BasePath;
+import dev.nthings.tessera.page.PublishedBundle;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Collections;
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /// Resolves one compilation's bundle resources to immutable URLs. External output publishes each
@@ -29,11 +31,6 @@ public final class BundlePublication {
       "default-src 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:;"
           + " style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:;"
           + " connect-src 'self' data: blob:; object-src 'none'";
-
-  /// Marks a mount host; the bootstrap module starts every element carrying it.
-  public static final String MOUNT_ATTRIBUTE = "data-tessera-bundle";
-
-  public static final String START_ATTRIBUTE = "data-tessera-start";
 
   private static final byte[] BOOTSTRAP =
       PageScript.fromResource("wasm-bootstrap", BundlePublication.class, "wasm-bootstrap.js")
@@ -55,13 +52,12 @@ public final class BundlePublication {
   private final boolean inline;
   private final Map<String, Entry> entries = new ConcurrentHashMap<>();
 
+  private final BasePath basePath;
   private final boolean sources;
 
-  public boolean sources() {
-    return sources;
-  }
-
-  public BundlePublication(OutputMode output, boolean sources) {
+  /// Mount hosts name the files under `basePath`, where the site publishes them.
+  public BundlePublication(OutputMode output, BasePath basePath, boolean sources) {
+    this.basePath = basePath;
     this.sources = sources;
     inline = output instanceof OutputMode.Inline;
     base =
@@ -73,19 +69,24 @@ public final class BundlePublication {
     bootstrap = file(BOOTSTRAP, Integrity.of("SHA-384", BOOTSTRAP), ".js");
   }
 
-  /// The policy of an external page with a bundle, which allows the page transition rule and the
-  /// page's `importMap`, if any, by hash.
-  public static String policy(@Nullable String importMap) {
+  /// The policy of an external page with a bundle, which allows its inline `scripts` and `styles`
+  /// by hash.
+  public static String policy(List<String> scripts, List<String> styles) {
     return "default-src 'self'; script-src 'self'"
-        + (importMap == null ? "" : hashSource(importMap))
+        + hashSources(scripts)
         + " 'wasm-unsafe-eval'; style-src 'self'"
-        + hashSource(StyleSheet.PAGE_TRANSITION)
+        + hashSources(styles)
         + "; object-src 'none'";
   }
 
-  /// The policy source, after a space, that allows inline `text`.
-  private static String hashSource(String text) {
-    return " '" + Integrity.of("SHA-256", text.getBytes(StandardCharsets.UTF_8)) + "'";
+  /// The policy sources, each after a space, that allow the inline `texts`. The browser hashes a
+  /// text after it normalizes the line ends.
+  private static String hashSources(List<String> texts) {
+    return texts.stream()
+        .map(text -> text.replace("\r\n", "\n").replace('\r', '\n'))
+        .map(text -> " '" + Integrity.of("SHA-256", text.getBytes(StandardCharsets.UTF_8)) + "'")
+        .distinct()
+        .collect(Collectors.joining());
   }
 
   /// One page's hosts in document order. The browser groups by the published pair, so even entries
@@ -130,12 +131,13 @@ public final class BundlePublication {
           .toList();
     }
 
-    public List<Bundle> manifest(@Nullable String page) {
+    /// The bundles mounted on the published file `page`, or on a standalone page when it is null.
+    public List<PublishedBundle> manifest(@Nullable String page) {
       return mounted.values().stream()
           .map(entry -> {
             var activation = java.util.Objects.requireNonNull(triggers.get(pair(entry)));
             var bundle = entry.bundle();
-            return new Bundle(
+            return new PublishedBundle(
                 page,
                 bundle.entry(),
                 entry.resources(),
@@ -159,12 +161,12 @@ public final class BundlePublication {
     var launcher = file(bundle.launcher(), bundle.launcherIntegrity(), ".js");
     var image = file(bundle.image(), bundle.imageIntegrity(), ".wasm");
     var attributes = new LinkedHashMap<String, String>();
-    attributes.put(MOUNT_ATTRIBUTE, "");
-    attributes.put("data-tessera-entry", launcher.asset().path().value());
-    attributes.put("data-tessera-integrity", launcher.integrity());
-    attributes.put("data-tessera-image", image.asset().path().value());
-    attributes.put("data-tessera-image-integrity", image.integrity());
-    attributes.put("data-tessera-image-size", Integer.toString(image.asset().byteLength()));
+    attributes.put(MountAttributes.BUNDLE, "");
+    attributes.put(MountAttributes.LAUNCHER, basePath.url(launcher.asset().path().value()));
+    attributes.put(MountAttributes.LAUNCHER_INTEGRITY, launcher.integrity());
+    attributes.put(MountAttributes.IMAGE, basePath.url(image.asset().path().value()));
+    attributes.put(MountAttributes.IMAGE_INTEGRITY, image.integrity());
+    attributes.put(MountAttributes.IMAGE_SIZE, Integer.toString(image.asset().byteLength()));
     var paths = new LinkedHashMap<String, String>();
     paths.put("bootstrap", bootstrap.asset().path().value());
     var prefix = bundle.entry() + ".";

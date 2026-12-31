@@ -16,7 +16,7 @@ public sealed interface OpenType extends CssValue {
 
     @Override
     public String toCss() {
-      return CssContent.text(tag).toCss() + " " + CssNumber.of(coordinate).toCss();
+      return CssText.spaced(CssText.quoted(tag), CssNumber.of(coordinate)).toCss();
     }
   }
 
@@ -32,7 +32,7 @@ public sealed interface OpenType extends CssValue {
 
     @Override
     public String toCss() {
-      return CssContent.text(tag).toCss() + " " + value;
+      return CssText.spaced(CssText.quoted(tag), CssNumber.of(value)).toCss();
     }
   }
 }

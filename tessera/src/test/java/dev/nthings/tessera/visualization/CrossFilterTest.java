@@ -74,4 +74,19 @@ class CrossFilterTest {
         .extracting(Request::millis)
         .containsExactly(520);
   }
+
+  @Test
+  void anUndoneChoiceEqualsTheFilterBeforeIt() {
+    var timeouts = new CrossFilter<Request>().where(RESULT, "timeout");
+    var narrowed = timeouts.toggle(SERVICE, "inventory").toggle(SERVICE, "payment");
+    assertThat(narrowed.selectionSize(SERVICE)).isEqualTo(2);
+    assertThat(narrowed).isNotEqualTo(timeouts);
+    assertThat(narrowed)
+        .isEqualTo(timeouts.toggle(SERVICE, "payment").toggle(SERVICE, "inventory"))
+        .hasSameHashCodeAs(timeouts.toggle(SERVICE, "payment").toggle(SERVICE, "inventory"));
+    var undone = narrowed.toggle(SERVICE, "payment").toggle(SERVICE, "inventory");
+    assertThat(undone).isEqualTo(timeouts);
+    assertThat(undone.isFiltered()).isTrue();
+    assertThat(undone.without(RESULT).isFiltered()).isFalse();
+  }
 }

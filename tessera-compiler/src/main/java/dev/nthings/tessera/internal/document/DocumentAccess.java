@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 /// Access to document builder data across packages in this module.
 public final class DocumentAccess {
   private static final Registration<
-          Function<DocumentElement, Placement.Host<DocumentContext, String>>>
+          Function<DocumentElement, Placement.Host<DocumentContext, DocumentPayload>>>
       HOSTS = new Registration<>("Document host accessor");
 
   private static volatile Function<DocumentContent, @Nullable DocumentTree> builtins =
@@ -30,11 +30,11 @@ public final class DocumentAccess {
   }
 
   public static void registerHost(
-      Function<DocumentElement, Placement.Host<DocumentContext, String>> accessor) {
+      Function<DocumentElement, Placement.Host<DocumentContext, DocumentPayload>> accessor) {
     HOSTS.register(accessor);
   }
 
-  public static Placement.Host<DocumentContext, String> host(DocumentElement element) {
+  public static Placement.Host<DocumentContext, DocumentPayload> host(DocumentElement element) {
     return HOSTS.get().apply(element);
   }
 }

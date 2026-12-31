@@ -3,8 +3,10 @@ package dev.nthings.tessera.internal.resource;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /// Finds where an ES module names other files: static and dynamic imports, and `new URL("file",
@@ -27,8 +29,20 @@ final class ModuleReferences {
     RESOLVE
   }
 
+  private static final Pattern SCHEME = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*:");
+
   /// Offsets delimit the literal including quotes, or the unsupported expression for a diagnostic.
-  record Reference(Kind kind, String specifier, int start, int end) {}
+  record Reference(Kind kind, String specifier, int start, int end) {
+    /// Whether the specifier is a whole URL, such as `https:` or `data:`.
+    boolean absolute() {
+      return SCHEME.matcher(specifier).lookingAt();
+    }
+
+    /// Whether the specifier is an import path from its importer, not a name.
+    boolean relative() {
+      return specifier.startsWith("./") || specifier.startsWith("../");
+    }
+  }
 
   private enum Type {
     WORD,
@@ -44,8 +58,9 @@ final class ModuleReferences {
     }
   }
 
-  /// An open bracket: `$` for a template substitution. `operand` is what its closing token ends.
-  private record Open(char bracket, int start, boolean operand) {}
+  /// An open bracket: `$` for a template substitution. `operand` is what its closing token ends,
+  /// and `members` whether it holds the members of a class or an object.
+  private record Open(char bracket, int start, boolean operand, boolean members) {}
 
   /// Keywords an expression follows.
   private static final Set<String> BEFORE_EXPRESSION =
@@ -77,6 +92,10 @@ final class ModuleReferences {
   private final String source;
   private final List<Token> tokens = new ArrayList<>();
   private final Deque<Open> open = new ArrayDeque<>();
+
+  /// The indexes of the words directly inside a class body or an object.
+  private final Set<Integer> members = new HashSet<>();
+
   private int position;
 
   private ModuleReferences(String source) {
@@ -93,7 +112,7 @@ final class ModuleReferences {
   private List<Reference> references() {
     var references = new ArrayList<Reference>();
     for (var index = 0; index < tokens.size(); index++) {
-      if (token(index - 1).is(".")) {
+      if (token(index - 1).is(".") || token(index - 1).is("#")) {
         continue;
       }
       if (token(index).is("import")) {
@@ -111,10 +130,13 @@ final class ModuleReferences {
     if (next.is("(")) {
       var specifier = token(index + 2);
       var after = token(index + 3);
-      return List.of(
-          specifier.type() == Type.STRING && (after.is(")") || after.is(","))
-              ? literal(Kind.DYNAMIC, specifier)
-              : expression(Kind.COMPUTED, index, index + 1));
+      if (specifier.type() == Type.STRING && (after.is(")") || after.is(","))) {
+        return List.of(literal(Kind.DYNAMIC, specifier));
+      }
+      var close = closing(index + 1);
+      return methodBody(index, close)
+          ? List.of()
+          : List.of(expression(Kind.COMPUTED, index, close));
     }
     if (!next.is(".")) {
       return next.type() == Type.STRING ? List.of(literal(Kind.IMPORT, next)) : source(index + 1);
@@ -134,7 +156,7 @@ final class ModuleReferences {
       property = token(at++).text();
     }
     if (property.equals("resolve")) {
-      return List.of(expression(Kind.RESOLVE, index, at));
+      return List.of(expression(Kind.RESOLVE, index, token(at).is("(") ? closing(at) : at - 1));
     }
     if (!property.equals("url")) {
       return List.of();
@@ -147,11 +169,10 @@ final class ModuleReferences {
         return List.of(
             open == index - 3 && value.type() == Type.STRING
                 ? literal(Kind.FILE, value)
-                : new Reference(
-                    Kind.COMPUTED_URL, "", token(open - 2).start(), token(close).end()));
+                : expression(Kind.COMPUTED_URL, open - 2, close));
       }
     }
-    return List.of(new Reference(Kind.META_URL, "", token(index).start(), token(at - 1).end()));
+    return List.of(expression(Kind.META_URL, index, at - 1));
   }
 
   private int opening(int comma) {
@@ -166,20 +187,27 @@ final class ModuleReferences {
     return -1;
   }
 
-  private Reference expression(Kind kind, int start, int open) {
-    var end = token(open - 1).end();
-    if (token(open).is("(")) {
-      var depth = 0;
-      for (var at = open; at < tokens.size(); at++) {
-        if (token(at).is("(")) {
-          depth++;
-        } else if (token(at).is(")") && --depth == 0) {
-          end = token(at).end();
-          break;
-        }
+  /// The index of the `)` that closes the `(` at `open`, or `open` if nothing does.
+  private int closing(int open) {
+    var depth = 0;
+    for (var at = open; at < tokens.size(); at++) {
+      if (token(at).is("(")) {
+        depth++;
+      } else if (token(at).is(")") && --depth == 0) {
+        return at;
       }
     }
-    return new Reference(kind, "", token(start).start(), end);
+    return open;
+  }
+
+  private Reference expression(Kind kind, int first, int last) {
+    return new Reference(kind, "", token(first).start(), token(last).end());
+  }
+
+  /// Whether the word at `index` names a method, whose body follows the `)` at `close`. In a
+  /// statement, a block may follow a call that ends without a semicolon.
+  private boolean methodBody(int index, int close) {
+    return members.contains(index) && token(close + 1).is("{");
   }
 
   /// The specifier after the `from` that ends the import or export clause starting at `index`. An
@@ -258,8 +286,12 @@ final class ModuleReferences {
                   start,
                   !(BEFORE_STATEMENT.contains(previous.text())
                       && previous.type() == Type.WORD
-                      && !token(tokens.size() - 2).is("."))));
-      case '{' -> open.push(new Open('{', start, !startsBlock(previous)));
+                      && !token(tokens.size() - 2).is(".")),
+                  false));
+      case '{' -> {
+        var object = !startsBlock(previous);
+        open.push(new Open('{', start, object, object || startsClass()));
+      }
       case ')' -> {
         close(start, open.poll());
         return;
@@ -310,6 +342,30 @@ final class ModuleReferences {
     };
   }
 
+  /// Whether a `{` after the tokens read so far opens a class body: `class` precedes it in the same
+  /// statement, with only a name and a superclass in between.
+  private boolean startsClass() {
+    var depth = 0;
+    for (var at = tokens.size() - 1; at >= 0; at--) {
+      var token = token(at);
+      if (token.is(")")) {
+        depth++;
+      } else if (token.is("(") && depth-- == 0) {
+        return false;
+      } else if (depth == 0) {
+        if (token.is(";") || token.is("{") || token.is("}")) {
+          return false;
+        }
+        if (token.is("class")
+            && !token(at - 1).is(".")
+            && (at == tokens.size() - 1 || token(at + 1).type() == Type.WORD)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /// Reads template text up to its end, or to a substitution whose tokens follow. A template
   /// without substitutions is a string.
   private void template(int start, boolean substituted) {
@@ -326,7 +382,7 @@ final class ModuleReferences {
         }
         return;
       } else if (source.startsWith("${", position)) {
-        open.push(new Open('$', start, true));
+        open.push(new Open('$', start, true, false));
         tokens.add(new Token(Type.PUNCTUATOR, "${", position, position + 2, false));
         position += 2;
         return;
@@ -379,6 +435,10 @@ final class ModuleReferences {
 
   private void add(Type type, String text, int start) {
     position = Math.min(position, source.length());
+    var opened = open.peek();
+    if (type == Type.WORD && opened != null && opened.members()) {
+      members.add(tokens.size());
+    }
     var operand =
         type != Type.WORD || !BEFORE_EXPRESSION.contains(text) || token(tokens.size() - 1).is(".");
     tokens.add(new Token(type, text, start, position, operand));

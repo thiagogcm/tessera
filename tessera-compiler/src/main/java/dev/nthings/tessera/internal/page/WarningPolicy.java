@@ -4,7 +4,7 @@ import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Diagnostic.Severity;
 import dev.nthings.tessera.diagnostic.EditorialRule;
-import dev.nthings.tessera.internal.engine.DiagnosticSink;
+import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.ViewState;
 import dev.nthings.tessera.page.CompilationException;
 import java.util.HashMap;

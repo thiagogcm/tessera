@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 public final class Badge extends BuiltinComponent implements Styled<Badge>, FluentBuilder<Badge> {
 
   private final String text;
-  private @Nullable Declarations refinements;
+  private final Declarations refinements = new Declarations();
   private Tone tone = Tone.NEUTRAL;
   private Variant variant = Variant.TINTED;
   private Size size = Size.MD;
@@ -51,9 +51,6 @@ public final class Badge extends BuiltinComponent implements Styled<Badge>, Flue
   /// Applies additional declarations to the control after its built-in styles, in call order.
   @Override
   public Badge styles(StyleBlock block) {
-    if (refinements == null) {
-      refinements = new Declarations();
-    }
     refinements.styles(block);
     return this;
   }
@@ -113,8 +110,8 @@ public final class Badge extends BuiltinComponent implements Styled<Badge>, Flue
             .rounded(pill ? Tokens.RADIUS_FULL : Tokens.RADIUS_MD)
             .textDecorationNone()
             .styles(this::box)
-            .styles(s -> variant.paint(s, tone));
-    badge.ifPresent(refinements, (target, rules) -> target.styles(s -> s.mergeFrom(rules)));
+            .styles(s -> variant.paint(s, tone))
+            .styles(s -> s.mergeFrom(refinements));
     if (dot) {
       badge.child(
           span()

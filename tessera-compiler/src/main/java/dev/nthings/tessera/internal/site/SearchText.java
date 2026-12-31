@@ -1,5 +1,6 @@
 package dev.nthings.tessera.internal.site;
 
+import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PageHeading;
 import dev.nthings.tessera.internal.page.PreparedPage;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /// Partitions prose in document order at each resolved outline anchor.
 final class SearchText {
@@ -25,6 +27,7 @@ final class SearchText {
           "select",
           "textarea",
           "footer");
+  private static final Pattern SPACES = Pattern.compile("\\s+");
   private final Map<String, StringBuilder> sections = new HashMap<>();
   private final StringBuilder introduction = new StringBuilder();
   private StringBuilder current = introduction;
@@ -46,35 +49,21 @@ final class SearchText {
 
   /// `text` with each run of ASCII whitespace as one space, and none at the ends.
   private static String clean(StringBuilder text) {
-    var out = new StringBuilder(text.length());
-    var space = false;
-    for (var i = 0; i < text.length(); i++) {
-      var c = text.charAt(i);
-      if (c == ' ' || (c >= '\t' && c <= '\r')) {
-        space = true;
-        continue;
-      }
-      if (space) {
-        out.append(' ');
-        space = false;
-      }
-      out.append(c);
-    }
-    return out.toString().strip();
+    return SPACES.matcher(text).replaceAll(" ").strip();
   }
 
-  private void visit(List<LinkedNode<String>> nodes) {
+  private void visit(List<LinkedNode<DocumentPayload>> nodes) {
     for (var node : nodes) {
       switch (node) {
-        case LinkedNode.Group<String> group -> visit(group.children());
+        case LinkedNode.Group<DocumentPayload> group -> visit(group.children());
         case LinkedNode.Text(var content) -> current.append(content);
-        case LinkedNode.Special<String> ignored -> {}
-        case LinkedNode.Tag<String> tag -> visit(tag);
+        case LinkedNode.Special<DocumentPayload> ignored -> {}
+        case LinkedNode.Tag<DocumentPayload> tag -> visit(tag);
       }
     }
   }
 
-  private void visit(LinkedNode.Tag<String> tag) {
+  private void visit(LinkedNode.Tag<DocumentPayload> tag) {
     var name = tag.tag().tagName();
     var attrs = tag.attributes();
     if (SKIP.contains(name)

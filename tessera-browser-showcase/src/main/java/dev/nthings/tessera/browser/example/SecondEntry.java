@@ -5,7 +5,6 @@ import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import java.util.Map;
 
@@ -27,9 +26,7 @@ public final class SecondEntry {
                 .ariaLabel("Second entry")
                 .children(
                     Elements.h2().text("Second entry"),
-                    Elements.p()
-                        .id(ElementRef.page("shared-id"))
-                        .text("Owned by the second entry")))
+                    Elements.p().text("Owned by the second entry")))
         .child(Ui.button("Second increment", root.update(() -> count++)))
         .child(Elements.p().text("Second count: " + count));
   }

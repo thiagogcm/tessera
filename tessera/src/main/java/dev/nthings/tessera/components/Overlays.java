@@ -5,10 +5,10 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Media;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.css.Transition;
 
 /// The look and motion shared by the panels that open over the page: dialogs, drawers, the search
@@ -31,13 +31,24 @@ final class Overlays {
   private Overlays() {}
 
   /// Keeps the scope's own `<dialog>` hidden while closed, whatever display its root sets.
-  static void hideClosed(ScopeStyle scope) {
+  static <C> void hideClosed(ComponentStyle<C> scope) {
     scope.select(":scope:not([open])", s -> s.hidden());
+  }
+
+  /// The theme of a dialog in the middle of the page, at most `maxInlineSize` wide, that grows into
+  /// view.
+  static void centered(ComponentStyle<?> scope, CssLength maxInlineSize) {
+    scope.root(s ->
+        s.styles(PANEL)
+            .maxInlineSize(maxInlineSize)
+            .inlineSize(CssLength.pct(100).minus(CssLength.rem(2)))
+            .rounded(Tokens.RADIUS_XL));
+    dialog(scope, s -> s.opacity(0).transform(Transform.scale(0.95)));
   }
 
   /// Dims and blurs the page behind the scope's own `<dialog>`, and animates the dialog in from
   /// `closed` and back while the backdrop fades.
-  static void dialog(ScopeStyle scope, StyleBlock closed) {
+  static <C> void dialog(ComponentStyle<C> scope, StyleBlock closed) {
     scope.select(
         ":scope::backdrop",
         s -> s.bg(CssColor.oklch(0, 0, 0, 0.45)).backdropFilter(CssFilter.blur(CssLength.px(4))));
@@ -47,8 +58,8 @@ final class Overlays {
 
   /// Animates `element` in from `closed` when `state` begins to hold and back when it ends;
   /// `closed` styles its `pseudo`-element when that is not empty. Reduced motion drops both.
-  static void motion(
-      ScopeStyle scope, String element, String state, String pseudo, StyleBlock closed) {
+  static <C> void motion(
+      ComponentStyle<C> scope, String element, String state, String pseudo, StyleBlock closed) {
     scope.on(
         Media.MOTION_SAFE,
         motion ->

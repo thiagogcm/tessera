@@ -1,8 +1,5 @@
 package dev.nthings.tessera.css;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /// The receivers of the CSS traits. Every trait writes through [#styles(StyleBlock)], so a target
 /// only says where its declarations are kept.
 interface StyleTarget<SELF extends StyleTarget<SELF>> {
@@ -25,8 +22,7 @@ interface StyleTarget<SELF extends StyleTarget<SELF>> {
 
   static <S extends StyleTarget<S>> S put(
       StyleTarget<S> target, CssProperty property, CssValue first, CssValue... rest) {
-    var values = new ArrayList<CssValue>(List.of(rest));
-    values.addFirst(first);
+    var values = CssText.listOf(first, rest);
     return target.styles(style -> style.put(property, values));
   }
 }

@@ -1,22 +1,22 @@
 package dev.nthings.tessera.components;
 
-import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.ParentElement;
+import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Group;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.StyleBlock;
+import dev.nthings.tessera.css.Styled;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.components.Icons;
-import java.util.ArrayList;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// Native HTML heading, `h1` through `h6`, with phrasing content and an optional document-outline
@@ -31,21 +31,20 @@ import org.jspecify.annotations.Nullable;
 /// can aim the outline at the section instead. [#permalink()] adds a link to that anchor, shown
 /// while the heading is hovered or the link has focus.
 public final class Heading extends BuiltinComponent
-    implements ParentElement<Heading>, FluentBuilder<Heading> {
+    implements Styled<Heading>, ParentElement<Heading>, FluentBuilder<Heading> {
 
   private final int level;
   private final String label;
-  private final List<Element> children = new ArrayList<>();
+  private final TagElement heading;
   private @Nullable ElementRef anchor;
-  private @Nullable ElementRef outlineTarget;
-  private @Nullable StyleBlock presentation;
   private boolean permalink;
 
   private static final Group PERMALINK = Group.named("heading-permalink");
 
   private Heading(int level, String label) {
-    this.level = HtmlTag.heading(level).headingLevel();
+    this.level = level;
     this.label = label;
+    this.heading = Elements.el(HtmlTag.heading(level));
   }
 
   /// A level-`level` heading whose visible text and navigation label are both `text`.
@@ -68,7 +67,7 @@ public final class Heading extends BuiltinComponent
   /// Includes this heading in the document outline, linking to the element bound to `target`. The
   /// outline uses [#of]'s plain label and this heading's level. Bind `target` on the page.
   public Heading outline(ElementRef target) {
-    this.outlineTarget = target;
+    AuthoringAccess.get().tag(heading).navigationHeading = new OutlineHeading(target, label, level);
     return this;
   }
 
@@ -80,10 +79,24 @@ public final class Heading extends BuiltinComponent
     return this;
   }
 
-  /// Styles the heading element, which has no surface styles of its own.
-  Heading present(StyleBlock presentation) {
-    this.presentation = presentation;
+  /// Applies declarations to the heading element, in call order. It has no styles of its own.
+  @Override
+  public Heading styles(StyleBlock block) {
+    heading.styles(block);
     return this;
+  }
+
+  /// The type scale of headings in document content, shared by [Section] titles and [Prose].
+  static StyleBlock scale(int level) {
+    return switch (level) {
+      case 1 -> s -> s.fontSize(CssLength.rem(2)).fontWeight(700);
+      case 2 -> s -> s.fontSize(Tokens.FONT_SIZE_2XL).fontWeight(700);
+      case 3 -> s -> s.fontSize(Tokens.FONT_SIZE_XL).fontWeight(600);
+      case 4 -> s -> s.fontSize(Tokens.FONT_SIZE_LG).fontWeight(600);
+      case 5 -> s -> s.fontSize(Tokens.FONT_SIZE_MD).fontWeight(600);
+      case 6 -> s -> s.fontSize(Tokens.FONT_SIZE_SM).fontWeight(700);
+      default -> throw new IllegalArgumentException("Heading level must be 1 to 6: " + level);
+    };
   }
 
   @Override
@@ -93,24 +106,16 @@ public final class Heading extends BuiltinComponent
 
   @Override
   public Heading child(IntoElement child) {
-    children.add(child.intoElement());
+    heading.child(child);
     return this;
   }
 
   @Override
   IntoElement expand(ViewContext context) {
-    var tag = Elements.el(HtmlTag.heading(level));
+    var tag = heading.toTagElement();
     if (anchor != null) {
       tag.id(anchor);
     }
-    if (outlineTarget != null) {
-      AuthoringAccess.get().tag(tag).navigationHeading =
-          new OutlineHeading(outlineTarget, label, level);
-    }
-    if (presentation != null) {
-      tag.styles(presentation);
-    }
-    tag.children(children);
     if (permalink) {
       if (anchor == null) {
         context.report(

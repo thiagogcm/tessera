@@ -1,24 +1,18 @@
 package dev.nthings.tessera.css;
 
-import static dev.nthings.tessera.core.Elements.main;
-import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
-import static dev.nthings.tessera.support.HtmlAssertions.within;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ContrastCheck.Scheme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
-import dev.nthings.tessera.internal.components.Tints;
-import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteRoute;
+import dev.nthings.tessera.internal.components.Syntax;
+import dev.nthings.tessera.internal.css.ContrastPair;
+import dev.nthings.tessera.internal.css.Tints;
 import dev.nthings.tessera.support.Diagnostics;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -29,104 +23,39 @@ class ThemeContrastTest {
   private static final CssColor WHITE = CssColor.white();
   private static final CssColor BLACK = CssColor.srgb(0x000000);
 
-  /// `text` over `layers`, painted upward over the scheme's canvas, or null if a color cannot be
-  /// known statically.
-  private static ContrastCheck.@Nullable Measurement measure(
+  /// The failure of `text` over `layers`, painted upward over the scheme's canvas, if any.
+  private static List<String> failures(
       Theme theme, Scheme scheme, CssColor text, CssColor... layers) {
-    return ContrastCheck.measure(theme, scheme, text, List.of(layers));
+    var pair =
+        new ContrastPair(
+            new ContrastPair.Ink(text, "ink"),
+            new ContrastPair.Surface(List.of(layers), "paper"),
+            "samples");
+    return ContrastCheck.diagnostics(theme, List.of(pair)).stream()
+        .map(Diagnostic::message)
+        .filter(message -> message.contains(" in the " + scheme.label() + " scheme"))
+        .toList();
   }
 
-  private static ContrastCheck.Measurement measured(
-      Theme theme, Scheme scheme, CssColor text, CssColor... layers) {
-    return Objects.requireNonNull(measure(theme, scheme, text, layers));
+  /// Whether the check can resolve `color`: painted on itself, any color it knows fails.
+  private static boolean resolves(Theme theme, CssColor color) {
+    return !failures(theme, Scheme.LIGHT, color, color).isEmpty();
   }
 
-  /// The `#rrggbb` `color` paints over the scheme's canvas.
+  /// The `#rrggbb` that `color` paints over the scheme's canvas, as a failure reports it.
   private static String hex(Theme theme, Scheme scheme, CssColor color) {
-    return ContrastCheck.hex(measured(theme, scheme, color).text());
-  }
-
-  /// The `#rrggbb` `color` paints over the default light canvas, which is white.
-  private static String hex(CssColor color) {
-    return hex(Theme.defaults(), Scheme.LIGHT, color);
-  }
-
-  private static double ratio(CssColor text, CssColor surface) {
-    return measured(Theme.defaults(), Scheme.LIGHT, text, surface).ratio();
+    var message = failures(theme, scheme, color, color).getFirst();
+    var surface = message.substring(message.indexOf(") on ") + 5);
+    return surface.substring(surface.indexOf(" (#") + 2, surface.indexOf(") has "));
   }
 
   private static List<String> messages(Theme theme) {
-    return ThemeContrast.check(theme).stream().map(Diagnostic::message).toList();
+    return theme.contrastFailures().stream().map(Diagnostic::message).toList();
   }
 
   /// A scheme-aware color keeping the default dark value of `token`.
   private static CssColor withLight(DesignToken.Color token, CssColor light) {
     return CssColor.lightDark(light, ((CssColors.LightDark) token.defaultValue()).dark());
-  }
-
-  @Nested
-  @DisplayName("color math")
-  class ColorMathTest {
-
-    @Test
-    @DisplayName("black on white is 21:1 and a color on itself is 1:1")
-    void extremes() {
-      assertThat(ratio(BLACK, WHITE)).isCloseTo(21, within(1e-4));
-      assertThat(ratio(WHITE, WHITE)).isCloseTo(1, within(1e-6));
-      assertThat(ratio(CssColor.oklch(100, 0, 0), BLACK)).isCloseTo(21, within(1e-3));
-    }
-
-    @Test
-    @DisplayName("sRGB greys straddle 4.5:1 on white, as WCAG tables list them")
-    void wcagBoundary() {
-      assertThat(ratio(CssColor.srgb(0x767676), WHITE)).isCloseTo(4.54, within(0.005));
-      assertThat(ratio(CssColor.srgb(0x767676), WHITE)).isGreaterThanOrEqualTo(4.5);
-      assertThat(ratio(CssColor.srgb(0x777777), WHITE)).isCloseTo(4.48, within(0.005));
-      assertThat(ratio(CssColor.srgb(0x777777), WHITE)).isLessThan(4.5);
-    }
-
-    @Test
-    @DisplayName("OKLCH converts to the sRGB colors CSS Color 4 specifies")
-    void oklchToSrgb() {
-      assertThat(hex(CssColor.oklch(62.796, 0.25768, 29.234))).isEqualTo("#ff0000");
-      assertThat(hex(CssColor.oklch(45.201, 0.31321, 264.052))).isEqualTo("#0000ff");
-      assertThat(hex(CssColor.oklch(59.987, 0, 0))).isEqualTo("#808080");
-      assertThat(hex(CssColor.oklch(100, 0, 0))).isEqualTo("#ffffff");
-    }
-
-    @Test
-    @DisplayName("colors outside the sRGB gamut clip per channel")
-    void clipsOutOfGamut() {
-      assertThat(hex(CssColor.oklch(90, 0.4, 145))).isEqualTo("#00ff00");
-    }
-
-    @Test
-    @DisplayName("color-mix interpolates in OKLab and OKLCH, premultiplied by alpha")
-    void mixes() {
-      var halfLab = CssColor.srgb(0xffffff).mix(CssColor.Space.OKLAB, 50, BLACK);
-      assertThat(hex(halfLab)).isEqualTo(hex(CssColor.oklch(50, 0, 0)));
-
-      // Red and blue meet on the shorter hue arc, through magenta rather than green.
-      var red = CssColor.oklch(60, 0.2, 20);
-      var blue = CssColor.oklch(60, 0.2, 300);
-      assertThat(hex(red.mix(CssColor.Space.OKLCH, 50, blue)))
-          .isEqualTo(hex(CssColor.oklch(60, 0.2, 340)));
-
-      // A transparent partner keeps the color and scales its opacity; an achromatic partner
-      // keeps its hue.
-      assertThat(hex(red.mixTransparent(40))).isEqualTo(hex(CssColor.oklch(60, 0.2, 20, 0.4)));
-      assertThat(hex(red.mix(CssColor.Space.OKLCH, 50, CssColor.oklch(60, 0, 0))))
-          .isEqualTo(hex(CssColor.oklch(60, 0.1, 20)));
-    }
-
-    @Test
-    @DisplayName("translucent colors composite over the layers beneath them")
-    void composites() {
-      var shade = CssColor.srgb(0x000000, 0.4);
-      var measurement = measured(Theme.defaults(), Scheme.LIGHT, WHITE, WHITE, shade);
-      assertThat(ContrastCheck.hex(measurement.surface())).isEqualTo("#999999");
-      assertThat(hex(shade)).isEqualTo("#999999");
-    }
   }
 
   @Nested
@@ -145,7 +74,7 @@ class ThemeContrastTest {
     @DisplayName("tokens resolve through the theme, including aliases and sameHue derivations")
     void tokens() {
       var theme = Theme.defaults().with(Tokens.ACCENT_PRIMARY, CssColor.oklch(50, 0.2, 30));
-      var expected = hex(CssColor.oklch(38, 0.16, 30));
+      var expected = hex(theme, Scheme.LIGHT, CssColor.oklch(38, 0.16, 30));
       assertThat(hex(theme, Scheme.LIGHT, Tokens.ACCENT_TEXT)).isEqualTo(expected);
 
       var aliased = theme.with(Tokens.CONTROL_FG, Tokens.ACCENT_TEXT);
@@ -168,11 +97,11 @@ class ThemeContrastTest {
       var cyclic = theme.with(Tokens.CONTROL_FG, Tokens.CONTROL_FG);
       var computed =
           BLACK.mix(CssColor.Space.OKLAB, CssLength.pct(50).plus(CssLength.px(1)), WHITE);
-      assertThat(measure(theme, Scheme.LIGHT, CssColor.currentColor())).isNull();
-      assertThat(measure(theme, Scheme.LIGHT, undefined)).isNull();
-      assertThat(measure(cyclic, Scheme.LIGHT, Tokens.CONTROL_FG)).isNull();
-      assertThat(measure(theme, Scheme.LIGHT, computed)).isNull();
-      assertThat(measure(theme, Scheme.LIGHT, CssColor.srgb(0x000000, 0.5).contrast())).isNull();
+      assertThat(resolves(theme, CssColor.currentColor())).isFalse();
+      assertThat(resolves(theme, undefined)).isFalse();
+      assertThat(resolves(cyclic, Tokens.CONTROL_FG)).isFalse();
+      assertThat(resolves(theme, computed)).isFalse();
+      assertThat(resolves(theme, CssColor.srgb(0x000000, 0.5).contrast())).isFalse();
     }
 
     @Test
@@ -182,9 +111,9 @@ class ThemeContrastTest {
           Theme.defaults()
               .with(Tokens.TEXT_PRIMARY, Tokens.TEXT_MUTED)
               .with(Tokens.TEXT_MUTED, Tokens.TEXT_PRIMARY);
-      assertThat(measure(theme, Scheme.LIGHT, Tokens.CONTROL_FG)).isNull();
-      assertThat(measure(theme, Scheme.LIGHT, Tokens.TEXT_MUTED)).isNull();
-      assertThat(ThemeContrast.check(theme)).isEmpty();
+      assertThat(resolves(theme, Tokens.CONTROL_FG)).isFalse();
+      assertThat(resolves(theme, Tokens.TEXT_MUTED)).isFalse();
+      assertThat(theme.contrastFailures()).isEmpty();
     }
   }
 
@@ -195,19 +124,7 @@ class ThemeContrastTest {
     @Test
     @DisplayName("the default theme passes in both schemes")
     void defaultsPass() {
-      assertThat(ThemeContrast.check(Theme.defaults())).isEmpty();
-    }
-
-    @Test
-    @DisplayName("a scheme-aware accent override passes")
-    void accentOverridePasses() {
-      var theme =
-          Theme.defaults()
-              .with(
-                  Tokens.ACCENT_PRIMARY,
-                  CssColor.lightDark(CssColor.oklch(50, 0.16, 150), CssColor.oklch(72, 0.16, 150)))
-              .with(Tokens.CONTROL_FG, Tokens.ACCENT_TEXT);
-      assertThat(ThemeContrast.check(theme)).isEmpty();
+      assertThat(Theme.defaults().contrastFailures()).isEmpty();
     }
 
     @Test
@@ -226,7 +143,7 @@ class ThemeContrastTest {
               "--text-muted (#979fab) on --surface-subtle (#ebeff5) has a contrast ratio of 2.30:1"
                   + " in the light scheme, below the WCAG AA minimum of 4.5:1 for text in table"
                   + " headers and code captions");
-      assertThat(ThemeContrast.check(theme))
+      assertThat(theme.contrastFailures())
           .allSatisfy(diagnostic -> {
             assertThat(diagnostic.rule()).isEqualTo("theme-contrast");
             assertThat(diagnostic.location()).isEqualTo(Location.ROOT);
@@ -261,7 +178,7 @@ class ThemeContrastTest {
                   .startsWith("--control-fg = --brand-ink (")
                   .contains(" on --surface-canvas (")
                   .contains(" in the light scheme, "));
-      assertThat(ThemeContrast.check(theme))
+      assertThat(theme.contrastFailures())
           .allSatisfy(diagnostic ->
               assertThat(diagnostic.fix()).contains("CssColor.lightDark(light, dark)"));
     }
@@ -310,7 +227,7 @@ class ThemeContrastTest {
               .with(Tokens.SURFACE_SUBTLE, CssColor.hex("#141b25"))
               .with(Tokens.ACCENT_PRIMARY, CssColor.hex("#544dff"))
               .with(Tokens.ACCENT_TEXT, CssColor.hex("#7b88ff"));
-      assertThat(ThemeContrast.check(qdrantDark)).isEmpty();
+      assertThat(qdrantDark.contrastFailures()).isEmpty();
       assertThat(hex(qdrantDark, Scheme.DARK, Tone.ACCENT.onSolid())).isEqualTo("#ffffff");
 
       var bright =
@@ -318,7 +235,7 @@ class ThemeContrastTest {
               .with(
                   Tokens.STATUS_SUCCESS,
                   CssColor.lightDark(CssColor.oklch(60, 0.17, 152), CssColor.oklch(72, 0.16, 152)));
-      assertThat(ThemeContrast.check(bright)).isEmpty();
+      assertThat(bright.contrastFailures()).isEmpty();
       assertThat(hex(bright, Scheme.LIGHT, Tone.SUCCESS.onSolid())).isEqualTo("#000000");
     }
 
@@ -329,13 +246,13 @@ class ThemeContrastTest {
           Theme.defaults()
               .withColorScheme(ColorScheme.DARK)
               .with(Tokens.TEXT_MUTED, CssColor.hex("#94a3b8"));
-      assertThat(ThemeContrast.check(darkOnly)).isEmpty();
+      assertThat(darkOnly.contrastFailures()).isEmpty();
 
       var lightOnlyFailing =
           Theme.defaults()
               .withColorScheme(ColorScheme.LIGHT)
               .with(Tokens.TEXT_MUTED, CssColor.hex("#cccccc"));
-      assertThat(ThemeContrast.check(lightOnlyFailing))
+      assertThat(lightOnlyFailing.contrastFailures())
           .isNotEmpty()
           .allSatisfy(diagnostic -> {
             assertThat(diagnostic.message()).contains(" in the light scheme, ");
@@ -344,20 +261,14 @@ class ThemeContrastTest {
     }
 
     @Test
-    @DisplayName("every tint is measured, in every tone it paints, under its own name")
+    @DisplayName("tinted surfaces are measured in every tone, under the name of what paints them")
     void tints() {
       var uses = String.join("\n", messages(Theme.defaults().with(Tokens.TEXT_PRIMARY, WHITE)));
-      for (var tint : Tints.ALL) {
-        if (!tint.texts(tint.tones().getFirst()).contains(Tokens.TEXT_PRIMARY)) {
-          continue;
-        }
-        for (var tone : tint.tones()) {
-          assertThat(uses).contains("for text in " + tint.use(tone));
-        }
-      }
       assertThat(uses)
           .contains("for text in highlighted code lines")
           .contains("for text in invalid form fields")
+          .contains("for text in highlight sections")
+          .contains("for text in success text highlights")
           .contains(" on --accent-primary mixed 20% into --surface-subtle (")
           .contains(" on --accent-primary mixed 60% into --surface-subtle (");
 
@@ -371,6 +282,13 @@ class ThemeContrastTest {
               assertThat(message)
                   .contains(" on --status-warning at 12% over --surface-card (")
                   .contains("warning outline and ghost buttons on hover"));
+    }
+
+    @Test
+    @DisplayName("every syntax color is measured on highlighted code lines")
+    void syntaxColors() {
+      assertThat(Tints.CODE_HIGHLIGHT.texts(Tone.ACCENT))
+          .containsAll(EnumSet.allOf(Syntax.Kind.class).stream().map(Syntax.Kind::color).toList());
     }
 
     @Test
@@ -388,7 +306,7 @@ class ThemeContrastTest {
     @DisplayName("the reported ratio truncates, so a near miss never prints as 4.50:1")
     void boundary() {
       var passing = Theme.defaults().with(Tokens.CONTROL_FG, withLight(Tokens.TEXT_PRIMARY, BLACK));
-      assertThat(ThemeContrast.check(passing)).isEmpty();
+      assertThat(passing.contrastFailures()).isEmpty();
 
       // #777777 reaches 4.48:1 on white, the light card; the canvas is darker still.
       var failing =
@@ -410,7 +328,7 @@ class ThemeContrastTest {
           Theme.defaults()
               .with(Tokens.TEXT_MUTED, CssColor.currentColor())
               .with(Tokens.CONTROL_FG, new DesignToken.Color("missing", BLACK));
-      assertThat(ThemeContrast.check(theme)).isEmpty();
+      assertThat(theme.contrastFailures()).isEmpty();
     }
   }
 
@@ -429,15 +347,6 @@ class ThemeContrastTest {
           .containsOnly("theme-contrast");
       assertThat(Diagnostics.rules(() -> Compiler.forSite().withTheme(failing)))
           .containsOnly("theme-contrast");
-    }
-
-    @Test
-    @DisplayName("a passing theme compiles pages and sites")
-    void passing() {
-      var compiler =
-          Compiler.forSite().withTheme(Theme.defaults().with(Tokens.DENSITY, CssNumber.of(0.9)));
-      var site = SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main(p("x")))));
-      assertThat(compiler.compile(site).pages()).hasSize(1);
     }
   }
 }

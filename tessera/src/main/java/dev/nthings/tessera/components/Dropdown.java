@@ -3,7 +3,6 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.hr;
 import static dev.nthings.tessera.core.Elements.span;
 
 import com.google.errorprone.annotations.CheckReturnValue;
@@ -11,6 +10,7 @@ import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.Command;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.TagElement;
@@ -21,7 +21,6 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.PositionArea;
 import dev.nthings.tessera.css.PositionTry;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
@@ -45,9 +44,9 @@ import org.jspecify.annotations.Nullable;
 ///     .item(Dropdown.Item.command("open", inspector, BuiltinCommand.SHOW_MODAL, "Inspect"));
 /// ```
 ///
-/// When a command item opens a modal dialog, closing the dialog returns focus to the menu's
-/// trigger: a static document then emits the menu as a `tessera-menu` element and loads its script
-/// once.
+/// When an item opens a modal dialog, closing the dialog returns focus to the menu's trigger: a
+/// static document emits a menu with command or custom items as a `tessera-menu` element and loads
+/// its script once.
 ///
 /// The trigger, panel and command item ids are prefixed with its [#scopeId(String)]. Without a
 /// scope id, the compiler numbers instances `dropdown-<n>`.
@@ -155,7 +154,10 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
 
   private final String label;
   private final List<Supplier<Element>> items = new ArrayList<>();
-  private boolean hasCommands;
+
+  /// Whether an item may open a dialog: a command item, or a custom one, which can hold any button.
+  private boolean opensDialogs;
+
   private ElementRef panel = ElementRef.scoped("panel");
   private PositionArea area = DEFAULT_AREA;
 
@@ -177,7 +179,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   /// Adds a link or command item built with [Item#link] or [Item#command].
   public Dropdown item(Item item) {
     items.add(() -> item.toElement(itemSlot));
-    hasCommands |= item.command;
+    opensDialogs |= item.command;
     return this;
   }
 
@@ -185,18 +187,13 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   public Dropdown item(IntoElement customItem) {
     var element = customItem.intoElement();
     items.add(() -> element);
+    opensDialogs = true;
     return this;
   }
 
   /// Adds a horizontal rule between items.
   public Dropdown separator() {
-    items.add(() ->
-        hr().onlyIf(
-                styled(),
-                line ->
-                    line.border(Border.none())
-                        .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
-                        .my(Tokens.SPACE_1)));
+    items.add(Elements::hr);
     return this;
   }
 
@@ -206,9 +203,9 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   }
 
   @Override
-  void configureBehavior(ScopeStyle scope) {
-    scope.select(
-        PANEL.selector(),
+  void configureBehavior(ComponentStyle<Dropdown> scope) {
+    scope.part(
+        PANEL,
         s ->
             s.positionArea(area)
                 .inset(CssLength.auto())
@@ -219,20 +216,26 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {
+  void configureTheme(ComponentStyle<Dropdown> scope) {
     scope
         .root(s -> s.inlineFlex())
-        .select(
-            ":scope > [popover]",
+        .part(
+            PANEL,
             s ->
                 s.styles(Overlays.PANEL)
                     .mt(Tokens.SPACE_1_5)
                     .minInlineSize(CssLength.rem(14))
                     .p(Tokens.SPACE_1_5)
                     .rounded(Tokens.RADIUS_XL))
-        .select(":scope > [popover]:popover-open", s -> s.flex().flexCol().gap(Tokens.SPACE_0_5))
+        .part(OPEN_PANEL, s -> s.flex().flexCol().gap(Tokens.SPACE_0_5))
         .select(
-            ":scope .dropdown-item",
+            PANEL.selector() + " > hr",
+            s ->
+                s.border(Border.none())
+                    .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
+                    .my(Tokens.SPACE_1))
+        .part(
+            ITEM,
             s ->
                 s.flex()
                     .itemsCenter()
@@ -250,12 +253,12 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
                     .cursor(Cursor.POINTER)
                     .textDecorationNone()
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
-        .select(
-            ":scope .dropdown-hint",
+        .part(
+            HINT,
             s -> s.textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_XS).ms(CssLength.auto()));
     Overlays.motion(
         scope,
-        ":scope > [popover]",
+        PANEL.selector(),
         ":popover-open",
         "",
         s -> s.opacity(0).translate(Translation.y(CssLength.rem(-0.25))));
@@ -276,12 +279,12 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   @Override
   TagElement expand(ViewContext context) {
     var root = div();
-    if (hasCommands) {
+    if (opensDialogs) {
       // The bundled behavior emits the host as `<tessera-menu>`.
       AuthoringAccess.get().tag(root).behavior = BundledBehavior.MENU;
     }
     var trigger =
-        (triggerSlot == null ? Button.of(label) : Button.of(label, triggerSlot.render(label)))
+        Button.of(label, triggerSlot)
             .onlyIf(!styled(), Button::unstyled)
             .tone(Tone.NEUTRAL)
             .variant(Variant.OUTLINE)

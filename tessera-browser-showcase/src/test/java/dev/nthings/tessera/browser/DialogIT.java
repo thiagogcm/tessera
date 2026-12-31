@@ -24,9 +24,13 @@ class DialogIT {
     page.keyboard().press("Escape");
     assertThat(session.text("Dismiss attempts: 1")).isVisible();
     assertThat(editor).isVisible();
+    editor.evaluate("dialog => dialog.addEventListener('close', () => dialog.dataset.closed = '')");
     button(editor, "Close").click();
     assertThat(session.text("Dismiss attempts: 2")).isVisible();
     assertThat(editor).isVisible();
+    // The browser never closed it, so it did not flash or lose its focus.
+    assertThat(editor).not().hasAttribute("data-closed", "");
+    assertThat(button(editor, "Close")).isFocused();
 
     page.keyboard().press("Control+s");
     assertThat(session.field("Unsaved changes")).not().isChecked();
@@ -148,6 +152,7 @@ class DialogIT {
     var help = session.dialog("Help");
     assertThat(tour).isVisible();
     assertThat(help).isHidden();
+    assertThat(button(tour, "Close")).not().isFocused();
     // Opened non-modally: the page stays reachable while the tour shows.
     toggleUnsaved(session);
     assertThat(tour).isVisible();

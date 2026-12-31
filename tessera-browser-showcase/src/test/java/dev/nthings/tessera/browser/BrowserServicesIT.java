@@ -3,8 +3,8 @@ package dev.nthings.tessera.browser;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import com.microsoft.playwright.Locator;
-import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import java.util.ArrayList;
 import java.util.List;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -149,7 +149,7 @@ class BrowserServicesIT {
     session.open("/services/");
     var status = status(session);
     session.button("Toggle menu").click();
-    var menu = page.getByText("Menu", new Page.GetByTextOptions().setExact(true));
+    var menu = session.text("Menu");
     assertThat(menu).isVisible();
     session.button("Play audio").click();
     assertThat(status).hasText("playing");
@@ -229,16 +229,14 @@ class BrowserServicesIT {
   @DisplayName("a later request aborts the unfinished one while the panel stays mounted")
   void replacesRequest(Session session) {
     var page = session.open("/services/");
-    var delayed = new java.util.ArrayList<com.microsoft.playwright.Route>();
-    var failed = new java.util.ArrayList<String>();
-    page.route("**/greeting.txt", delayed::add);
+    var greeting = session.hold("**/greeting.txt");
+    var failed = new ArrayList<String>();
     page.onRequestFailed(request -> failed.add(request.url()));
     session.button("Load greeting").click();
-    page.waitForCondition(() -> !delayed.isEmpty());
+    page.waitForCondition(() -> !greeting.isEmpty());
     session.button("Load bytes").click();
     assertThat(status(session)).hasText("Loaded 20000 bytes, CRC-32 efddd36d");
-    page.unrouteAll();
-    delayed.forEach(com.microsoft.playwright.Route::resume);
+    session.release(greeting);
     page.waitForCondition(() -> failed.stream().anyMatch(url -> url.endsWith("greeting.txt")));
     assertThat(status(session)).hasText("Loaded 20000 bytes, CRC-32 efddd36d");
   }

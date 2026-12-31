@@ -36,6 +36,7 @@ class CodeControlsTest {
     var page = renderDocumentMain(controls, controls);
     assertThat(page.elements("[data-tessera-copy], .code-header")).isEmpty();
     assertThat(page.css()).contains("gap:17px");
+    assertThat(page.element(".code-toolbar").className()).doesNotContain("u-");
     var buttons = page.elements("button");
     assertThat(buttons).hasSize(2);
     for (var button : buttons) {

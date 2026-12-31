@@ -7,6 +7,7 @@ import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.text;
 
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
@@ -15,15 +16,15 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Overflow;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.UnderlineStyle;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.internal.components.Syntax;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.css.Tints;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.NavigableMap;
 import java.util.Set;
@@ -62,9 +63,9 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
   private final int[] lineEnds;
   private final String source;
-  private final Set<Integer> highlightedLines = new LinkedHashSet<>();
-  private final Set<Integer> addedLines = new LinkedHashSet<>();
-  private final Set<Integer> deletedLines = new LinkedHashSet<>();
+  private final Set<Integer> highlightedLines = new HashSet<>();
+  private final Set<Integer> addedLines = new HashSet<>();
+  private final Set<Integer> deletedLines = new HashSet<>();
   private final NavigableMap<Integer, Annotation> annotations = new TreeMap<>();
   private @Nullable String filename;
   private @Nullable String language;
@@ -205,7 +206,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
     return this;
   }
 
-  private static void styles(ScopeStyle scope) {
+  private static void styles(ComponentStyle<CodeBlock> scope) {
     scope
         .root(s ->
             s.my(Tokens.SPACE_5)
@@ -213,12 +214,14 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
                 .border(Border.hairline(Tokens.BORDER_SUBTLE))
                 .bg(Tokens.SURFACE_CARD)
                 .overflow(Overflow.CLIP))
-        .select(
-            HEADER.selector(),
+        .part(
+            HEADER,
             s ->
                 s.flex()
+                    .flexWrap()
                     .justifyEnd()
                     .itemsCenter()
+                    .gap(Tokens.SPACE_2)
                     .px(Tokens.SPACE_4)
                     .py(CssLength.rem(0.45))
                     .bg(Tokens.SURFACE_SUBTLE)
@@ -228,12 +231,22 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
         .select(
             ":scope > .code-header > .code-filename",
             s -> s.fontWeight(600).textColor(Tokens.TEXT_PRIMARY).me(CssLength.auto()))
-        .select(
-            PRE.selector(), s -> s.py(Tokens.SPACE_3).fontSize(Tokens.FONT_SIZE_SM).lineHeight(1.6))
+        // Before the rule of the toolbar part, so that a refinement of the part wins.
+        .select(":scope > .code-toolbar", s -> s.p(Tokens.SPACE_2))
+        .part(TOOLBAR, s -> s.flex().flexWrap().itemsCenter().justifyEnd().gap(Tokens.SPACE_2))
+        .part(
+            PRE,
+            s ->
+                s.py(Tokens.SPACE_3)
+                    .fontFamily(Tokens.FONT_MONO)
+                    .fontSize(Tokens.FONT_SIZE_SM)
+                    .lineHeight(1.6)
+                    .overflowX(Overflow.AUTO)
+                    .counterReset(LINE_COUNTER))
         .select(":scope .code-lines", s -> s.block())
         .select(":scope .code-line:empty", s -> s.minBlockSize(CssLength.lh(1)))
-        .select(
-            LINE.selector(),
+        .part(
+            LINE,
             s ->
                 s.block()
                     .counterIncrement(LINE_COUNTER)
@@ -261,7 +274,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
         .select(
             ":scope .code-line > [role=\"tooltip\"]",
             s -> s.fontFamily(Tokens.FONT_BODY).whiteSpace(WhiteSpace.NORMAL))
-        .select(HIGHLIGHTED_LINE.selector(), s -> s.bg(Tints.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
+        .part(HIGHLIGHTED_LINE, s -> s.bg(Tints.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
         .select(
             ":scope .code-line.is-add",
             s ->
@@ -288,30 +301,27 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
   TagElement listing(@Nullable TagElement toolbar, boolean separate, @Nullable ElementRef target) {
     var wrapper = div().attr("class", "code-block-wrapper");
-    if (filename != null || (language != null && !plain) || (toolbar != null && !separate)) {
-      var header = div().attr("class", "code-header");
-      if (filename != null) {
-        header.child(span().attr("class", "code-filename").text(filename));
-      }
-      if (language != null && !plain) {
-        header.child(Badge.of(language).variant(Variant.OUTLINE).pill().size(Size.SM));
-      }
-      if (toolbar != null && !separate) {
-        header.flexWrap().gap(Tokens.SPACE_2).child(toolbar);
-      }
-      wrapper.child(header);
+    var header = new ArrayList<IntoElement>();
+    if (filename != null) {
+      header.add(span().attr("class", "code-filename").text(filename));
+    }
+    if (language != null && !plain) {
+      header.add(Badge.of(language).variant(Variant.OUTLINE).pill().size(Size.SM));
+    }
+    if (toolbar != null && !separate) {
+      header.add(toolbar);
+    }
+    if (!header.isEmpty()) {
+      wrapper.child(div().attr("class", "code-header").children(header));
     }
 
     if (toolbar != null && separate) {
-      wrapper.child(toolbar.p(Tokens.SPACE_2));
+      wrapper.child(toolbar);
     }
     var area =
         pre()
             .attr("class", "code-pre" + (plain ? " is-plain" : "") + (wrapped ? " is-wrapped" : ""))
             .tabIndex(0)
-            .fontFamily(Tokens.FONT_MONO)
-            .overflowX(Overflow.AUTO)
-            .counterReset(LINE_COUNTER)
             .child(listingLines());
     if (target != null) {
       area.id(target);
@@ -323,19 +333,16 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
     var painter =
         new Painter(source, language == null ? List.of() : Syntax.highlight(language, source));
     var listing = code().attr("class", "code-lines");
-    var pending = annotations.entrySet().iterator();
-    var annotation = pending.hasNext() ? pending.next() : null;
     var start = 0;
     for (int i = 0; i < lineEnds.length; i++) {
       var element = span().attr("class", lineClass(i + 1, start));
       var end = lineEnds[i];
-      while (annotation != null && annotation.getKey() < end) {
-        painter.paint(element, annotation.getKey());
+      for (var entry : annotations.subMap(start, end).entrySet()) {
+        painter.paint(element, entry.getKey());
         // The caller may still hold the element, and a block may expand more than once.
-        var annotated = annotation.getValue().element().toTagElement();
-        painter.paint(annotated, annotation.getValue().end());
+        var annotated = entry.getValue().element().toTagElement();
+        painter.paint(annotated, entry.getValue().end());
         element.child(annotated);
-        annotation = pending.hasNext() ? pending.next() : null;
       }
       painter.paint(element, end);
       painter.skipLineBreak();

@@ -23,7 +23,6 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
@@ -34,6 +33,8 @@ import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import dev.nthings.tessera.webimage.GraalWebImage;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -43,9 +44,16 @@ import java.util.List;
 
 /// Publishes the showcase with the public document API: the home and guide pages, plus one page per
 /// feature that mounts only that feature's views from the two Web Image entries the build produces,
-/// and the greeting, bytes and sound the services view requests. The browser suite serves exactly
+/// and the greeting, bytes, sound and image those views request. The browser suite serves exactly
 /// these files, and [#embedded(Path, boolean)], one page that needs no other file.
 public final class PublishedWeb implements SiteProject {
+  private static final String MARK =
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2" fill="#2563eb">
+        <path d="M0 0h1v1H0zM1 1h1v1H1z"/>
+      </svg>
+      """;
+
   @Override
   public SiteDefinition definition() {
     var build = Path.of("tessera-browser-showcase", "target");
@@ -74,6 +82,13 @@ public final class PublishedWeb implements SiteProject {
     return compiler(assetBase).withSources(sources).compile(definition(build));
   }
 
+  /// Compiles the same site to be published at `baseUrl`, which can have a path.
+  public static CompiledSite compile(Path build, URI baseUrl, boolean sources) {
+    return compiler("/assets/demo")
+        .withSources(sources)
+        .compile(definition(build).withBaseUrl(baseUrl));
+  }
+
   private static SiteDefinition definition(Path build) {
     var demo = image(build, "tessera-demo");
     var second = image(build, "tessera-second");
@@ -96,7 +111,7 @@ public final class PublishedWeb implements SiteProject {
                 mount("forms", demo, p("The profile form is loading.")),
                 mount("defaults", demo, p("The defaults form is loading.")),
                 mount("shipping", demo, p("Shipping is loading."))),
-            page("/forms/static", "Static forms", DefaultsDemo.staticForm()),
+            page("/forms/static", "Static forms", new DefaultsDemo().fallback()),
             page("/lists", "Lists", mount("lists", demo, p("Loading."))),
             page("/lists/static", "Static lists", KeyedListDemo.content()),
             page("/tables", "Service health", mount("tables", demo, new TableDemo().fallback())),
@@ -126,26 +141,15 @@ public final class PublishedWeb implements SiteProject {
                 Documents.wasmMount("first", "waterfall", demo, WaterfallDemo.fallback("first")),
                 Documents.wasmMount("second", "waterfall", demo, WaterfallDemo.fallback("second"))),
             page("/waterfall/static", "Checkout trace", WaterfallDemo.fallback("waterfall")),
-            SiteRoute.of(
-                "/monitor",
-                PageDocument.of(
-                    "Checkout monitor",
-                    DocumentElement.of(Elements.main())
-                        .child(mount("monitor", demo, ServiceDemo.fallback())))),
-            SiteRoute.of(
-                "/monitor/static",
-                PageDocument.of("Checkout monitor", Elements.main(ServiceDemo.fallback()))),
-            SiteRoute.of(
-                "/build",
-                PageDocument.of(
-                    "Release build",
-                    DocumentElement.of(Elements.main())
-                        .child(mount("build", demo, BuildDemo.fallback())))),
-            SiteRoute.of(
-                "/build/static",
-                PageDocument.of("Release build", Elements.main(BuildDemo.fallback()))),
+            application(
+                "/monitor", "Checkout monitor", mount("monitor", demo, ServiceDemo.fallback())),
+            application("/monitor/static", "Checkout monitor", ServiceDemo.fallback()),
+            application("/build", "Release build", mount("build", demo, BuildDemo.fallback())),
+            application("/build/static", "Release build", BuildDemo.fallback()),
             page("/events", "Events", mount("events", demo, p("Loading."))),
             page("/services", "Services", mount("services", demo, p("Loading."))),
+            page("/controls", "Controls", mount("controls", demo, ControlsDemo.fallback())),
+            page("/controls/live", "Live controls", mount("controls", demo, p("Loading."))),
             page("/threads", "Threads", mount("threads", demo, p("Loading."))),
             SiteRoute.of("/workers", sampler(demo)),
             page(
@@ -184,6 +188,7 @@ public final class PublishedWeb implements SiteProject {
             List.of(
                 Asset.text("/greeting.txt", "hello from tessera"),
                 Asset.of("/bytes.bin", everyByte()),
+                Asset.text(ControlsDemo.MARK, MARK),
                 new Asset(OutputPath.of("/tone.wav"), "audio/wav", silence())));
   }
 
@@ -278,6 +283,12 @@ public final class PublishedWeb implements SiteProject {
 
   private static SiteRoute page(String path, String title, DocumentContent... content) {
     var document = DocumentElement.of(Elements.main(h1(title))).children(content);
+    return SiteRoute.of(path, PageDocument.of(title, document));
+  }
+
+  /// A page whose content brings its own heading.
+  private static SiteRoute application(String path, String title, DocumentContent content) {
+    var document = DocumentElement.of(Elements.main()).child(content);
     return SiteRoute.of(path, PageDocument.of(title, document));
   }
 }

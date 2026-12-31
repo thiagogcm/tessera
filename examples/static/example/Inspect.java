@@ -10,7 +10,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
-import dev.nthings.tessera.inspect.BrowserStyles;
+import dev.nthings.tessera.inspect.BrowserStyleReport;
 import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.PageDocument;
@@ -61,7 +61,7 @@ public class Inspect {
                     {subtree: true, attributeFilter: ['aria-selected']});
                   show();
                   """
-                      .formatted(BrowserStyles.script())));
+                      .formatted(BrowserStyleReport.script())));
           return Documents.fragment(document.bodyRoot(), Elements.output());
         };
     var html = compiler.compile(PageDocument.of(document.title(), preview)).html();

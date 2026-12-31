@@ -20,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 /// `poster` URLs, candidates in `srcset` and `imagesrcset`, and root-relative `CssImage.url` images
 /// against routes and registered assets. The record holds its own copy of the bytes.
 public record Asset(OutputPath path, String contentType, byte[] content) {
+  private static final String BINARY = "application/octet-stream";
 
   public Asset {
     if (path.isDirectory()) {
@@ -38,9 +39,13 @@ public record Asset(OutputPath path, String contentType, byte[] content) {
   }
 
   /// Creates a UTF-8 text asset, such as SVG, JSON or CSS, with the content type inferred from the
-  /// extension of `path`.
+  /// extension of `path` (`text/plain` when unknown).
   public static Asset text(String path, String content) {
-    return of(path, content.getBytes(StandardCharsets.UTF_8));
+    var type = contentTypeFor(path);
+    return new Asset(
+        OutputPath.of(path),
+        type.equals(BINARY) ? "text/plain; charset=utf-8" : type,
+        content.getBytes(StandardCharsets.UTF_8));
   }
 
   /// Reads `source` into memory now and creates an asset at `path` from its bytes. Throws
@@ -121,12 +126,18 @@ public record Asset(OutputPath path, String contentType, byte[] content) {
       case "otf" -> "font/otf";
       case "css" -> "text/css; charset=utf-8";
       case "js", "mjs" -> "text/javascript; charset=utf-8";
-      case "json", "webmanifest" -> "application/json; charset=utf-8";
+      case "json", "webmanifest", "map" -> "application/json; charset=utf-8";
       case "txt" -> "text/plain; charset=utf-8";
       case "xml" -> "application/xml; charset=utf-8";
       case "pdf" -> "application/pdf";
       case "wasm" -> "application/wasm";
-      default -> "application/octet-stream";
+      case "html", "htm" -> "text/html; charset=utf-8";
+      case "csv" -> "text/csv; charset=utf-8";
+      case "vtt" -> "text/vtt; charset=utf-8";
+      case "mp4" -> "video/mp4";
+      case "webm" -> "video/webm";
+      case "mp3" -> "audio/mpeg";
+      default -> BINARY;
     };
   }
 }

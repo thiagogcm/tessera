@@ -1,10 +1,12 @@
 package dev.nthings.tessera.cli;
 
-import dev.nthings.tessera.cli.reply.Reply;
-import dev.nthings.tessera.cli.worker.Request.Declarations;
-import dev.nthings.tessera.cli.worker.Request.ListRoutes;
-import dev.nthings.tessera.cli.worker.Request.Publish;
-import dev.nthings.tessera.cli.worker.Request.Tree;
+import dev.nthings.tessera.cli.process.ProjectRun;
+import dev.nthings.tessera.cli.protocol.Project;
+import dev.nthings.tessera.cli.protocol.Reply;
+import dev.nthings.tessera.cli.protocol.Request.Declarations;
+import dev.nthings.tessera.cli.protocol.Request.ListRoutes;
+import dev.nthings.tessera.cli.protocol.Request.Publish;
+import dev.nthings.tessera.cli.protocol.Request.Tree;
 import java.nio.file.Path;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
@@ -72,7 +74,7 @@ abstract class ProjectCommands extends Action {
     @Override
     Reply execute(ProjectRun site) throws InterruptedException {
       if (output.isEmpty()) {
-        output = sources ? "target/inspection/site" : "target/site";
+        output = Project.outputs(sources) + "/site";
       }
       if (output.isBlank()) {
         return Reply.usage("Choose a dedicated output directory.");

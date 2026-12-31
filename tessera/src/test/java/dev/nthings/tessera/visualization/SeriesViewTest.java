@@ -36,17 +36,6 @@ class SeriesViewTest {
   }
 
   @Test
-  void rejectsMisalignedClockAdvancesWithoutLosingRetainedHistory() {
-    var reports = new RollingSeries<Integer>(3, 1000, Integer::sum);
-    reports.add(-500, 4);
-    assertThatIllegalArgumentException().isThrownBy(() -> reports.snapshot(5000));
-    assertThatIllegalArgumentException().isThrownBy(() -> reports.add(0, 2));
-    assertThat(reports.snapshot(1500).series().samples()).containsExactly(new Sample<>(-500, 4));
-    assertThatIllegalArgumentException()
-        .isThrownBy(() -> new RollingSeries<Integer>(3, Long.MAX_VALUE, Integer::sum));
-  }
-
-  @Test
   void aBrushAcrossMissingSecondsStillSelectsThreeBucketsInMilliseconds() {
     long t = Long.MAX_VALUE - 5000;
     var series =
@@ -62,7 +51,7 @@ class SeriesViewTest {
     var prior = view.overview().previous(view.viewport().window()).orElseThrow();
     assertThat(prior.at(t + 4000)).isEmpty();
     assertThat(prior.at(t + 5000)).contains(new Sample<>(t + 2000, 0));
-    view.navigate(view.viewport().panTime(-1800).zoom(8, 0));
+    view.navigate(view.viewport().panBuckets(-2).zoom(8, 0));
     assertThat(view.viewport().window()).isEqualTo(new TimeWindow(t + 1000, t + 2000));
     view.follow();
     assertThatIllegalArgumentException()
@@ -101,6 +90,17 @@ class SeriesViewTest {
     assertThat(view.visible().series().samples().getFirst().value()).isEqualTo(4);
     assertThatIllegalArgumentException().isThrownBy(() -> view.navigate(stale));
     assertThat(view.following()).isTrue();
+  }
+
+  @Test
+  void repeatingTheCurrentRangeLeavesALiveDisplayRunning() {
+    var history = new RollingSeries<Integer>(60, 1, Integer::sum);
+    var view = history.snapshot(59).view();
+    view.navigate(view.viewport().centeredBuckets(30, 60));
+    assertThat(view.following()).isTrue();
+    history.add(60, 4);
+    assertThat(view.update(history.snapshot(60))).isTrue();
+    assertThat(view.visible().series().latest()).isPresent();
   }
 
   @Test

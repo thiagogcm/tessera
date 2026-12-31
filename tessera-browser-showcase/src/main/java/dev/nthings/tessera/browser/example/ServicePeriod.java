@@ -1,7 +1,7 @@
 package dev.nthings.tessera.browser.example;
 
-import static dev.nthings.tessera.browser.example.ServiceChart.*;
 import static dev.nthings.tessera.browser.example.ServiceFeed.clock;
+import static dev.nthings.tessera.browser.example.ServiceStyle.*;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
@@ -38,8 +38,7 @@ record ServicePeriod(TimeWindow window, int reported, long requests, int errors,
   TagElement totals() {
     var summary = header("").role(Role.GROUP).ariaLabel("Selected interval");
     if (reported > 0) {
-      summary.child(
-          strong(requests + " requests · " + errors + (errors == 1 ? " error" : " errors")));
+      summary.child(strong(requests + " requests · " + ServiceFeed.errors(errors)));
     }
     return summary;
   }
@@ -80,7 +79,8 @@ record ServicePeriod(TimeWindow window, int reported, long requests, int errors,
             .textAlign(TextAlign.END)
             .fontSize(px(13))
             .inlineSize(pct(100));
-    var card = box(previous.header("Previous · ").textColor(VIOLET)).grid().gap(px(8)).child(table);
+    var card =
+        box(div(previous.header("Previous · ").textColor(VIOLET))).grid().gap(px(8)).child(table);
     if (!complete) {
       card.child(
           small("Missing reports. Counts cover observed seconds only. Change unavailable.")

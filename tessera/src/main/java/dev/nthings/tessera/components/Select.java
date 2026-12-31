@@ -10,7 +10,6 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Appearance;
 import dev.nthings.tessera.css.Cursor;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import java.util.List;
@@ -97,18 +96,18 @@ public final class Select extends BuiltinScope<Select> {
     return select;
   }
 
-  private static void styles(ScopeStyle scope) {
+  private static void styles(ComponentStyle<Select> scope) {
     scope
         .root(s -> Forms.controlChrome(s.appearance(Appearance.BASE_SELECT)).cursor(Cursor.POINTER))
-        .select(
-            PICKER.selector(),
+        .part(
+            PICKER,
             s ->
                 s.styles(Overlays.PANEL)
                     .appearance(Appearance.BASE_SELECT)
                     .rounded(Tokens.RADIUS_LG)
                     .p(Tokens.SPACE_1_5))
-        .select(
-            OPTION.selector(),
+        .part(
+            OPTION,
             s ->
                 s.px(Tokens.SPACE_3)
                     .py(Tokens.SPACE_2)
@@ -116,7 +115,7 @@ public final class Select extends BuiltinScope<Select> {
                     .textColor(Tokens.TEXT_PRIMARY)
                     .cursor(Cursor.POINTER)
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
-        .select(CHECKMARK.selector(), s -> s.textColor(Tokens.ACCENT_TEXT))
-        .select(ICON.selector(), s -> s.textColor(Tokens.TEXT_MUTED));
+        .part(CHECKMARK, s -> s.textColor(Tokens.ACCENT_TEXT))
+        .part(ICON, s -> s.textColor(Tokens.TEXT_MUTED));
   }
 }

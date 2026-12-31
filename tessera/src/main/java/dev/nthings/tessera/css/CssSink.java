@@ -4,7 +4,6 @@ import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 /// Receives the rules of a style in emission order: declarations, and nested rules opened with
 /// their prelude and closed after their body. [Declarations] and [ScopeStyle] describe their rules
@@ -36,10 +35,10 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash, InspectionSink
 
   private void flush() {
     written = true;
-    for (var prelude : pending) {
-      writeOpen(prelude);
+    if (!pending.isEmpty()) {
+      pending.forEach(this::writeOpen);
+      pending.clear();
     }
-    pending.clear();
   }
 
   /// Opens a nested rule with `prelude`, such as `&:hover` or `@starting-style`.
@@ -56,9 +55,8 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash, InspectionSink
     }
   }
 
-  /// Receives the `@keyframes` rules and the themes a written style uses, whether or not its rule
-  /// emits anything.
-  void uses(Set<String> keyframes, List<Theme> themes) {}
+  /// Precedes everything `style` writes, even when that is nothing.
+  void enter(Declarations style) {}
 
   /// Whether nothing has been written.
   final boolean isEmpty() {
@@ -136,9 +134,8 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash, InspectionSink
     }
 
     @Override
-    void uses(Set<String> keyframes, List<Theme> themes) {
-      keyframes.forEach(uses::keyframes);
-      themes.forEach(uses::theme);
+    void enter(Declarations style) {
+      style.reportTo(uses);
     }
 
     @Override

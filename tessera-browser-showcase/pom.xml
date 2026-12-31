@@ -113,7 +113,7 @@
                                 <argument>-Dtessera.sources=${tessera.sources}</argument>
                                 <argument>-cp</argument>
                                 <classpath />
-                                <argument>dev.nthings.tessera.inspect.WebImageBuild</argument>
+                                <argument>dev.nthings.tessera.webimage.WebImageBuild</argument>
                                 <argument>${project.basedir}/web-images.properties</argument>
                                 <argument>${project.build.outputDirectory}</argument>
                                 <argument>${web.build}</argument>

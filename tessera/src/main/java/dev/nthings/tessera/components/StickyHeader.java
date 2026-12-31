@@ -13,7 +13,6 @@ import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transition;
@@ -59,11 +58,11 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureScope(ComponentStyle<StickyHeader> scope) {
     scope
         .root(s -> s.sticky().insetBlockStart(CssLength.px(0)).zIndex(30).container(STUCK))
-        .select(
-            SURFACE.selector(),
+        .part(
+            SURFACE,
             s ->
                 s.bg(Tokens.SURFACE_CARD)
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
@@ -73,9 +72,8 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
         .on(
             STUCK.stuck(Container.Edge.TOP),
             c ->
-                c.select(
-                    SURFACE.selector(),
-                    s -> s.bg(STUCK_BG).backdropFilter(STUCK_BLUR).shadow(STUCK_SHADOW)))
+                c.part(
+                    SURFACE, s -> s.bg(STUCK_BG).backdropFilter(STUCK_BLUR).shadow(STUCK_SHADOW)))
         .stylesheet(
             "@supports not (container-type:scroll-state){"
                 + "@media (prefers-reduced-motion:no-preference){"

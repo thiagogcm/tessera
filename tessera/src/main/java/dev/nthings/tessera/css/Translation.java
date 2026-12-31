@@ -26,6 +26,6 @@ public record Translation(CssLength x, CssLength y) implements CssValue {
 
   @Override
   public String toCss() {
-    return x.toCss() + " " + y.toCss();
+    return CssText.spaced(x, y).toCss();
   }
 }

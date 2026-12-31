@@ -4,15 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import com.microsoft.playwright.options.AriaRole;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.inspect.BrowserSource;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import dev.nthings.tessera.webimage.GraalWebImage;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,8 @@ class ImageSourceIT {
     assertThat(volume.renderer()).isNotNull().isEqualTo(duration.renderer());
     assertThat(volume.placementCaller()).isNotNull().isNotEqualTo(duration.placementCaller());
     traffic.press("ArrowLeft");
+    // The key pauses the feed. Its render has committed once the button changes.
+    PlaywrightAssertions.assertThat(session.button("Follow live")).isVisible();
     assertThat(source(traffic)).isEqualTo(volume);
 
     var action = session.button("Pin peak");
@@ -59,8 +62,7 @@ class ImageSourceIT {
     var initial = source(entry);
     assertThat(initial.application()).isNotNull();
     entry.press("Alt+ArrowUp");
-    com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(
-            session.page().locator("input[name^=entry-]").first())
+    PlaywrightAssertions.assertThat(session.page().locator("input[name^=entry-]").first())
         .hasAccessibleName("Entry b");
     assertThat(source(entry)).isEqualTo(initial);
   }

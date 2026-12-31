@@ -1,13 +1,10 @@
 package dev.nthings.tessera.components;
 
-import dev.nthings.tessera.components.TableGrid.Cell;
 import dev.nthings.tessera.components.TableGrid.Row;
 import dev.nthings.tessera.components.TableGrid.Section;
 import dev.nthings.tessera.components.TableGrid.SectionKind;
-import dev.nthings.tessera.core.AriaSort;
 import dev.nthings.tessera.css.CssLength;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
@@ -58,8 +55,7 @@ public final class TableColumns<R> {
     var headings = new ArrayList<TableGrid.Entry>(columns.size());
     var widths = new CssLength[columns.size()];
     var sized = false;
-    var orders = new LinkedHashMap<Integer, TableOrder>();
-    var keys = new HashSet<String>();
+    var sortKeys = new LinkedHashMap<Integer, String>();
     TableColumn<R, ?> sorted = null;
     for (var i = 0; i < columns.size(); i++) {
       var column = columns.get(i);
@@ -69,56 +65,39 @@ public final class TableColumns<R> {
       widths[i] = width == null ? CssLength.auto() : width;
       var sortKey = column.sortKey();
       if (sortKey != null) {
-        if (!keys.add(sortKey)) {
+        if (sortKeys.containsValue(sortKey)) {
           throw new IllegalArgumentException("Duplicate table sort key: " + sortKey);
         }
-        orders.put(i, column.ascending());
+        sortKeys.put(i, sortKey);
         if (order != null && order.key().equals(sortKey)) {
           sorted = column;
         }
       }
     }
-    var head = TableGrid.head(new Row(headings, null));
-    List<Row> body;
-    if (order == null) {
-      body = new ArrayList<>();
-      for (var item : rows) {
-        body.add(row(item, null, null));
-      }
-    } else {
+    var ordered = rows;
+    if (order != null) {
       if (sorted == null) {
         throw new IllegalArgumentException("Unknown table sort key: " + order.key());
       }
-      body = ordered(rows, sorted, order.direction());
+      ordered = sorted.sorted(rows, order.descending());
     }
+    var body = new ArrayList<Row>();
+    for (var item : ordered) {
+      body.add(row(item));
+    }
+    var head = TableGrid.head(new Row(headings, null));
     var grid =
         body.isEmpty()
             ? TableGrid.of(head)
             : TableGrid.of(head, new Section(SectionKind.BODY, body));
-    var table = new DataTable(caption, grid, orders, order).scopeId(scopeId);
+    var table = new DataTable(caption, grid, sortKeys, order).scopeId(scopeId);
     return sized ? table.columnWidths(widths) : table;
   }
 
-  private record Ranked<V>(@Nullable V value, Row row) {}
-
-  /// Capture the selected column's value type once. Each extractor runs once per item, including
-  /// the value shared between rendering and comparison.
-  private <V> List<Row> ordered(
-      Iterable<? extends R> rows, TableColumn<R, V> sorted, AriaSort direction) {
-    var ranked = new ArrayList<Ranked<V>>();
-    for (var item : rows) {
-      var value = sorted.value(item);
-      ranked.add(new Ranked<>(value, row(item, sorted, sorted.cell(value))));
-    }
-    var order = sorted.compare(direction);
-    ranked.sort((left, right) -> order.compare(left.value(), right.value()));
-    return ranked.stream().map(Ranked::row).toList();
-  }
-
-  private Row row(R item, @Nullable TableColumn<R, ?> sorted, @Nullable Cell prepared) {
+  private Row row(R item) {
     var cells = new ArrayList<TableGrid.Entry>(columns.size());
     for (var column : columns) {
-      cells.add(column == sorted ? Objects.requireNonNull(prepared) : column.read(item));
+      cells.add(column.cell(item));
     }
     return new Row(cells, Objects.requireNonNull(key.apply(item)));
   }

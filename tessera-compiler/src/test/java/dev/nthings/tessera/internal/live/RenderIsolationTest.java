@@ -11,8 +11,10 @@ import static dev.nthings.tessera.support.Snapshots.styleRules;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
@@ -22,6 +24,7 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -53,6 +56,23 @@ class RenderIsolationTest {
     assertThat(styleRules(reusing))
         .containsExactlyElementsOf(styleRules(render(second, "root")))
         .noneMatch(rule -> rule.contains("margin"));
+  }
+
+  @Test
+  @DisplayName("a component scope reused over several turns emits its rules only while placed")
+  void reusedScopesFollowTheirComponents() {
+    var card = Card.of("Tides");
+    var both = main().children(StepList.of("Pack", "Sail"), card);
+    var one = main().child(card);
+
+    var styles = new StyleSheet();
+    for (var content : List.of(both, one, one, both)) {
+      var turn = render(content, "root", styles);
+      assertThat(styleRules(turn))
+          .hasSizeGreaterThan(1)
+          .containsExactlyElementsOf(styleRules(render(content, "root")));
+      styles = turn.styles();
+    }
   }
 
   @Test

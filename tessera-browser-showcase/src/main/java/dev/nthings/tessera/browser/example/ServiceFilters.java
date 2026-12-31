@@ -1,24 +1,21 @@
 package dev.nthings.tessera.browser.example;
 
-import static dev.nthings.tessera.browser.example.ServiceChart.*;
-import static dev.nthings.tessera.browser.example.ServiceDemo.control;
 import static dev.nthings.tessera.browser.example.ServiceFeed.*;
+import static dev.nthings.tessera.browser.example.ServiceStyle.*;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.example.ServiceFeed.Checkout;
 import dev.nthings.tessera.browser.visualization.FacetMenu;
+import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.browser.visualization.TimeCursor;
 import dev.nthings.tessera.core.AriaLive;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Cursor;
-import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.Bands.Band;
@@ -35,8 +32,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.BiFunction;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /// Shared selection for all views of a checkout. The raw rows stay on their original report.
@@ -52,7 +47,6 @@ final class ServiceFilters {
           ServiceDistribution.BANDS.intervals(),
           ServiceDistribution::key,
           ServiceDistribution::label);
-  private static final int PAGE_SIZE = 12;
 
   private final SeriesView<Report> view;
   private final TimeCursor cursor;
@@ -62,12 +56,10 @@ final class ServiceFilters {
 
   private Optional<Pin> pin = Optional.empty();
   private @Nullable Interval cached;
-  private boolean expanded;
-  private int page;
 
-  ServiceFilters(SeriesView<Report> view, TimeCursor cursor) {
-    this.view = view;
-    this.cursor = cursor;
+  ServiceFilters(LiveSeries<Report> live) {
+    view = live.view();
+    cursor = live.cursor();
   }
 
   // The feed reuses immutable reports across snapshots. A late correction supplies a new report,
@@ -157,13 +149,18 @@ final class ServiceFilters {
     var data = view.visible();
     if (cached == null || cached.source != data) {
       cached = new Interval(data, filter, cached);
-      page = 0;
     }
     return cached;
   }
 
   RegularSeries<Report> visible() {
     return interval().reports;
+  }
+
+  /// Every matching checkout in the range, newest second first. The same list until the range or
+  /// the filters change.
+  List<Checkout> matches() {
+    return interval().matches();
   }
 
   private void change(CrossFilter<Checkout> next) {
@@ -196,10 +193,6 @@ final class ServiceFilters {
     change(pin.orElseThrow().filter());
   }
 
-  void collapse() {
-    expanded = false;
-  }
-
   static TagElement summary(RegularSeries<Report> series) {
     var range = new Interval(series, new CrossFilter<>(), null);
     var services = row().fontSize(px(14));
@@ -210,28 +203,25 @@ final class ServiceFilters {
     for (String name : RESULTS) {
       results.child(span(name + " · " + range.results.getOrDefault(name, 0L)));
     }
-    return box(strong("Checkouts by service and result"))
+    return box(div(strong("Checkouts by service and result")))
         .grid()
         .gap(px(8))
         .child(services)
         .child(results);
   }
 
-  TagElement controls(
-      Placer<LiveContent> at, BiFunction<TagElement, Runnable, IntoElement> action) {
+  TagElement controls(Bindings bind) {
     var range = interval();
     var menus =
         div(
-                menu(at, "Service", SERVICES_MENU, range.services),
-                menu(at, "Error category", RESULTS_MENU, range.results),
-                menu(at, "Latency band", BANDS_MENU, range.bands))
+                menu(bind, "Service", SERVICES_MENU, range.services),
+                menu(bind, "Error category", RESULTS_MENU, range.results),
+                menu(bind, "Latency band", BANDS_MENU, range.bands))
             .grid()
             .gridColumns(TrackList.autoFit(px(242)))
             .gap(px(12));
-    var clear = control("Clear filters", false);
-    if (!filter.isFiltered()) {
-      clear.boolAttr("disabled").opacity(.5).cursor(Cursor.DEFAULT);
-    }
+    // A native disabled button would drop keyboard focus once it has cleared the filters.
+    var clear = control("Clear filters").ariaDisabled(!filter.isFiltered());
     var count =
         range.total == 0
             ? "No reported checkouts"
@@ -242,17 +232,21 @@ final class ServiceFilters {
         strong(count)
             .ariaLive(view.following() ? AriaLive.OFF : AriaLive.POLITE)
             .textColor(range.count == 0 ? GOLD : INK);
-    return div(
-            menus,
-            row().child(status).child(action.apply(clear, () -> change(new CrossFilter<>()))))
+    return div(menus, row().child(status).child(bind.button(clear, this::clear)))
         .role(Role.GROUP)
         .ariaLabel("Checkout filters")
         .grid()
         .gap(px(10));
   }
 
+  private void clear() {
+    if (filter.isFiltered()) {
+      change(new CrossFilter<>());
+    }
+  }
+
   private <K> TagElement menu(
-      Placer<LiveContent> at, String title, FacetMenu<Checkout, K> menu, Map<K, Long> counts) {
+      Bindings bind, String title, FacetMenu<Checkout, K> menu, Map<K, Long> counts) {
     var field =
         select()
             .fontInherit()
@@ -264,7 +258,7 @@ final class ServiceFilters {
             .minInlineSize(zero())
             .inlineSize(pct(100));
     return Elements.label(title)
-        .child(at.place(menu.bind(field, "All", counts, () -> filter, this::change)))
+        .child(bind.place(menu.bind(field, "All", counts, () -> filter, this::change)))
         .minInlineSize(zero())
         .grid()
         .gap(px(6))
@@ -272,8 +266,8 @@ final class ServiceFilters {
         .textColor(DIM);
   }
 
-  IntoElement band(
-      Bucket bucket, TagElement bar, BiFunction<TagElement, Runnable, IntoElement> action) {
+  /// A range count, as a toggle that filters every view by its band.
+  IntoElement band(Bindings bind, Bucket bucket, TagElement bar) {
     var band = bucket.band();
     var name = ServiceDistribution.label(band);
     boolean selected = filter.selected(BAND, band);
@@ -308,7 +302,7 @@ final class ServiceFilters {
     if (selected) {
       toggle.underline();
     }
-    return action.apply(
+    return bind.button(
         toggle,
         () ->
             change(filter.selected(BAND, band) ? filter.without(BAND) : filter.where(BAND, band)));
@@ -317,85 +311,5 @@ final class ServiceFilters {
   void filterBand(Band band, long time) {
     change(filter.where(BAND, band));
     cursor.seek(time);
-  }
-
-  private static TagElement heading(String title) {
-    return th(title).attr("scope", "col").textAlign(TextAlign.START).py(px(6));
-  }
-
-  TagElement checkouts(
-      BiFunction<TagElement, Runnable, IntoElement> action,
-      Function<Checkout, IntoElement> inspect) {
-    var toggle =
-        control(expanded ? "Hide checkouts" : "View checkouts", false).ariaExpanded(expanded);
-    var header =
-        row()
-            .child(
-                action.apply(
-                    toggle,
-                    () -> {
-                      expanded = !expanded;
-                      if (expanded) {
-                        view.pause();
-                        page = 0;
-                      }
-                    }));
-    var panel = div(header).grid().gap(px(8)).minInlineSize(zero());
-    if (!expanded) {
-      return panel;
-    }
-    var rows = interval().matches();
-    if (rows.isEmpty()) {
-      return panel.child(small("No checkouts to display.").textColor(DIM));
-    }
-    int start = page * PAGE_SIZE;
-    int end = Math.min(start + PAGE_SIZE, rows.size());
-    var previous = control("Previous", false);
-    var next = control("Next", false);
-    if (start == 0) {
-      previous.boolAttr("disabled").opacity(.5);
-    }
-    if (end == rows.size()) {
-      next.boolAttr("disabled").opacity(.5);
-    }
-    header.child(
-        row()
-            .child(action.apply(previous, () -> page = Math.max(0, page - 1)))
-            .child(small((start + 1) + "–" + end + " of " + rows.size()).ariaLive(AriaLive.POLITE))
-            .child(
-                action.apply(
-                    next, () -> page = Math.min(page + 1, (rows.size() - 1) / PAGE_SIZE))));
-    var body = tbody();
-    for (var checkout : rows.subList(start, end)) {
-      body.child(
-          tr(
-                  th(inspect.apply(checkout))
-                      .attr("scope", "row")
-                      .textAlign(TextAlign.START)
-                      .py(px(3)),
-                  td(clock(checkout.second())),
-                  td(checkout.service()),
-                  td(checkout.result()),
-                  td(checkout.millis() + " ms"))
-              .key(checkout.id()));
-    }
-    return panel.child(
-        div(table(
-                    caption("Matching checkouts, newest second first").textAlign(TextAlign.START),
-                    thead(
-                        tr(
-                            heading("Checkout"),
-                            heading("Time"),
-                            heading("Service"),
-                            heading("Result"),
-                            heading("Latency"))),
-                    body)
-                .inlineSize(pct(100))
-                .minInlineSize(px(525))
-                .textAlign(TextAlign.START)
-                .fontSize(px(14)))
-            .minInlineSize(zero())
-            .overflowX(Overflow.AUTO)
-            .tabIndex(0));
   }
 }

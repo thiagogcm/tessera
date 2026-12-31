@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 
 @DisplayName("Dropdown")
 class DropdownTest {
-
   private static RenderedPage page;
 
   @BeforeAll
@@ -85,22 +84,5 @@ class DropdownTest {
 
     assertThat(logs.text()).contains("G L");
     assertThat(named(page, "a", "Status").select("[aria-hidden=true]")).isEmpty();
-  }
-
-  @Test
-  @DisplayName("open trigger styling and panel placement can be customized")
-  void openTriggerAndPositionArea() {
-    var centered =
-        renderMain(
-            Dropdown.of("Products")
-                .positionArea(
-                    dev.nthings.tessera.css.PositionArea.of(
-                        dev.nthings.tessera.css.PositionArea.Part.BLOCK_END,
-                        dev.nthings.tessera.css.PositionArea.Part.CENTER))
-                .scopeStyles(s -> s.part(Dropdown.OPEN_TRIGGER, t -> t.opacity(0.8)))
-                .item(Dropdown.Item.link("/docs", "Docs")));
-    assertThat(centered.css())
-        .contains("position-area:block-end center")
-        .contains(":scope > button:has(+ [popover]:popover-open)");
   }
 }

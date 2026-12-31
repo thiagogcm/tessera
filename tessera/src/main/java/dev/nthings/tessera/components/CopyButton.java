@@ -7,7 +7,6 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Styled;
 import dev.nthings.tessera.css.Tokens;
@@ -15,11 +14,13 @@ import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// Button that copies a fixed text string through the browser clipboard API (which requires a
 /// secure context) and announces the result in an adjacent polite live region. In static output,
-/// the page loads `tessera-copy.js` once regardless of how many copy buttons appear.
+/// the page loads `tessera-copy.js` once regardless of how many copy buttons appear. A browser root
+/// runs the buttons it renders itself.
 public final class CopyButton extends BuiltinComponent
     implements Styled<CopyButton>, FluentBuilder<CopyButton> {
 
@@ -27,14 +28,14 @@ public final class CopyButton extends BuiltinComponent
   private String label = "Copy";
   private String copiedLabel = "Copied";
   private String failedLabel = "Copy failed";
-  private IntoElement @Nullable [] content;
-  private Tone tone = Tone.NEUTRAL;
-  private Variant variant = Variant.OUTLINE;
-  private Size size = Size.SM;
-  private boolean styled = true;
+  private List<IntoElement> content = List.of();
   private boolean showStatus = true;
+
+  /// The control without its label and content, which can still change.
+  private final Button button =
+      Button.showing().tone(Tone.NEUTRAL).variant(Variant.OUTLINE).size(Size.SM);
+
   private @Nullable ElementRef controlsTarget;
-  private @Nullable Declarations refinements;
 
   private CopyButton(String value) {
     this.value = value;
@@ -58,7 +59,7 @@ public final class CopyButton extends BuiltinComponent
 
   /// Sets custom visible content inside the button while keeping [#label(String)] as `aria-label`.
   public CopyButton content(IntoElement... content) {
-    this.content = content.clone();
+    this.content = List.of(content);
     return this;
   }
 
@@ -89,59 +90,56 @@ public final class CopyButton extends BuiltinComponent
 
   /// Sets the semantic color. Defaults to [Tone#NEUTRAL].
   public CopyButton tone(Tone tone) {
-    this.tone = tone;
+    button.tone(tone);
     return this;
   }
 
   /// Sets the surface variant. Defaults to [Variant#OUTLINE].
   public CopyButton variant(Variant variant) {
-    this.variant = variant;
+    button.variant(variant);
     return this;
   }
 
   /// Sets the control size. Defaults to [Size#SM].
   public CopyButton size(Size size) {
-    this.size = size;
+    button.size(size);
     return this;
   }
 
   /// Drops default button visual styles while keeping clipboard behavior and status announcement.
   public CopyButton unstyled() {
-    this.styled = false;
+    button.unstyled();
     return this;
   }
 
   @Override
   public CopyButton styles(StyleBlock block) {
-    if (refinements == null) {
-      refinements = new Declarations();
-    }
-    refinements.styles(block);
+    button.styles(block);
     return this;
   }
 
   @Override
   IntoElement expand(ViewContext context) {
-    var button =
-        (content == null ? Button.of(label) : Button.of(label, content))
-            .onlyIf(!styled, Button::unstyled)
-            .tone(tone)
-            .variant(variant)
-            .size(size)
+    var control =
+        button
             .toTagElement()
             .attr("data-tessera-copy", value)
             .attr("data-copied-label", copiedLabel)
             .attr("data-failed-label", failedLabel);
-    button.ifPresent(refinements, (target, rules) -> target.styles(s -> s.mergeFrom(rules)));
-    if (controlsTarget != null) {
-      button.ariaControls(controlsTarget);
+    if (content.isEmpty()) {
+      control.text(label);
+    } else {
+      control.ariaLabel(label).children(content);
     }
-    AuthoringAccess.get().tag(button).behavior = BundledBehavior.COPY;
+    if (controlsTarget != null) {
+      control.ariaControls(controlsTarget);
+    }
+    AuthoringAccess.get().tag(control).behavior = BundledBehavior.COPY;
     var status =
         span()
             .boolAttr("data-tessera-copy-status")
             .ariaLive(AriaLive.POLITE)
             .onlyIf(!showStatus, TagElement::visuallyHidden);
-    return span().inlineFlex().itemsCenter().gap(Tokens.SPACE_2).children(button, status);
+    return span().inlineFlex().itemsCenter().gap(Tokens.SPACE_2).children(control, status);
   }
 }

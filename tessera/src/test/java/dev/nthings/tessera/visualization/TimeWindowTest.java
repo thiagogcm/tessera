@@ -47,4 +47,18 @@ class TimeWindowTest {
     assertThat(new IntervalSeries<>(List.of(test, build)).find("build")).contains(build);
     assertThat(new IntervalSeries<>(List.of()).find("missing")).isEmpty();
   }
+
+  @Test
+  void shortWindowsAndExtremeEpochsStayExact() {
+    var window = new TimeWindow(Long.MAX_VALUE - 2, Long.MAX_VALUE);
+    assertThat(window.ticks(6, String::valueOf))
+        .extracting(Tick::value)
+        .containsExactly(window.start(), window.start() + 1, window.end());
+    var wide = new TimeWindow(Long.MIN_VALUE, -1);
+    assertThat(wide.ticks(1000, String::valueOf))
+        .hasSize(1001)
+        .last()
+        .isEqualTo(new Tick<>(-1L, 1, "-1"));
+    assertThatIllegalArgumentException().isThrownBy(() -> wide.ticks(0, String::valueOf));
+  }
 }

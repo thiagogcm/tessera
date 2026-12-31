@@ -86,7 +86,7 @@ public final class WebImageCapture {
     var app = provenance == null ? null : provenance.application();
     restore(
         renderer
-            ? SourceLocation.tracked(app, site, provenance == null ? null : provenance.caller())
-            : SourceLocation.tracked(site, null, app));
+            ? SourceProvenance.tracked(app, site, provenance == null ? null : provenance.caller())
+            : SourceProvenance.tracked(site, null, app));
   }
 }

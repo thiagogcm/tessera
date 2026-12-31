@@ -1,5 +1,7 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.catalog;
 
+import dev.nthings.tessera.cli.process.Installation;
+import dev.nthings.tessera.cli.process.Scratch;
 import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.File;
@@ -12,13 +14,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /// Run only the installed sources, independent of the caller's project, classpath and working tree.
-final class ExampleCheck {
+public final class ExampleCheck {
   private ExampleCheck() {}
 
   private record Checks(
       List<String> examples, List<String> paths, String output, String execution) {}
 
-  static Reply run(String name, String output) throws InterruptedException {
+  public static Reply run(String name, String output) throws InterruptedException {
     if (!output.isEmpty() && !name.equals("inspect")) {
       return Reply.usage("--output applies to the inspect example");
     }
@@ -32,7 +34,7 @@ final class ExampleCheck {
     return temporary(work -> check(work, examples, output));
   }
 
-  static Reply guide(String output) throws InterruptedException {
+  public static Reply guide(String output) throws InterruptedException {
     return temporary(work -> {
       var target = Path.of(output).toAbsolutePath().normalize();
       var guide = Example.named("guide").orElseThrow();

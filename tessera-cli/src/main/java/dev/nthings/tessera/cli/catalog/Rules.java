@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.catalog;
 
 import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Reply;
@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
-final class Rules {
+/// The diagnostic rules packaged with this release.
+public final class Rules {
   private static final Pattern CODE = Pattern.compile("^\\[([a-z0-9-]+)]");
 
   private Rules() {}
@@ -38,7 +39,7 @@ final class Rules {
 
   record Advice(Rule rule, String link, @Nullable EditorialRule editorialRule) {}
 
-  static Reply lookup(String input) {
+  public static Reply lookup(String input) {
     var all = List.of(Packaged.read("rules.json", Rule[].class));
     if (input.isEmpty()) {
       var guide = new StringBuilder("# Tessera diagnostic rules\n\n");

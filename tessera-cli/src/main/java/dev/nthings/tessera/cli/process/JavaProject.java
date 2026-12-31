@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.process;
 
 import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.webimage.WebImageBuild;

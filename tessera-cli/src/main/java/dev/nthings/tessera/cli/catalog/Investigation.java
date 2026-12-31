@@ -1,5 +1,6 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.catalog;
 
+import dev.nthings.tessera.cli.process.Scratch;
 import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.IOException;
@@ -11,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /// Publish exactly the editable sources and data. Creating an example never executes them.
-final class Investigation {
+public final class Investigation {
   private Investigation() {}
 
   private static final List<String> FILES =
@@ -24,7 +25,7 @@ final class Investigation {
           "src/main/java/example/Site.java",
           "src/main/java/example/Checkout.java");
 
-  static Reply create(String directory) {
+  public static Reply create(String directory) {
     try {
       var project = Path.of(directory).toAbsolutePath().normalize();
       var parent = project.getParent();

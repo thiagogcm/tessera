@@ -1,13 +1,14 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.catalog;
 
-import dev.nthings.tessera.cli.Catalog.Signature;
-import dev.nthings.tessera.cli.Catalog.Symbol;
+import dev.nthings.tessera.cli.catalog.Catalog.Signature;
+import dev.nthings.tessera.cli.catalog.Catalog.Symbol;
 import dev.nthings.tessera.cli.protocol.Reply;
 import java.util.List;
 import java.util.function.Predicate;
 import javax.lang.model.SourceVersion;
 
-final class Lookup {
+/// Find an exported type, a member or a task in the packaged index.
+public final class Lookup {
   private static final int PAGE = 40;
 
   private Lookup() {}
@@ -21,7 +22,7 @@ final class Lookup {
       List<String> items,
       String guidance) {}
 
-  static Reply find(String query, int offset) {
+  public static Reply find(String query, int offset) {
     if (offset < 0) {
       return Reply.usage("Use a nonnegative offset.");
     }

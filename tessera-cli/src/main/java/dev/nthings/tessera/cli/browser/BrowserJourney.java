@@ -9,9 +9,9 @@ import com.microsoft.playwright.options.ForcedColors;
 import com.microsoft.playwright.options.ReducedMotion;
 import com.microsoft.playwright.options.ServiceWorkerPolicy;
 import com.microsoft.playwright.options.WaitForSelectorState;
-import dev.nthings.tessera.cli.browser.JourneyPlan.Action;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Preferences;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
+import dev.nthings.tessera.cli.protocol.JourneyLanguage.Action;
 import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
@@ -95,7 +95,7 @@ public final class BrowserJourney {
         plan.density(),
         plan.preferences(),
         plan.timeoutMs(),
-        plan.steps().stream().map(s -> s.action().id).toList(),
+        plan.steps().stream().map(s -> s.action().id()).toList(),
         steps,
         network.resources(),
         network.observations());
@@ -189,7 +189,7 @@ public final class BrowserJourney {
     while (index < plan.steps().size() && plan.steps().get(index).action() == Action.FAIL_ONCE) {
       var step = plan.steps().get(index++);
       network.arm(step);
-      steps.add(new Observation(index, step.action().id, step.preferences(), Map.of(), Map.of()));
+      steps.add(new Observation(index, step.action().id(), step.preferences(), Map.of(), Map.of()));
     }
     problem = "The starting document did not load.";
     var response = page.navigate(local.origin() + route);
@@ -200,7 +200,7 @@ public final class BrowserJourney {
       var step = plan.steps().get(index++);
       problem =
           "The "
-              + step.action().id
+              + step.action().id()
               + " action failed or timed out. Check its target and readiness.";
       network.begin(index);
       var measurement = perform(page, step);
@@ -208,7 +208,7 @@ public final class BrowserJourney {
       steps.add(
           new Observation(
               index,
-              step.action().id,
+              step.action().id(),
               step.preferences(),
               Objects.requireNonNull(focus),
               measurement));

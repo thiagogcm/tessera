@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.catalog;
 
 import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Reply;
@@ -8,7 +8,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-record Example(String example, String words, String guidance) {
+/// A bundled example, the words that select it and what to copy from it.
+public record Example(String example, String words, String guidance) {
   static final List<Example> TASKS =
       List.of(
           new Example(
@@ -228,7 +229,7 @@ record Example(String example, String words, String guidance) {
 
   record Source(String name, String path, String link, String guidance, String java) {}
 
-  static Reply list() {
+  public static Reply list() {
     var items = summaries();
     var text =
         items.stream()
@@ -252,26 +253,6 @@ record Example(String example, String words, String guidance) {
     var words = query.toLowerCase(Locale.ROOT).strip();
     // Match CSS at-rules explicitly. A literal @counter must not select the counter example.
     var tokens = Arrays.asList(words.split("[^a-z0-9.@]+"));
-    if (tokens.contains("journey")) {
-      return Optional.of(Reference.journey());
-    }
-    if (tokens.contains("snapshot")) {
-      boolean release = tokens.contains("build") || tokens.contains("release");
-      if (release || tokens.contains("prepare") || tokens.contains("reuse")) {
-        return Optional.of(Reference.snapshot(release));
-      }
-    }
-    if (tokens.contains("inspect")) {
-      if (tokens.contains("keyboard") || tokens.contains("focus")) {
-        return Optional.of(Reference.inspect("--press", "Tab"));
-      }
-      if (tokens.contains("layout")) {
-        return Optional.of(Reference.inspect("--selector", "main", "--layout"));
-      }
-      if (tokens.contains("accessibility")) {
-        return Optional.of(Reference.inspect("--accessibility"));
-      }
-    }
     var best = new java.util.ArrayList<Example>();
     long score = 0;
     for (var task : TASKS) {
@@ -311,7 +292,7 @@ record Example(String example, String words, String guidance) {
         .then(Reply.command("examples", "check", name()));
   }
 
-  static Reply show(String name) {
+  public static Reply show(String name) {
     if (name.equals("rejected")) {
       return source(
           name, "examples/rejected/Rejected.java", "Common Java errors and working replacements");

@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.process;
 
 import com.google.gson.Gson;
 import dev.nthings.tessera.cli.protocol.Exchange;
@@ -22,7 +22,7 @@ import java.util.Properties;
 
 /// Project commands explicitly opt into compilation and application code. The child processes never
 /// write to the CLI's result stream.
-record ProjectRun(
+public record ProjectRun(
     Project project,
     Path module,
     String site,
@@ -48,11 +48,12 @@ record ProjectRun(
   }
 
   @FunctionalInterface
-  interface Operation {
+  public interface Operation {
     Reply execute(ProjectRun project) throws InterruptedException;
   }
 
-  static Reply open(Path selected, String target, boolean resolve, boolean reuse, Operation command)
+  public static Reply open(
+      Path selected, String target, boolean resolve, boolean reuse, Operation command)
       throws InterruptedException {
     if (!validName(target)) {
       return Reply.usage("Use a target name such as web.");
@@ -124,7 +125,7 @@ record ProjectRun(
     }
   }
 
-  Reply invoke(Request request) throws InterruptedException {
+  public Reply invoke(Request request) throws InterruptedException {
     var reply = execute(request);
     if (reply.exit() != 0 && request instanceof Request.Publish publish) {
       return Publications.lastGood(project, publish.sources())
@@ -157,8 +158,8 @@ record ProjectRun(
             "A Tessera command is building this project. Retry the same command after it finishes.",
             List.of());
       }
-      if (request instanceof Request.Measure && !Browsers.installed()) {
-        return Browsers.unavailable();
+      if (request instanceof Request.Measure && !Installation.browserTools()) {
+        return withoutBrowserTools();
       }
       try (var work = Scratch.create("tessera-project-")) {
         var exchange = new Exchange(work.folder());
@@ -167,10 +168,19 @@ record ProjectRun(
     }
   }
 
+  /// The answer of a command that needs a browser while its tools are missing.
+  public static Reply withoutBrowserTools() {
+    return Reply.fail(
+        4,
+        "browser.tools",
+        "Extract the matching tessera-browsers archive into browser/ next to bin/.",
+        List.of(Reply.command("version")));
+  }
+
   // Only the packaged libraries can participate in replay, even during a project clean.
   private Reply replay(Request.Saved request) throws IOException, InterruptedException {
-    if (!Browsers.installed()) {
-      return Browsers.unavailable();
+    if (!Installation.browserTools()) {
+      return withoutBrowserTools();
     }
     try (var work = Scratch.create("tessera-project-")) {
       return launch(

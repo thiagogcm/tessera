@@ -2,7 +2,7 @@ package dev.nthings.tessera.cli;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import dev.nthings.tessera.cli.browser.JourneyPlan;
+import dev.nthings.tessera.cli.protocol.JourneyLanguage;
 import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.IOException;
@@ -10,9 +10,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.DocFormat;
@@ -83,13 +85,39 @@ final class Reference {
       }
       """;
 
-  static Reply journey() {
+  /// The guide of the command that a phrase such as `prepare snapshot` asks about.
+  static Optional<Reply> task(String query) {
+    var words = new HashSet<>(Arrays.asList(query.toLowerCase(Locale.ROOT).split("[^a-z0-9.@]+")));
+    if (words.contains("journey")) {
+      return Optional.of(journey());
+    }
+    if (words.contains("snapshot")) {
+      boolean release = words.contains("build") || words.contains("release");
+      if (release || words.contains("prepare") || words.contains("reuse")) {
+        return Optional.of(snapshot(release));
+      }
+    }
+    if (words.contains("inspect")) {
+      if (words.contains("keyboard") || words.contains("focus")) {
+        return Optional.of(inspect("--press", "Tab"));
+      }
+      if (words.contains("layout")) {
+        return Optional.of(inspect("--selector", "main", "--layout"));
+      }
+      if (words.contains("accessibility")) {
+        return Optional.of(inspect("--accessibility"));
+      }
+    }
+    return Optional.empty();
+  }
+
+  private static Reply journey() {
     var guide =
         new JourneyGuide(
             describe(Journey.class),
             "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.",
             JsonParser.parseString(PLAN),
-            JourneyPlan.actions(),
+            JourneyLanguage.actions(),
             "measure reads bounds, viewport intersection, clipping and scroll offsets without"
                 + " scrolling. Use reveal to scroll and waitState inViewport=true to require"
                 + " positive area after clipping. waitDecoded awaits image decoding. waitAccessible"
@@ -98,9 +126,9 @@ final class Reference {
                 + " (for example search.image or search.index) from data.resources or path for a"
                 + " local file. Network events give startedStep, completedStep, publishedBytes and"
                 + " encodedBodyBytes. Null means unavailable.",
-            JourneyPlan.PREFERENCES,
-            JourneyPlan.STATES,
-            JourneyPlan.PROPERTIES,
+            JourneyLanguage.PREFERENCES,
+            JourneyLanguage.STATES,
+            JourneyLanguage.PROPERTIES,
             "Per wait, 1 to 30000. Default 10000.",
             "Choose one resource ID on the route or an exact local path without a query. Use 400 to"
                 + " 599 for failOnce and 100 to 599 for waitRequest.");
@@ -117,14 +145,14 @@ final class Reference {
         .then(Reply.command("prepare"));
   }
 
-  static Reply snapshot(boolean release) {
+  private static Reply snapshot(boolean release) {
     return Reply.ok(
             describe(release ? ProjectCommands.Build.class : Prepare.class),
             "Use build --sizes for the exact release or prepare for authoring evidence. Pass data.snapshot.id to inspect, journey or serve with --snapshot.")
         .then(release ? Reply.command("build", "--sizes") : Reply.command("prepare"));
   }
 
-  static Reply inspect(String... options) {
+  private static Reply inspect(String... options) {
     var command = new ArrayList<>(List.of("inspect", "/"));
     command.addAll(List.of(options));
     return Reply.ok(

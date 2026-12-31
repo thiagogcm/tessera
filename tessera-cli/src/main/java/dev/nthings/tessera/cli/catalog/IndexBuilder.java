@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.catalog;
 
 import com.google.gson.Gson;
 import com.sun.source.tree.CompilationUnitTree;
@@ -10,11 +10,9 @@ import com.sun.source.tree.NewClassTree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.Trees;
-import dev.nthings.tessera.cli.Catalog.Signature;
-import dev.nthings.tessera.cli.Catalog.Symbol;
-import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.catalog.Catalog.Signature;
+import dev.nthings.tessera.cli.catalog.Catalog.Symbol;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -40,8 +38,8 @@ import javax.tools.DiagnosticCollector;
 import javax.tools.JavaFileObject;
 import javax.tools.ToolProvider;
 
-/// Runs once at packaging. Resolve inherited generic methods on their public receiver, including
-/// methods declared on inaccessible supertypes.
+/// Write the index that [Catalog] reads. Resolve inherited generic methods on their public
+/// receiver, including methods declared on inaccessible supertypes.
 public final class IndexBuilder {
   private final JavacTask javac;
   private final Map<String, TypeElement> types = new TreeMap<>();
@@ -250,8 +248,9 @@ public final class IndexBuilder {
     Files.writeString(output.resolve("symbols.json"), gson.toJson(directory));
   }
 
-  public static void main(String... args) throws IOException, InterruptedException {
-    var output = Path.of(args[0]);
+  /// Compile the bundled examples and write their uses next to the signatures of every exported
+  /// type.
+  public static void write(Path output) throws IOException {
     var compiler = ToolProvider.getSystemJavaCompiler();
     var modules =
         "dev.nthings.tessera.markdown,dev.nthings.tessera.browser,org.jspecify,"
@@ -289,26 +288,5 @@ public final class IndexBuilder {
       }
       new IndexBuilder(task).write(output, units, sources);
     }
-    Reference.writeTools(Path.of(args[2]));
-    var build = new Packaged.Build(args[1], revision());
-    Files.writeString(output.resolve("build.json"), new Gson().toJson(build));
-  }
-
-  private static String revision() throws InterruptedException {
-    try {
-      var git =
-          new ProcessBuilder("git", "rev-parse", "HEAD")
-              .redirectError(ProcessBuilder.Redirect.DISCARD)
-              .start();
-      try (var input = git.getInputStream()) {
-        var hash = new String(input.readAllBytes(), StandardCharsets.UTF_8).strip();
-        if (git.waitFor() == 0 && hash.matches("[a-f0-9]{40,64}")) {
-          return hash;
-        }
-      }
-    } catch (IOException ignored) {
-      // A source archive may be built without Git.
-    }
-    return "main";
   }
 }

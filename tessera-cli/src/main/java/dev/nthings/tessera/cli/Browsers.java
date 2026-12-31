@@ -1,10 +1,12 @@
 package dev.nthings.tessera.cli;
 
 import com.google.gson.Gson;
+import dev.nthings.tessera.cli.process.Installation;
+import dev.nthings.tessera.cli.process.ProjectRun;
+import dev.nthings.tessera.cli.process.Scratch;
 import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -29,18 +31,6 @@ public final class Browsers extends Action {
     }
   }
 
-  static boolean installed() {
-    return Files.isDirectory(Installation.folder("browser"));
-  }
-
-  static Reply unavailable() {
-    return Reply.fail(
-        4,
-        "browser.tools",
-        "Extract the matching tessera-browsers archive into browser/ next to bin/.",
-        List.of(Reply.command("version")));
-  }
-
   @CommandDefinition(name = "install", description = "Download the matching browsers explicitly")
   @Reference.Effects({"download-browser", "install-os-packages-with-flag"})
   public static final class Install extends Action {
@@ -55,8 +45,8 @@ public final class Browsers extends Action {
 
     @Override
     Reply run(CommandInvocation invocation) throws InterruptedException {
-      if (!installed()) {
-        return unavailable();
+      if (!Installation.browserTools()) {
+        return ProjectRun.withoutBrowserTools();
       }
       var args =
           new ArrayList<>(

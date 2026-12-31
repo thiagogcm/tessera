@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.process;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 /// A private temporary directory and the child processes that use it. Their output goes to a log in
 /// the directory, off the response stream. Return only bounded failure details to the user. A
 /// signal that ends the CLI also ends the running child and removes the directory.
-final class Scratch implements AutoCloseable {
+public final class Scratch implements AutoCloseable {
   private final Path folder;
   private final Thread cleanup = new Thread(this::abandon, "tessera-cleanup");
   private @Nullable Process child;
@@ -30,34 +30,35 @@ final class Scratch implements AutoCloseable {
     return scratch;
   }
 
-  static Scratch create(String prefix) throws IOException {
+  public static Scratch create(String prefix) throws IOException {
     return open(Files.createTempDirectory(prefix));
   }
 
   /// A directory on the same file system as its parent, so its contents can be moved into place.
-  static Scratch in(Path parent, String prefix) throws IOException {
+  public static Scratch in(Path parent, String prefix) throws IOException {
     return open(Files.createTempDirectory(parent, prefix));
   }
 
-  Path folder() {
+  public Path folder() {
     return folder;
   }
 
-  Path resolve(String name) {
+  public Path resolve(String name) {
     return folder.resolve(name);
   }
 
-  static String javaTool(String tool) {
+  public static String javaTool(String tool) {
     return Path.of(System.getProperty("java.home"), "bin", tool).toString();
   }
 
-  String run(List<String> args, Path directory, int timeoutSeconds)
+  public String run(List<String> args, Path directory, int timeoutSeconds)
       throws IOException, InterruptedException {
     return run(args, directory, timeoutSeconds, Map.of());
   }
 
   /// Returns the failure, or an empty string when the command succeeds.
-  String run(List<String> args, Path directory, int timeoutSeconds, Map<String, String> environment)
+  public String run(
+      List<String> args, Path directory, int timeoutSeconds, Map<String, String> environment)
       throws IOException, InterruptedException {
     var log = folder.resolve("output.log");
     var builder =

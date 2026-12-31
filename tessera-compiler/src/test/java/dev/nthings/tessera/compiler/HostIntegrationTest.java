@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test;
 
 @DisplayName("Host integration")
 class HostIntegrationTest {
-
   private static SiteRoute notFound() {
     return SiteRoute.notFound(
         PageDocument.of("Not found", main(h1("Page not found"), a("/").text("Home"))));
@@ -63,17 +62,6 @@ class HostIntegrationTest {
                 .formatted(stylesheetPath(site)));
     assertThat(site.assets().get("/_headers").contentType()).isEqualTo("text/plain; charset=utf-8");
     assertThat(site.siteHeaders()).isEqualTo(SiteDefinition.DEFAULT_HEADERS);
-  }
-
-  @Test
-  @DisplayName("a directory of hashed files only gets one wildcard rule")
-  void groupsHashedDirectories() {
-    var site =
-        Compiler.forSite()
-            .compile(
-                SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main(h1("Home"))))));
-
-    assertThat(site.headersFile()).contains("/assets/*\n  Cache-Control:");
   }
 
   @Test

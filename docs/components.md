@@ -1,6 +1,6 @@
 # Components
 
-Build portable UI from typed element factories, reusable components, and styled scopes. Everything in this guide belongs to `dev.nthings.tessera.core` and `dev.nthings.tessera.components` and renders identically in static pages and [browser roots](browser-rendering.md).
+Build portable UI from typed element factories, reusable components, and styled scopes. Everything in this guide belongs to `dev.nthings.tessera.core`, `dev.nthings.tessera.components`, and `dev.nthings.tessera.css` and renders identically in static pages and [browser roots](browser-rendering.md).
 
 For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `tessera api <query>` to look up public types, methods, and component parts.
 
@@ -24,7 +24,7 @@ Special tags and namespaces follow strict validation rules:
 - **Other HTML tags**: Use `Elements.el(HtmlTag.TIME)` for standard tags without a dedicated factory.
 - **Custom elements**: Use `Elements.custom("my-widget")`. Names must begin with a lowercase ASCII letter, include a hyphen, and use only lowercase ASCII letters, digits, `.`, `_`, and `-`. Check additional reserved names against the HTML specification. Contribute its ES module from a document component as described in [Documents](documents.md#contribute-a-page-script).
 - **Generic attributes**: Attribute names allow only ASCII letters, digits, `-`, `_`, `.`, and `:`.
-- **Inline SVG**: Use `Icon.svg(width, height)` with `Elements.el(SvgTag.PATH)` children to build structured SVG nodes that work in both static HTML and DOM reconciliation. Place SVG shapes inside an `svg` root and keep HTML tags outside SVG; mismatches report `svg-namespace`. `SvgTag` covers shapes, `text` and `tspan`, `title` and `desc`, `defs`, `symbol` and `use`, gradients and `stop`, `clipPath`, `mask`, `pattern`, and `marker`.
+- **Inline SVG**: Use `Icon.svg(width, height)` with `Elements.el(SvgTag.PATH)` children to build structured SVG nodes that work in both static HTML and DOM reconciliation. Place SVG shapes inside an `svg` root and keep HTML tags outside SVG; mismatches report `svg-namespace`. `SvgTag` covers `g`, shapes, `text`, `tspan` and `textPath`, `title` and `desc`, `defs`, `symbol` and `use`, gradients and `stop`, `clipPath`, `mask`, `pattern`, `marker`, and `filter` with common filter primitives.
 - **Line icons**: `Icon.stroked(size, shapes...)` builds a Lucide-style icon on a 24-unit grid, stroked in `currentColor` and hidden from assistive technology, from `Icon.path`, `circle`, `ellipse`, `line`, `rect`, `polyline`, and `polygon`. Pass a Lucide icon's shapes to define your own set. Name an icon that carries meaning with `.ariaHidden(false).role(Role.IMG).ariaLabel(...)`.
 - **Script safety**: Portable builders have no `<script>` factory, reject inline event handlers (`on*`) and `srcdoc` attributes in any letter case, and report `javascript:` URLs as `script-url`.
 
@@ -98,7 +98,7 @@ Built-in portable components are final classes with static factories for require
 | Data and cards | `DataTable`, `TableColumn`, `TableColumns`, `TableOrder`, `TableGrid`, `Card`, `CardGrid` |
 | Layout and disclosure | `Grid`, `Image`, [`Picture`](sites.md#change-composition-with-the-viewport), `Lists`, `DescriptionList`, `StepList`, `Accordion`, `ContentTabs`, `Carousel` |
 
-Document-only components (`DocLayout`, `DocumentSection`, `Footnote`, `Footnotes`, `HeroImage`, `SocialMeta`, `TableOfContents`) live in `dev.nthings.tessera.document.components` and are covered in [Documents](documents.md).
+Document-only components (`CodeControls`, `DocLayout`, `DocumentSection`, `Footnote`, `Footnotes`, `HeroImage`, `SocialMeta`, `TableOfContents`) live in `dev.nthings.tessera.document.components` and are covered in [Documents](documents.md).
 
 `CodeBlock.language(name)` labels the block and colors its syntax for Java, JavaScript, TypeScript, JSON, CSS, HTML and XML, shell, YAML, Python, and SQL. The lexer runs at compile time, so the page ships colored `<span>` elements and no script; other languages stay plain. `plain()` leaves out the line numbers and the language label for a short sample, and `wrapped()` breaks long lines instead of scrolling them.
 
@@ -152,8 +152,6 @@ Each callback runs after the built-in rules, in registration order. Matching sel
 
 Use `scope.part` with a part published by that component. This also works inside `scope.on` for media and container queries. Passing a code line to a tab set is a compile error. For markup that has no published part, `scope.select` accepts a trusted selector string.
 
-To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes can expose typed parts too.
-
 `Breadcrumbs` publishes `LIST`, `ITEM`, `LINK`, `CURRENT` and `SEPARATOR`. Use decorative content for a replacement separator so it stays out of each link's accessible name. The last link keeps `aria-current="page"`.
 
 ```java
@@ -165,7 +163,7 @@ Breadcrumbs.of(new Link("/", "Home"), new Link("/guide", "Guide"))
 
 Run `tessera examples check trail` to check the [complete trail](../examples/static/example/Trail.java). For the document outline, see [Style a compact outline or a sidebar](documents.md#style-a-compact-outline-or-a-sidebar).
 
-`Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `LABEL`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `TOOLBAR`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
+`Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `LABEL`, `SELECTED_TAB`, `DISABLED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `TOOLBAR`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
 
 When one part reflects the state of its parent, use `whenParent`. This keeps each icon paired with its own tab through keyboard selection and live updates. `ContentTabs.LABEL` matches the element roots of a custom label. Default text inherits styles from `TAB`. The same API works on accordion summaries and bodies, callout icons and pager titles and hints.
 
@@ -315,14 +313,14 @@ A `Slot<T>` returns fresh portable content on each render. You can also use slot
 | `DocPager.linkContent` | Link and next flag | Destination and direction. Include the localized direction and link name in your content. |
 | `Dropdown.triggerContent`, `itemContent` | Trigger label, or item label and command flag | Popover positioning, commands, links, names and shortcut hints |
 | `Modal` and `Drawer` · `titleContent`, `closeContent` | Title or final close label | Dialog naming, dismissal and drawer docking |
-| `ColorSchemeToggle.choiceContent` | System, light or dark choice | The static page script switches choices and updates the button name |
+| `ColorSchemeToggle.choiceContent` | System, light or dark choice | Switching choices and updating the button name |
 | `SearchPalette.triggerContent`, `resultContent`, `emptyContent` | Trigger label, grouped item, or default no-match message | Shortcut and dialog wiring, result links, filtering, focus and the status region |
 
 Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view, `Dropdown.OPEN_TRIGGER` to style the trigger while its menu is open, and `Dropdown.positionArea(...)` to place the panel relative to its trigger. Use `StickyHeader.SURFACE` to customize the header surface. `Modal`, `Drawer` and `SearchPalette` stay hidden while closed even when their root sets a display.
 
 ### Offer a native color scheme picker
 
-Use `ColorSchemeSelect.of("Theme").labels("Auto", "Light", "Dark")` on a static page to let visitors choose directly. The native select and `ColorSchemeToggle` share one saved preference. Either control alone includes the restoration script. The default cycle starts at system, then offers light and dark. Choosing system in that cycle clears the saved preference. Use `scopeStyles` with `ColorSchemeSelect.CONTROL` to style the select, or `animated()` to opt into the same reduced-motion-aware transition as the button.
+Use `ColorSchemeSelect.of("Theme").labels("Auto", "Light", "Dark")` to let visitors choose directly. The native select and `ColorSchemeToggle` share one saved preference. On a static page either control alone includes the script that restores it before the first paint. The default cycle starts at system, then offers light and dark. Choosing system in that cycle clears the saved preference. Use `scopeStyles` with `ColorSchemeSelect.CONTROL` to style the select, or `animated()` to opt into the same reduced-motion-aware transition as the button.
 
 For a dark-first page with two choices, use the same order on every picker. The first choice controls cold paint and the fallback for an unavailable or unsupported saved value. An action label names the **next** choice. The select labels name the options themselves.
 
@@ -417,7 +415,7 @@ var close =
 | `disabled()`, `busy()` | Set independent disabled and busy states |
 | `tooltip(...)` | Attaches a hover and focus tooltip; see [Browser support](browser-support.md#component-scripts) |
 | `Modal.opened()` | Emits a non-modal initially open dialog |
-| `closedBy(ClosedBy.ANY)` | Enables light dismissal; `CLOSE_REQUEST` and `NONE` restrict dismissal |
+| `Elements.dialog().closedBy(ClosedBy.ANY)` | Enables light dismissal on a native dialog; `CLOSE_REQUEST` and `NONE` restrict dismissal. `Modal` and `Drawer` always use `ANY` |
 
 `ContentTabs.of(label).tab(key, label, content)` incorporates each tab key into tab and panel IDs. Blank keys throw `IllegalArgumentException`, and duplicate keys report `duplicate-tab`. On static pages, its bundled module manages selection and keyboard focus; in browser roots, wrap it with [`LiveTabs`](browser-rendering.md#adapt-portable-widgets).
 

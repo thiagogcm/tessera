@@ -2,8 +2,7 @@ package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.diagnostic.Diagnostic;
-import dev.nthings.tessera.diagnostic.StyleRule;
-import dev.nthings.tessera.internal.css.ContrastPair;
+import dev.nthings.tessera.internal.css.ContrastPairs;
 import dev.nthings.tessera.internal.css.CssAccess;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 /// Immutable: start from [#defaults()] and override tokens with [#with(DesignToken, CssValue)],
 /// which returns a new theme, then pass it to `Compiler.withTheme` or `BrowserRoot.mount`. Both
 /// reject a theme whose text colors fall below WCAG AA contrast on the surfaces built-in components
-/// draw them on, as `components.ThemeContrast` checks.
+/// draw them on, as [#contrastFailures()] checks.
 ///
 /// ```java
 /// var theme = Theme.defaults()
@@ -28,7 +27,9 @@ public final class Theme {
 
   private record Entry(DesignToken<?> token, CssValue value) {}
 
-  private record Contrast(List<ContrastPair> pairs, List<Diagnostic> failures) {}
+  /// The custom property of one token as CSS text, with its value in the dark scheme when that
+  /// differs and the theme supports both.
+  private record Emitted(String property, String value, @Nullable String dark) {}
 
   static {
     CssAccess.register(new CssCollection());
@@ -39,8 +40,11 @@ public final class Theme {
   private final Map<String, Entry> entries;
   private final ColorScheme colorScheme;
 
-  /// The last contrast check of this theme. A race computes the same immutable list twice at worst.
-  private volatile @Nullable Contrast contrast;
+  /// The tokens as CSS text, and the contrast check. Both are computed on first use; a race
+  /// computes the same immutable value twice at worst.
+  private volatile @Nullable List<Emitted> emitted;
+
+  private volatile @Nullable List<Diagnostic> contrastFailures;
 
   private Theme(Map<String, Entry> entries, ColorScheme colorScheme) {
     this.entries = entries;
@@ -80,54 +84,39 @@ public final class Theme {
               + " token");
     }
     var next = new LinkedHashMap<>(entries);
-    next.put(token.name(), new Entry(token, normalizeLayers(value)));
+    next.put(token.name(), new Entry(token, value));
     return new Theme(next, colorScheme);
   }
 
-  // Lift scheme choices out of image stacks once, preserving layer order in both branches.
-  private static CssValue normalizeLayers(CssValue value) {
-    if (value instanceof CssImage.Stack || value instanceof CssImage.LightDark) {
-      var image = (CssImage) value;
-      var light = resolveImage(image, false);
-      var dark = resolveImage(image, true);
-      return light.equals(dark) ? light : CssImage.lightDark(light, dark);
+  /// The WCAG AA text contrast failures of this theme as `theme-contrast` diagnostics, empty when
+  /// it passes. Checks every text and surface pair that built-in components draw from color tokens,
+  /// such as [Tokens#TEXT_MUTED] on [Tokens#SURFACE_SUBTLE] or a [Tone]'s label on its solid fill,
+  /// against 4.5:1 in each supported color scheme. Token aliases, `light-dark()`, `sameHue`,
+  /// `color-mix()` and `contrast-color()` resolve statically; a pair is skipped when a color
+  /// depends on the page, such as `currentColor`, a token the theme does not define, or a cycle of
+  /// token aliases.
+  public List<Diagnostic> contrastFailures() {
+    var known = contrastFailures;
+    if (known == null) {
+      known = ContrastCheck.diagnostics(this, ContrastPairs.ALL);
+      contrastFailures = known;
     }
-    return value;
+    return known;
   }
 
-  private static CssImage resolveImage(CssImage image, boolean dark) {
-    return switch (image) {
-      case CssImage.LightDark pair -> resolveImage(dark ? pair.dark() : pair.light(), dark);
-      case CssImage.Stack stack ->
-          new CssImage.Stack(
-              stack.layers().stream().map(layer -> resolveImage(layer, dark)).toList());
-      default -> image;
-    };
-  }
-
-  /// The WCAG AA contrast failures of this theme over `pairs`, checked once: the theme is
-  /// immutable, and one catalogue describes every pair the library draws.
-  List<Diagnostic> contrast(List<ContrastPair> pairs) {
-    var checked = contrast;
-    if (checked == null || checked.pairs() != pairs) {
-      checked = new Contrast(pairs, ContrastCheck.diagnostics(this, pairs));
-      contrast = checked;
-    }
-    return checked.failures();
-  }
-
-  /// Emit the entire theme on one element, including aliases, density-dependent lengths, and the
+  /// Emits the entire theme on one element, including aliases, density-dependent lengths, and the
   /// theme's color scheme so a nested theme resets an ancestor's scheme.
-  void emitTokens(Declarations style) {
+  void applyTo(Declarations style) {
     style.use(this);
     style.colorScheme(colorScheme);
-    entries.forEach((name, entry) -> {
-      var property = CustomProperty.named(name);
-      style.customProperty(property, resolveValue(entry.value()));
-      if (colorScheme == ColorScheme.LIGHT_DARK && entry.value() instanceof SchemeValue pair) {
-        style.darkProperty(property.toCss(), pair.darkValue().toCss());
-      }
-    });
+    emitTokens(style);
+  }
+
+  /// Emits every token, in theme order.
+  void emitTokens(Declarations style) {
+    for (var token : emitted()) {
+      style.token(token.property(), token.value(), token.dark());
+    }
   }
 
   /// The value this theme gives the token named `name`, or null if it does not define one.
@@ -136,66 +125,45 @@ public final class Theme {
     return entry == null ? null : entry.value();
   }
 
-  /// The `--name:value` declarations, in theme order. Token names were validated when the tokens
-  /// were constructed. Non-color light/dark pairs emit their active scheme branch (or their light
-  /// branch when [#colorScheme()] is [ColorScheme#LIGHT_DARK], paired with [#darkDeclarations()]).
-  List<String> declarations() {
-    return entries.values().stream()
-        .map(entry -> "--" + entry.token().name() + ":" + resolveValue(entry.value()).toCss())
-        .toList();
-  }
-
-  /// Dark-mode overrides for non-color `lightDark(...)` tokens when [#colorScheme()] is
-  /// [ColorScheme#LIGHT_DARK]. Empty when the theme has no such tokens or is locked to one scheme.
-  List<String> darkDeclarations() {
-    if (colorScheme != ColorScheme.LIGHT_DARK) {
-      return List.of();
+  private List<Emitted> emitted() {
+    var known = emitted;
+    if (known == null) {
+      known = entries.values().stream().map(this::emit).toList();
+      emitted = known;
     }
-    return entries.values().stream()
-        .filter(entry -> entry.value() instanceof SchemeValue)
-        .map(entry ->
-            "--" + entry.token().name() + ":" + ((SchemeValue) entry.value()).darkValue().toCss())
-        .toList();
+    return known;
   }
 
-  private CssValue resolveValue(CssValue value) {
-    if (value instanceof SchemeValue schemeValue) {
-      return colorScheme == ColorScheme.DARK ? schemeValue.darkValue() : schemeValue.lightValue();
-    }
-    return value;
-  }
-
-  /// The root theme for inspection, before serializing the custom properties.
-  StyleRule rule() {
-    var values =
-        entries.values().stream()
-            .map(entry ->
-                new StyleRule.Declaration(
-                    "--" + entry.token().name(),
-                    resolveValue(entry.value()).toCss(),
-                    null,
-                    List.of()))
-            .toList();
-    return new StyleRule(List.of(), values, null);
+  /// A [SchemePair] emits the side of a locked scheme, or both sides when the theme follows the
+  /// reader's.
+  private Emitted emit(Entry entry) {
+    var property = CustomProperty.named(entry.token().name()).toCss();
+    var light = SchemePair.light(entry.value()).toCss();
+    var dark = SchemePair.dark(entry.value()).toCss();
+    return switch (colorScheme) {
+      case LIGHT -> new Emitted(property, light, null);
+      case DARK -> new Emitted(property, dark, null);
+      case LIGHT_DARK -> new Emitted(property, light, dark.equals(light) ? null : dark);
+    };
   }
 
   @Override
   public boolean equals(@Nullable Object other) {
     return other instanceof Theme theme
         && theme.colorScheme == colorScheme
-        && theme.declarations().equals(declarations())
-        && theme.darkDeclarations().equals(darkDeclarations());
+        && theme.emitted().equals(emitted());
   }
 
   @Override
   public int hashCode() {
-    return 31 * (31 * colorScheme.hashCode() + declarations().hashCode())
-        + darkDeclarations().hashCode();
+    return 31 * colorScheme.hashCode() + emitted().hashCode();
   }
 
   @Override
   public String toString() {
-    var body = String.join(";", declarations());
+    var style = new Declarations();
+    emitTokens(style);
+    var body = style.toCssBlockBody();
     return colorScheme == ColorScheme.LIGHT_DARK
         ? body
         : "color-scheme:" + colorScheme.toCss() + ";" + body;

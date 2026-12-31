@@ -5,7 +5,7 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.css.Tints;
 
 /// Surface style shared by [Button] and [Badge], painted in the component's tone:
 ///

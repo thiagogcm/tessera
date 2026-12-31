@@ -1,12 +1,17 @@
 package dev.nthings.tessera.browser;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import com.microsoft.playwright.Route;
-import java.util.ArrayList;
+import com.microsoft.playwright.Locator;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 
+@DisplayName("Trace waterfall")
 class WaterfallIT {
   @BothEngines
+  @DisplayName("keys and range edits sent before a render build on each other")
   void navigationComposesBeforeTheNextRender(Session session) {
     var page = session.open("/waterfall/");
     session.button("Reset range").waitFor();
@@ -23,8 +28,7 @@ class WaterfallIT {
     assertThat(session.text("Showing 64–104 ms")).isVisible();
     var box = ruler.boundingBox();
     var band = ruler.locator("span").boundingBox();
-    org.assertj.core.api.Assertions.assertThat(Math.abs(band.x - box.x - box.width * .4))
-        .isLessThan(1);
+    assertThat(Math.abs(band.x - box.x - box.width * .4)).isLessThan(1);
     ruler.press("Home");
     assertThat(session.text("Showing 0–160 ms")).isVisible();
     String edit =
@@ -37,14 +41,15 @@ class WaterfallIT {
           });
         }
         """;
-    page.evaluate(edit, java.util.List.of(20, 119));
+    page.evaluate(edit, List.of(20, 119));
     assertThat(session.text("Showing 20–120 ms")).isVisible();
     // The end offset still refers to 21 ms, even after the start moves to 100.
-    page.evaluate(edit, java.util.List.of(100, 12));
+    page.evaluate(edit, List.of(100, 12));
     assertThat(session.text("Showing 100–101 ms")).isVisible();
   }
 
   @BothEngines
+  @DisplayName("a brushed range applies on release and keeps the selected span described")
   void brushCommitsOnceAndKeepsPinnedContext(Session session) {
     var page = session.open("/waterfall/");
     session.button("Reset range").waitFor();
@@ -73,6 +78,8 @@ class WaterfallIT {
   }
 
   @BothEngines
+  @DisplayName(
+      "keys and Alt with the wheel zoom the trace, and Ctrl with the wheel is left to the browser")
   void navigatesTheOverviewWithoutStealingBrowserZoom(Session session) {
     var page = session.open("/waterfall/");
     var ruler = page.locator("[aria-label='Trace overview']");
@@ -93,16 +100,13 @@ class WaterfallIT {
           }));
         }
         """;
-    org.assertj.core.api.Assertions.assertThat(
-            ruler.evaluate(wheel, java.util.Map.of("ctrlKey", true)))
-        .isEqualTo(true);
-    org.assertj.core.api.Assertions.assertThat(
-            ruler.evaluate(wheel, java.util.Map.of("altKey", true)))
-        .isEqualTo(false);
+    assertThat(ruler.evaluate(wheel, Map.of("ctrlKey", true))).isEqualTo(true);
+    assertThat(ruler.evaluate(wheel, Map.of("altKey", true))).isEqualTo(false);
     assertThat(session.text("Showing 40–120 ms")).isVisible();
   }
 
   @BothEngines
+  @DisplayName("Escape discards the range being brushed")
   void escapeDiscardsThePreview(Session session) {
     var page = session.open("/waterfall/");
     var ruler = page.locator("[aria-label='Trace overview']");
@@ -114,8 +118,7 @@ class WaterfallIT {
     mouse.move(box.x + box.width * .75, box.y + 8);
     var band = ruler.locator(":scope > :last-child");
     assertThat(band).isVisible();
-    org.assertj.core.api.Assertions.assertThat(Math.abs(band.boundingBox().width - box.width * .5))
-        .isLessThan(1);
+    assertThat(Math.abs(band.boundingBox().width - box.width * .5)).isLessThan(1);
     page.keyboard().press("Escape");
     mouse.up();
     assertThat(band).isHidden();
@@ -123,6 +126,7 @@ class WaterfallIT {
   }
 
   @BothEngines
+  @DisplayName("moving focus to another trace cancels the drag and keeps both ranges")
   void changingFocusCancelsADragWithoutMovingEitherWindow(Session session) {
     var page = session.open("/waterfall/compare/");
     var first = page.locator("#first");
@@ -156,29 +160,24 @@ class WaterfallIT {
   }
 
   @BothEngines
+  @DisplayName("without the application, a span leads to its details")
   void staticLinksReachFullDetails(Session session) {
     var page = session.open("/waterfall/static/");
-    var bank =
-        page.locator("a")
-            .filter(
-                new com.microsoft.playwright.Locator.FilterOptions().setHasText("Authorize card"));
+    var bank = page.locator("a").filter(new Locator.FilterOptions().setHasText("Authorize card"));
     assertThat(bank).containsText("82 ms");
     bank.click();
     assertThat(page.locator(":target")).containsText("Bank authorization");
   }
 
   @BothEngines
+  @DisplayName("the selected span and its focus survive startup, reordering and going back")
   void selectionAndFocusSurviveStartupAndReorder(Session session) {
-    var held = new ArrayList<Route>();
-    var page = session.page();
-    page.route("**/*.wasm", held::add);
-    session.open("/waterfall/");
+    var images = session.hold("**/*.wasm");
+    var page = session.open("/waterfall/");
     var bank = page.locator("[role=list] a[href$='detail-bank']");
     bank.click();
     bank.focus();
-    page.waitForCondition(() -> !held.isEmpty());
-    page.unrouteAll();
-    held.forEach(Route::resume);
+    session.release(images);
     assertThat(bank).hasAttribute("aria-current", "true");
     assertThat(bank).isFocused();
     session.button("Longest first").click();

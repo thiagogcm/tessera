@@ -10,7 +10,6 @@ import dev.nthings.tessera.components.Variant;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.foundation.FluentBuilder;
@@ -67,15 +66,7 @@ public final class CodeControls extends BuiltinDocumentComponent
       return block;
     }
     var target = ElementRef.anonymous();
-    var toolbar =
-        div()
-            .attr("class", "code-toolbar")
-            .boolAttr("data-tessera-code-controls")
-            .flex()
-            .flexWrap()
-            .itemsCenter()
-            .justifyEnd()
-            .gap(Tokens.SPACE_2);
+    var toolbar = div().attr("class", "code-toolbar").boolAttr("data-tessera-code-controls");
     if (wrap) {
       context.contributeScript(SCRIPT);
       toolbar.child(

@@ -21,15 +21,14 @@ final class PreferencePanel {
   private @Nullable Cancellable pending;
   private boolean forced;
   private String reading = "";
-  private @Nullable Cancellable subscription;
-  private int revision;
+  private boolean frozen;
 
   PreferencePanel(ActivityLog activity) {
     this.activity = activity;
   }
 
-  void followMotion(BrowserRoot root) {
-    var services = root.services();
+  /// Start in an effect of the root that shows this panel.
+  void followMotion(BrowserServices services) {
     motionSafe = services.matchesMedia(Media.MOTION_SAFE);
     services.onMediaChange(
         Media.MOTION_SAFE,
@@ -41,7 +40,6 @@ final class PreferencePanel {
             advance();
           }
         });
-    root.invalidate();
   }
 
   private String motionLabel() {
@@ -73,34 +71,23 @@ final class PreferencePanel {
         .children(
             Ui.button("Next slide", root.update(() -> next(root.services()))),
             Ui.checkbox("Track forced colors", forced, value -> forced = value),
-            Live.effect(
-                "palette-" + showForced + "-" + revision,
-                effect -> watch(effect, root, showForced)),
+            frozen
+                ? Live.fragment()
+                : Live.effect("palette-" + showForced, effect -> watch(effect, root, showForced)),
             Ui.button(
-                subscription == null ? "Resume reading" : "Freeze reading",
-                root.update(this::toggleReading)));
-  }
-
-  private void toggleReading() {
-    if (subscription == null) {
-      revision++;
-    } else {
-      subscription.cancel();
-      subscription = null;
-    }
+                frozen ? "Resume reading" : "Freeze reading", root.update(() -> frozen = !frozen)));
   }
 
   private void watch(BrowserServices effect, BrowserRoot root, boolean showForced) {
     var label = showForced ? "Forced colors" : "System dark mode";
     var query = showForced ? Media.FORCED_COLORS.query() : DARK;
     reading = label + (effect.matchesMedia(query) ? " on" : " off");
-    subscription =
-        effect.onMediaChange(
-            query,
-            matches -> {
-              reading = label + (matches ? " on" : " off");
-              activity.record(reading);
-            });
+    effect.onMediaChange(
+        query,
+        matches -> {
+          reading = label + (matches ? " on" : " off");
+          activity.record(reading);
+        });
     root.invalidate();
   }
 }

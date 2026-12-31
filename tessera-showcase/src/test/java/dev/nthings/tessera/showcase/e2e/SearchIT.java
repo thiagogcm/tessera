@@ -1,10 +1,11 @@
 package dev.nthings.tessera.showcase.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
-import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
@@ -15,7 +16,7 @@ class SearchIT {
   @DisplayName("typing filters the results, and the keyboard opens one")
   void filtersAndOpensByKeyboard(Session session) {
     var page = session.open("/");
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     assertThat(query).isFocused();
 
@@ -34,7 +35,7 @@ class SearchIT {
   @DisplayName("a query without matches says so, and Enter opens the first match")
   void emptyResultsAndEnter(Session session) {
     var page = session.open("/");
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
 
     query.fill("not-a-real-component");
@@ -88,7 +89,7 @@ class SearchIT {
   @DisplayName("arrow keys wrap around the results")
   void arrowKeysWrap(Session session) {
     var page = session.open("/");
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     query.fill("drawer");
     var results = dialog.getByRole(AriaRole.LINK);
@@ -104,7 +105,7 @@ class SearchIT {
   @DisplayName("clicking a result closes search and opens the page")
   void clickOpensResult(Session session) {
     var page = session.open("/");
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     dialog.getByRole(AriaRole.SEARCHBOX).fill("pager");
 
     result(dialog, "Pager").click();
@@ -143,15 +144,14 @@ class SearchIT {
 
     assertThat(page).hasURL(Pattern.compile("#forms$"));
     assertThat(other).isHidden();
-    assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Forms guide")))
-        .isInViewport();
+    assertThat(session.role(AriaRole.HEADING, "Forms guide")).isInViewport();
   }
 
   @BrowserTest
   @DisplayName("indexed results rank headings, match tags, and display prose as text")
   void searchesSections(Session session) {
     session.open("/fixtures/indexed/");
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     var links = dialog.getByRole(AriaRole.LINK);
     assertThat(links.first()).hasText("Local Fallback");
@@ -172,6 +172,7 @@ class SearchIT {
   }
 
   @BrowserTest
+  @DisplayName("the best match comes first, and equal matches keep the order of the index")
   void ranksBeforeLimitingAndKeepsIndexOrderOnTies(Session session) {
     var page = session.open("/fixtures/indexed/");
     page.evaluate(
@@ -184,7 +185,7 @@ class SearchIT {
           window.fetch = async () => new Response(JSON.stringify(pages));
         }
         """);
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     query.fill("needle");
     var links = dialog.getByRole(AriaRole.LINK);
@@ -196,6 +197,8 @@ class SearchIT {
   }
 
   @BrowserTest
+  @DisplayName(
+      "an index that arrives late returns focus to the query when it replaces the focused link")
   void delayedResultsKeepKeyboardFocus(Session session) {
     var page = session.open("/fixtures/indexed/");
     page.evaluate(
@@ -206,7 +209,7 @@ class SearchIT {
           });
         }
         """);
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     query.fill("fall");
     query.press("ArrowDown");
@@ -218,15 +221,85 @@ class SearchIT {
     assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName("Fallback");
   }
 
-  /// Opens the page's search palette from its button.
-  static Locator openSearch(Session session) {
-    session.button("Search").click();
-    var dialog = session.page().getByRole(AriaRole.DIALOG);
-    assertThat(dialog).isVisible();
-    return dialog;
+  @BrowserTest
+  @DisplayName("the shortcut does nothing while a dialog covers the page")
+  void shortcutWaitsForTheOpenDialog(Session session) {
+    var page = session.open("/overlays/");
+    session.button("Open modal").click();
+    assertThat(session.dialog("Publish release?")).isVisible();
+
+    page.keyboard().press("Control+K");
+    assertThat(page.getByRole(AriaRole.DIALOG)).hasCount(1);
+    assertThat(session.dialog("Publish release?")).isVisible();
+
+    page.keyboard().press("Escape");
+    page.keyboard().press("Control+K");
+    assertThat(page.getByRole(AriaRole.SEARCHBOX)).isFocused();
   }
 
   private static Locator result(Locator dialog, String title) {
     return dialog.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(title));
+  }
+
+  @BrowserTest
+  @DisplayName(
+      "an index that fails to load is requested once each time search opens, until it loads")
+  void failedIndexIsRequestedOncePerOpening(Session session) {
+    var page = session.open("/fixtures/indexed/");
+    page.evaluate(
+        """
+        () => {
+          const load = window.fetch;
+          const failures = [
+            () => { throw new TypeError("offline"); },
+            () => new Response("Not found", {status: 404}),
+            () => new Response("<!doctype html>"),
+          ];
+          window.requests = 0;
+          window.fetch = async (...request) => (failures[window.requests++] ?? load)(...request);
+        }
+        """);
+    for (var opening = 1; opening <= 3; opening++) {
+      var dialog = session.openSearch();
+      var query = dialog.getByRole(AriaRole.SEARCHBOX);
+      for (var text : List.of("f", "fa", "fallback")) {
+        query.fill(text);
+        assertThat(query).not().hasAttribute("aria-busy", "true");
+        assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName("Fallback");
+      }
+      assertThat(page.evaluate("window.requests")).isEqualTo(opening);
+      query.press("Escape");
+      assertThat(dialog).isHidden();
+    }
+    var dialog = session.openSearch();
+    dialog.getByRole(AriaRole.SEARCHBOX).fill("installation");
+    assertThat(dialog.getByRole(AriaRole.LINK)).hasCount(2);
+  }
+
+  @BrowserTest
+  @DisplayName("typing as soon as search opens does not repeat a failed request")
+  void typingAtOnceRequestsTheIndexOnce(Session session) {
+    var page = session.open("/fixtures/indexed/");
+    var requests =
+        page.evaluate(
+            """
+            async () => {
+              let requests = 0;
+              window.fetch = async () => {
+                requests++;
+                throw new TypeError("offline");
+              };
+              const dialog = document.querySelector("dialog[data-search-index]");
+              const opened = new Promise(done => dialog.addEventListener("toggle", done));
+              dialog.showModal();
+              const query = dialog.querySelector("input");
+              query.value = "fallback";
+              query.dispatchEvent(new Event("input", {bubbles: true}));
+              await opened;
+              await new Promise(done => setTimeout(done));
+              return requests;
+            }
+            """);
+    assertThat(requests).isEqualTo(1);
   }
 }

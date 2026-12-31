@@ -1,11 +1,11 @@
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PREVIOUS = "--tessera-carousel-prev";
+const NEXT = "--tessera-carousel-next";
 
 const wire = (track) => {
-  const id = track.id;
-  if (!id) return;
-  const escaped = CSS.escape(id);
-  const prev = [...document.querySelectorAll(`button[commandfor="${escaped}"][command="--tessera-carousel-prev"]`)];
-  const next = [...document.querySelectorAll(`button[commandfor="${escaped}"][command="--tessera-carousel-next"]`)];
+  const buttons = (command) =>
+    document.querySelectorAll(`button[commandfor="${CSS.escape(track.id)}"][command="${command}"]`);
+  const prev = buttons(PREVIOUS);
+  const next = buttons(NEXT);
   const step = () => {
     const first = track.querySelector(":scope > .carousel-item");
     if (!first) return track.clientWidth * 0.8;
@@ -19,13 +19,12 @@ const wire = (track) => {
     for (const b of next) b.disabled = offset >= max - 1;
   };
   track.addEventListener("command", (event) => {
-    const dir = getComputedStyle(track).direction === "rtl" ? -1 : 1;
-    const behavior = reduced() ? "auto" : "smooth";
-    if (event.command === "--tessera-carousel-prev") {
-      track.scrollBy({ left: -step() * dir, behavior });
-    } else if (event.command === "--tessera-carousel-next") {
-      track.scrollBy({ left: step() * dir, behavior });
-    }
+    if (event.command !== PREVIOUS && event.command !== NEXT) return;
+    // The left edge is where a left-to-right track starts and a right-to-left one ends.
+    const rtl = getComputedStyle(track).direction === "rtl";
+    const left = (event.command === PREVIOUS) !== rtl;
+    // The track's own scroll-behavior decides whether this is smooth.
+    track.scrollBy({ left: left ? -step() : step() });
   });
   track.addEventListener("scroll", sync, { passive: true });
   new ResizeObserver(sync).observe(track);

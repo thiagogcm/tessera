@@ -11,7 +11,6 @@ import static dev.nthings.tessera.internal.live.LiveDom.page;
 import static dev.nthings.tessera.internal.live.LiveDom.semantics;
 import static dev.nthings.tessera.support.Snapshots.render;
 import static dev.nthings.tessera.support.Snapshots.styleRules;
-import static dev.nthings.tessera.support.Snapshots.tags;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.tessera.compiler.Compiler;
@@ -207,11 +206,12 @@ class BackendParityTest {
 
     assertThat(page.select("aside svg > *")).isNotEmpty();
     var svg =
-        tags(snapshot.roots())
+        snapshot.roots().stream()
+            .flatMap(LinkedNode::tags)
             .filter(tag -> tag.tag().tagName().equals("svg"))
             .findFirst()
             .orElseThrow();
-    assertThat(tags(List.of(svg)))
+    assertThat(svg.tags())
         .allSatisfy(tag -> assertThat(tag.tag().namespace()).isEqualTo(TagName.Namespace.SVG));
     assertThat(semantics(dom(snapshot))).isEqualTo(semantics(page));
   }

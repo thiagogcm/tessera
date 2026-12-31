@@ -1,11 +1,17 @@
 package dev.nthings.tessera.cli;
 
-import dev.nthings.tessera.cli.reply.Packaged;
-import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.catalog.Catalog;
+import dev.nthings.tessera.cli.catalog.Example;
+import dev.nthings.tessera.cli.catalog.ExampleCheck;
+import dev.nthings.tessera.cli.catalog.Investigation;
+import dev.nthings.tessera.cli.catalog.Lookup;
+import dev.nthings.tessera.cli.catalog.Rules;
+import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Reply;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import javax.tools.ToolProvider;
 import org.aesh.command.AeshCommandRuntimeBuilder;
@@ -20,6 +26,7 @@ import org.aesh.command.parser.CommandLineParserException;
 import org.aesh.command.validator.CommandValidatorException;
 import org.aesh.command.validator.OptionValidatorException;
 import org.aesh.util.completer.ShellCompletionGenerator.ShellType;
+import org.jspecify.annotations.Nullable;
 
 @CommandDefinition(
     name = "tessera",
@@ -172,16 +179,11 @@ public final class Tessera extends Action {
   @CommandDefinition(name = "completion", description = "Print a static shell completion script")
   public static final class Completion extends Action {
     @Argument(required = true, description = "bash, zsh, fish or pwsh")
-    private String shell = "";
+    private @Nullable ShellType shell;
 
     @Override
     Reply run(CommandInvocation invocation) {
-      try {
-        var type = ShellType.valueOf(shell.toUpperCase(Locale.ROOT));
-        return Reply.text(Reference.completion(type));
-      } catch (IllegalArgumentException e) {
-        return Reply.usage("Choose bash, zsh, fish or pwsh.");
-      }
+      return Reply.text(Reference.completion(Objects.requireNonNull(shell)));
     }
   }
 
@@ -200,7 +202,7 @@ public final class Tessera extends Action {
 
     @Override
     Reply run(CommandInvocation invocation) {
-      return Lookup.find(query.strip(), offset);
+      return Reference.task(query).orElseGet(() -> Lookup.find(query.strip(), offset));
     }
   }
 

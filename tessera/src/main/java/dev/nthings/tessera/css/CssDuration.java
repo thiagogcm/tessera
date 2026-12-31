@@ -8,10 +8,7 @@ public sealed interface CssDuration extends CssValue permits CssText, DesignToke
 
   /// `<millis>ms`, such as `150ms`. Throws IllegalArgumentException if `millis` is negative.
   static CssDuration ms(double millis) {
-    if (!(millis >= 0)) {
-      throw new IllegalArgumentException("Duration cannot be negative: " + millis);
-    }
-    return CssText.of(millis, "ms");
+    return CssText.nonNegative("Duration", millis, "ms");
   }
 
   /// Converts a non-negative [Duration] into CSS milliseconds. Throws IllegalArgumentException if

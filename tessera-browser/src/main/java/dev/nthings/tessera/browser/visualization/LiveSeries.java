@@ -63,7 +63,9 @@ public final class LiveSeries<T> {
   public LiveContent watch(String key, ElementRef panel, Duration period, BooleanSupplier hold) {
     return view.following()
         ? Live.effect(
-            key, owner -> owner.pollVisible(panel, period, () -> !hold.getAsBoolean() && refresh()))
+            key,
+            owner ->
+                owner.element(panel).pollVisible(period, () -> !hold.getAsBoolean() && refresh()))
         : Live.fragment();
   }
 }

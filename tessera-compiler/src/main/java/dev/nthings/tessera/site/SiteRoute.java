@@ -30,6 +30,9 @@ public final class SiteRoute {
       SearchMetadata search) {
     this.address = address;
     this.path = OutputPath.of(address.routePath());
+    if (path.isDirectory() && !path.value().equals("/")) {
+      throw new IllegalArgumentException("Route path has an empty segment: " + path);
+    }
     this.document = Objects.requireNonNull(document);
     this.navigation = Objects.requireNonNull(navigation);
     this.search = Objects.requireNonNull(search);

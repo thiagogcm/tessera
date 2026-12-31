@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
-import dev.nthings.tessera.browser.example.PublishedWeb;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -72,9 +71,7 @@ class WorkerMessagingIT {
   @BothEngines
   @DisplayName("a standalone Web Image calculates from a local file without network access")
   void calculatesOffline(Session session, @TempDir Path root) throws IOException {
-    var inline =
-        PublishedWeb.embeddedSampler(
-            session.fixture().build(), Boolean.getBoolean("tessera.sources"));
+    var inline = session.fixture().embeddedSampler();
     var file = Files.writeString(root.resolve("sample.html"), inline.html());
     var page = session.page();
     var requests = new ArrayList<String>();

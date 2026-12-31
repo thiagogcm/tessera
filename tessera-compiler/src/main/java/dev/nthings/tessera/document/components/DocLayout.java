@@ -17,6 +17,8 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.components.LongForm;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -26,18 +28,23 @@ import org.jspecify.annotations.Nullable;
 
 /// Two-column documentation layout: sections on the left and, on the right, a sticky
 /// [TableOfContents] listing every heading on the page. In a container narrower than 48rem, the
-/// table of contents stacks above the sections. The table of contents is collected from the
-/// document, so the layout is document content. Create one with [#of(DocumentContent...)] and add
-/// more sections as children; they keep their page-level ids, so links to them do not depend on the
-/// layout.
+/// table of contents stacks above the sections. Text placed without a section, such as a Markdown
+/// body, is spaced as in [dev.nthings.tessera.components.Prose].
+///
+/// The table of contents is collected from the document, so the layout is document content. Create
+/// one with [#of(DocumentContent...)] and add more sections as children; they keep their page-level
+/// ids, so links to them do not depend on the layout.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `doc-layout-<n>`.
 public final class DocLayout extends BuiltinDocumentComponent implements FluentBuilder<DocLayout> {
 
   private static final Container LAYOUT = Container.unnamed(Container.Type.INLINE_SIZE);
 
+  /// The column that holds the sections.
+  private static final String COLUMN = ":scope > .doc-grid > .doc-prose-col";
+
   private @Nullable String id;
-  private final List<DocumentContent> sections = new ArrayList<>();
+  private final List<DocumentTree> sections = new ArrayList<>();
   private TableOfContents outline = TableOfContents.of("On this page");
 
   private DocLayout() {}
@@ -60,7 +67,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   /// Adds `section` after the existing sections.
   public DocLayout child(DocumentContent section) {
-    sections.add(section);
+    sections.add(DocumentTree.of(section));
     return this;
   }
 
@@ -71,7 +78,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   /// Adds each section in iteration order.
   public DocLayout children(Collection<? extends DocumentContent> sections) {
-    this.sections.addAll(sections);
+    sections.forEach(this::child);
     return this;
   }
 
@@ -94,7 +101,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
   }
 
   private record LayoutScope(
-      @Nullable String scopeId, List<DocumentContent> sections, TableOfContents outline)
+      @Nullable String scopeId, List<DocumentTree> sections, TableOfContents outline)
       implements DocumentScope {
 
     @Override
@@ -118,24 +125,12 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
                       .rounded(Tokens.RADIUS_LG)
                       .p(Tokens.SPACE_3))
           .select(
-              ":scope > .doc-grid > .doc-prose-col",
+              COLUMN,
               s ->
-                  s.gridRow(GridPlacement.at(2))
-                      .flex()
-                      .flexCol()
-                      .gap(Tokens.SPACE_10)
-                      .inlineSize(CssLength.pct(100))
-                      .minInlineSize(CssLength.px(0))
-                      .maxInlineSize(CssLength.ch(75))
-                      .textColor(Tokens.TEXT_PRIMARY)
-                      .lineHeight(1.75))
-          .select(
-              ":scope .doc-prose-col p:not([class])",
-              s ->
-                  s.mb(CssLength.rem(1.125))
-                      .fontSize(Tokens.FONT_SIZE_MD)
-                      .textColor(Tokens.TEXT_PRIMARY)
-                      .lineHeight(1.75))
+                  s.styles(LongForm.COLUMN)
+                      .gridRow(GridPlacement.at(2))
+                      .minInlineSize(CssLength.px(0)))
+          .styles(column -> LongForm.flow(COLUMN, column::select))
           .on(
               LAYOUT.atLeast(CssLength.rem(48)),
               c ->
@@ -146,7 +141,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
                                   .itemsStart()
                                   .gap(Tokens.SPACE_10))
                       .select(
-                          ":scope > .doc-grid > .doc-prose-col",
+                          COLUMN,
                           s -> s.gridColumn(GridPlacement.at(1)).gridRow(GridPlacement.at(1)))
                       .select(
                           ":scope > .doc-grid > aside",

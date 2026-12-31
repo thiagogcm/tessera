@@ -38,6 +38,9 @@ public final class Container {
     INLINE_END
   }
 
+  /// `@container not (...)` is a negated query, not one of a container named `not`.
+  private static final Set<String> QUERY_OPERATORS = Set.of("and", "or", "not");
+
   private final @Nullable String name;
   private final Set<Type> types;
 
@@ -47,15 +50,15 @@ public final class Container {
       throw new IllegalArgumentException("A container is SIZE or INLINE_SIZE, not both");
     }
     if (name != null) {
-      CssIdent.requirePlain(name);
+      CssIdent.requirePlain(name, QUERY_OPERATORS);
     }
     this.name = name;
     this.types = all;
   }
 
   /// A container named `name`, of the given types. Throws IllegalArgumentException if `name` is not
-  /// a CSS identifier, starts with `--`, or is `none`, `default` or a CSS-wide keyword, and if both
-  /// `SIZE` and `INLINE_SIZE` are given.
+  /// a CSS identifier, starts with `--`, or is `and`, `or`, `not`, `none`, `default` or a CSS-wide
+  /// keyword, and if both `SIZE` and `INLINE_SIZE` are given.
   public static Container named(String name, Type first, Type... rest) {
     return new Container(name, first, rest);
   }

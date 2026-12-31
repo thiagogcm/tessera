@@ -27,23 +27,15 @@ class DataIT {
     var slowest = table.locator("tbody tr:last-child td:nth-child(3)");
     assertThat(slowest.innerText()).isEqualTo("11.9 ms");
     assertThat(slowest).hasCSS("font-weight", "700");
-    assertThat(
-            table.getByRole(
-                AriaRole.COLUMNHEADER, new Locator.GetByRoleOptions().setName("Region")))
-        .isVisible();
+    assertThat(Session.role(table, AriaRole.COLUMNHEADER, "Region")).isVisible();
     assertThat(gateway.innerText()).doesNotContain("Region");
 
     session.width(360);
 
-    assertThat(
-            table.getByRole(
-                AriaRole.COLUMNHEADER, new Locator.GetByRoleOptions().setName("Region")))
-        .isHidden();
+    assertThat(Session.role(table, AriaRole.COLUMNHEADER, "Region")).isHidden();
     assertThat(gateway.innerText())
         .containsSubsequence("Region", "us-east-1", "P99 latency", "3.4 ms");
-    assertThat(
-            table.getByRole(AriaRole.ROWHEADER, new Locator.GetByRoleOptions().setName("gateway")))
-        .isVisible();
+    assertThat(Session.role(table, AriaRole.ROWHEADER, "gateway")).isVisible();
     assertThat(gateway.getByRole(AriaRole.CELL)).hasCount(4);
     assertThat(session.fitsViewport()).isTrue();
   }
@@ -80,10 +72,7 @@ class DataIT {
   void groupedTableScrollsFromKeyboard(Session session) {
     var page = session.width(360).open("/data/");
     var region = session.role(AriaRole.REGION, "Quarterly infrastructure spend");
-    assertThat(
-            region.getByRole(
-                AriaRole.COLUMNHEADER, new Locator.GetByRoleOptions().setName("Second quarter")))
-        .isAttached();
+    assertThat(Session.role(region, AriaRole.COLUMNHEADER, "Second quarter")).isAttached();
 
     region.scrollIntoViewIfNeeded();
     region.focus();
@@ -149,7 +138,7 @@ class DataIT {
     assertThat(name).hasAccessibleDescription("Cards in columns that fit the page");
     name.hover();
     assertThat(tooltip).isVisible();
-    NavigationIT.assertNextTo(tooltip, name);
+    Session.assertNextTo(tooltip, name);
     page.mouse().move(0, 0);
     assertThat(tooltip).isHidden();
 
@@ -174,17 +163,18 @@ class DataIT {
           }
         }})
         """);
-    var wrap = page.locator(".code-header button[data-code-wrap]");
+    // The first listing has its controls in its header, the second in a toolbar of its own.
+    var wrap = session.button("Wrap").first();
     wrap.focus();
     page.keyboard().press("Space");
     assertThat(wrap).hasAttribute("aria-pressed", "true");
     assertThat(codeBlock(page).locator(".code-line").first()).hasCSS("white-space", "pre-wrap");
-    assertThat(page.locator("button[data-code-wrap]").last()).hasAttribute("aria-pressed", "false");
+    assertThat(session.button("Wrap").last()).hasAttribute("aria-pressed", "false");
     page.keyboard().press("Space");
     assertThat(codeBlock(page).locator(".code-line").first()).hasCSS("white-space", "pre");
 
     var toolbar = page.locator(".code-block-wrapper > .code-toolbar");
-    var copy = toolbar.locator("button[data-tessera-copy]");
+    var copy = Session.role(toolbar, AriaRole.BUTTON, "Copy");
     copy.focus();
     page.keyboard().press("Enter");
     assertThat(toolbar.locator("[aria-live]")).hasText("Copied");

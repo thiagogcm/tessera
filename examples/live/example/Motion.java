@@ -1,11 +1,11 @@
 package example;
 
-import dev.nthings.tessera.browser.AnimationEvent;
+import dev.nthings.tessera.browser.event.AnimationEvent;
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Events;
+import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.TransitionEvent;
+import dev.nthings.tessera.browser.event.TransitionEvent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Animatable;
@@ -38,8 +38,8 @@ public class Motion {
   private void settle(BrowserRoot root) {
     if (!playing) return;
     var services = root.services();
-    if (motionSafe && (services.animating(badge, Keyframes.SCALE_IN)
-        || services.transitioning(badge, Animatable.TRANSLATE))) return;
+    if (motionSafe && (services.element(badge).animating(Keyframes.SCALE_IN)
+        || services.element(badge).transitioning(Animatable.TRANSLATE))) return;
     playing = false;
     rewards++;
     root.invalidate();

@@ -358,7 +358,7 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     if (horizontal.toCss().equals("auto") || vertical.toCss().equals("auto")) {
       throw new IllegalArgumentException("Object position needs two lengths or percentages");
     }
-    return put(this, CssProperty.OBJECT_POSITION, horizontal.toCss() + " " + vertical.toCss());
+    return put(this, CssProperty.OBJECT_POSITION, CssText.spaced(horizontal, vertical));
   }
 
   /// Makes this element `container`: sets the `container` shorthand to its name, if any, and its

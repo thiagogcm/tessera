@@ -1,38 +1,41 @@
 package dev.nthings.tessera.cli;
 
 import com.google.gson.Gson;
-import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.process.Installation;
+import dev.nthings.tessera.cli.process.ProjectRun;
+import dev.nthings.tessera.cli.process.Scratch;
+import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.File;
 import java.io.IOException;
-import java.net.URISyntaxException;
-import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.Argument;
 import org.aesh.command.option.Option;
+import org.jspecify.annotations.Nullable;
 
 @CommandDefinition(
     name = "browsers",
     description = "Manage the optional Playwright browsers",
     groupCommands = Browsers.Install.class)
 public final class Browsers extends Action {
-  static final List<String> ENGINES = List.of("chromium", "firefox");
+  enum Engine {
+    CHROMIUM,
+    FIREFOX;
 
-  static Reply unavailable() {
-    return Reply.fail(
-        4,
-        "browser.tools",
-        "Extract the matching tessera-browsers archive into browser/ next to bin/.",
-        List.of(Reply.command("version")));
+    String id() {
+      return name().toLowerCase(Locale.ROOT);
+    }
   }
 
   @CommandDefinition(name = "install", description = "Download the matching browsers explicitly")
   @Reference.Effects({"download-browser", "install-os-packages-with-flag"})
   public static final class Install extends Action {
-    @Argument(description = "chromium or firefox. Defaults to both")
-    private String engine = "";
+    @Argument(description = "Browser to install. Defaults to both")
+    private @Nullable Engine engine;
 
     @Option(
         name = "with-deps",
@@ -42,39 +45,34 @@ public final class Browsers extends Action {
 
     @Override
     Reply run(CommandInvocation invocation) throws InterruptedException {
-      if (!engine.isEmpty() && !ENGINES.contains(engine)) {
-        return Reply.usage("Choose chromium or firefox.");
+      if (!Installation.browserTools()) {
+        return ProjectRun.withoutBrowserTools();
       }
-      try {
-        var tools = Catalog.libraries().resolveSibling("browser");
-        if (!Files.isDirectory(tools)) {
-          return unavailable();
-        }
-        var path = Catalog.library(Gson.class) + File.pathSeparator + ChildProcess.jarsIn(tools);
-        var args =
-            new ArrayList<>(
-                List.of(
-                    ChildProcess.javaTool("java"),
-                    "-cp",
-                    path,
-                    "com.microsoft.playwright.CLI",
-                    "install"));
-        if (deps) {
-          args.add("--with-deps");
-        }
-        var engines = engine.isEmpty() ? ENGINES : List.of(engine);
-        args.addAll(engines);
-        var log = Files.createTempFile("tessera-browsers-", ".log");
-        try {
-          var failure = ChildProcess.run(args, tools, log, 900);
-          if (!failure.isEmpty()) {
-            return Reply.fail(4, "browser.install", failure, List.of());
-          }
-          return Reply.ok(engines, "Installed " + String.join(" and ", engines));
-        } finally {
-          Files.deleteIfExists(log);
-        }
-      } catch (IOException | URISyntaxException failure) {
+      var args =
+          new ArrayList<>(
+              List.of(
+                  Scratch.javaTool("java"),
+                  "-cp",
+                  Installation.library(Gson.class)
+                      + File.pathSeparator
+                      + Installation.jars("browser"),
+                  "com.microsoft.playwright.CLI",
+                  "install"));
+      if (deps) {
+        args.add("--with-deps");
+      }
+      var engines =
+          Arrays.stream(Engine.values())
+              .filter(choice -> engine == null || choice == engine)
+              .map(Engine::id)
+              .toList();
+      args.addAll(engines);
+      try (var work = Scratch.create("tessera-browsers-")) {
+        var failure = work.run(args, work.folder(), 900);
+        return failure.isEmpty()
+            ? Reply.ok(engines, "Installed " + String.join(" and ", engines))
+            : Reply.fail(4, "browser.install", failure, List.of());
+      } catch (IOException failure) {
         return Reply.fail(4, "browser.install", failure.toString(), List.of());
       }
     }

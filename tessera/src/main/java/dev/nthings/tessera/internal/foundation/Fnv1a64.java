@@ -43,6 +43,11 @@ public final class Fnv1a64 {
 
   /// Compiler-facing: the unsigned base-36 form of `hash`, used in generated class names.
   public static String toBase36Hash(long hash) {
-    return Long.toUnsignedString(hash, 36);
+    if (hash >= 0) {
+      return Long.toString(hash, 36);
+    }
+    // The JDK goes through BigInteger for the upper half of the unsigned range.
+    return Long.toString(Long.divideUnsigned(hash, 36), 36)
+        + Character.forDigit((int) Long.remainderUnsigned(hash, 36), 36);
   }
 }

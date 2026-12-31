@@ -20,7 +20,7 @@ public sealed interface Border extends CssValue permits CssText {
 
   /// `<width> <style> <color>`.
   static Border of(CssLength width, LineStyle style, CssColor color) {
-    return new CssText(width.toCss() + " " + style.toCss() + " " + color.toCss());
+    return CssText.spaced(width, style, color);
   }
 
   /// `<width> solid <color>`.

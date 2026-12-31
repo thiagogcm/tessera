@@ -1,13 +1,13 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Events;
-import dev.nthings.tessera.browser.KeyboardEvent;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveComponent;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.event.Events;
+import dev.nthings.tessera.browser.event.KeyboardEvent;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Field;
@@ -103,12 +103,9 @@ public final class KeyedListDemo {
     }
 
     void choose(String key) {
-      root.update(
-              () -> {
-                choices++;
-                lastChoice = key + "@" + version;
-              })
-          .run();
+      choices++;
+      lastChoice = key + "@" + version;
+      root.invalidate();
     }
 
     void keydown(String key, KeyboardEvent event) {
@@ -124,7 +121,8 @@ public final class KeyedListDemo {
       var to = from + step;
       if (step != 0 && to >= 0 && to < keys.size()) {
         event.preventDefault();
-        root.update(() -> Collections.swap(keys, from, to)).run();
+        Collections.swap(keys, from, to);
+        root.invalidate();
       }
     }
   }

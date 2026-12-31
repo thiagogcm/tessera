@@ -8,10 +8,12 @@ import dev.nthings.tessera.css.StyleBlock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.SequencedSet;
+import java.util.Set;
+import java.util.TreeSet;
 import org.jspecify.annotations.Nullable;
 
 /// A rectangular table described by OTSL cells and continuation slots. Each row has one entry per
@@ -109,6 +111,10 @@ public final class TableGrid {
   }
 
   record Group(SectionKind kind, List<ResolvedRow> rows) {}
+
+  /// Names each anchor of a grid apart, since no two start in one slot.
+  private static final Comparator<Anchor> READING_ORDER =
+      Comparator.comparingInt(Anchor::row).thenComparingInt(Anchor::column);
 
   private final int columns;
 
@@ -244,29 +250,38 @@ public final class TableGrid {
     return groups;
   }
 
-  List<Anchor> cells() {
-    return cells;
+  /// The cells that start in the first row, which holds the column headers of a flat grid.
+  List<Anchor> firstRow() {
+    return groups.getFirst().rows().getFirst().cells();
   }
 
   /// Headers associated with `target`, in reading order. Column headers label overlapping columns
   /// below them, row headers label overlapping rows to their right, and section headers label their
   /// body group. Column headers in a head group apply to subsequent groups.
-  List<Anchor> headers(Anchor target) {
-    var candidates = new HashSet<Anchor>();
+  SequencedSet<Anchor> headers(Anchor target) {
+    var found = new TreeSet<>(READING_ORDER);
     for (var c = target.column(); c < target.column() + target.columnSpan(); c++) {
-      candidates.addAll(columnHeaders.getOrDefault(new ColumnKey(target.group(), c), List.of()));
+      addLabels(target, columnHeaders.get(new ColumnKey(target.group(), c)), found);
       if (target.group() > 0 && groups.getFirst().kind() == SectionKind.HEAD) {
-        candidates.addAll(columnHeaders.getOrDefault(new ColumnKey(0, c), List.of()));
+        addLabels(target, columnHeaders.get(new ColumnKey(0, c)), found);
       }
     }
     for (var r = target.row(); r < target.row() + target.rowSpan(); r++) {
-      candidates.addAll(rowHeaders.getOrDefault(r, List.of()));
+      addLabels(target, rowHeaders.get(r), found);
     }
-    candidates.addAll(sectionHeaders.getOrDefault(target.group(), List.of()));
-    return candidates.stream()
-        .filter(header -> header != target && labels(header, target))
-        .sorted(Comparator.comparingInt(Anchor::row).thenComparingInt(Anchor::column))
-        .toList();
+    addLabels(target, sectionHeaders.get(target.group()), found);
+    return found;
+  }
+
+  private static void addLabels(
+      Anchor target, @Nullable List<Anchor> candidates, Set<Anchor> found) {
+    if (candidates != null) {
+      for (var header : candidates) {
+        if (header != target && labels(header, target)) {
+          found.add(header);
+        }
+      }
+    }
   }
 
   private record ColumnKey(int group, int column) {}
@@ -289,107 +304,63 @@ public final class TableGrid {
     if (groups.getFirst().kind() != SectionKind.HEAD || groups.getFirst().rows().size() != 1) {
       return false;
     }
-    var headers = groups.getFirst().rows().getFirst().cells();
     return cells.stream().allMatch(c -> c.rowSpan() == 1 && c.columnSpan() == 1)
-        && headers.stream().allMatch(c -> c.cell().kind() == Kind.COLUMN_HEADER)
+        && firstRow().stream().allMatch(c -> c.cell().kind() == Kind.COLUMN_HEADER)
         && groups.stream().skip(1).allMatch(g -> g.kind() == SectionKind.BODY)
         && cells.stream()
             .filter(c -> c.group() > 0)
             .allMatch(c -> c.cell().kind() == Kind.DATA || c.cell().kind() == Kind.ROW_HEADER);
   }
 
+  /// Finds the span of each cell from the merges that continue it: the run of [Merge#LEFT] to its
+  /// right, the run of [Merge#UP] below it, and [Merge#BOTH] in every slot between them.
   private static Group resolve(Section section, int columns, int offset, int group) {
-    var owners = new int[section.rows().size()][columns];
-    var cells = new ArrayList<Extent>();
-    for (var r = 0; r < owners.length; r++) {
-      var entries = section.rows().get(r).entries();
-      if (entries.size() != columns) {
+    var rows = section.rows();
+    for (var r = 0; r < rows.size(); r++) {
+      if (rows.get(r).entries().size() != columns) {
         throw new IllegalArgumentException(
             "Table row " + (offset + r) + " must have " + columns + " slots");
       }
+    }
+    var covered = new boolean[rows.size()][columns];
+    var resolved = new ArrayList<ResolvedRow>(rows.size());
+    for (var r = 0; r < rows.size(); r++) {
+      var anchors = new ArrayList<Anchor>();
       for (var c = 0; c < columns; c++) {
-        switch (entries.get(c)) {
+        switch (rows.get(r).entries().get(c)) {
           case Cell cell -> {
             if (cell.kind() == Kind.SECTION_HEADER && section.kind() != SectionKind.BODY) {
               throw new IllegalArgumentException("Section headers belong in body groups");
             }
-            owners[r][c] = cells.size();
-            cells.add(new Extent(cell, r, c));
+            var width = 1;
+            while (c + width < columns && rows.get(r).entries().get(c + width) == Merge.LEFT) {
+              width++;
+            }
+            var height = 1;
+            while (r + height < rows.size() && rows.get(r + height).entries().get(c) == Merge.UP) {
+              height++;
+            }
+            for (var y = r; y < r + height; y++) {
+              for (var x = c; x < c + width; x++) {
+                if (y > r && x > c && rows.get(y).entries().get(x) != Merge.BOTH) {
+                  throw new IllegalArgumentException(
+                      "Nonrectangular table cell at row " + (offset + r) + ", column " + c);
+                }
+                covered[y][x] = true;
+              }
+            }
+            anchors.add(new Anchor(cell, offset + r, c, height, width, group));
           }
           case Merge merge -> {
-            var owner = mergeOwner(merge, owners, cells, r, c, offset);
-            var extent = cells.get(owner);
-            owners[r][c] = owner;
-            extent.lastRow = Math.max(extent.lastRow, r);
-            extent.lastColumn = Math.max(extent.lastColumn, c);
+            if (!covered[r][c]) {
+              throw new IllegalArgumentException(
+                  "Invalid " + merge + " merge at row " + (offset + r) + ", column " + c);
+            }
           }
         }
       }
-    }
-    var rows = new ArrayList<List<Anchor>>();
-    for (var r = 0; r < owners.length; r++) {
-      rows.add(new ArrayList<>());
-    }
-    for (var i = 0; i < cells.size(); i++) {
-      var extent = cells.get(i);
-      for (var r = extent.row; r <= extent.lastRow; r++) {
-        for (var c = extent.column; c <= extent.lastColumn; c++) {
-          if (owners[r][c] != i) {
-            throw new IllegalArgumentException(
-                "Nonrectangular table cell at row "
-                    + (offset + extent.row)
-                    + ", column "
-                    + extent.column);
-          }
-        }
-      }
-      rows.get(extent.row)
-          .add(
-              new Anchor(
-                  extent.cell,
-                  offset + extent.row,
-                  extent.column,
-                  extent.lastRow - extent.row + 1,
-                  extent.lastColumn - extent.column + 1,
-                  group));
-    }
-    var resolved = new ArrayList<ResolvedRow>(rows.size());
-    for (var i = 0; i < rows.size(); i++) {
-      resolved.add(new ResolvedRow(section.rows().get(i).key(), rows.get(i)));
+      resolved.add(new ResolvedRow(rows.get(r).key(), anchors));
     }
     return new Group(section.kind(), List.copyOf(resolved));
-  }
-
-  private static int mergeOwner(
-      Merge merge, int[][] owners, List<Extent> cells, int r, int c, int offset) {
-    var left = c == 0 ? -1 : owners[r][c - 1];
-    var up = r == 0 ? -1 : owners[r - 1][c];
-    var valid =
-        switch (merge) {
-          case LEFT -> left >= 0 && cells.get(left).row == r;
-          case UP -> up >= 0 && cells.get(up).column == c;
-          case BOTH -> left >= 0 && left == up;
-        };
-    if (!valid) {
-      throw new IllegalArgumentException(
-          "Invalid " + merge + " merge at row " + (offset + r) + ", column " + c);
-    }
-    return merge == Merge.UP ? up : left;
-  }
-
-  private static final class Extent {
-    final Cell cell;
-    final int row;
-    final int column;
-    int lastRow;
-    int lastColumn;
-
-    Extent(Cell cell, int row, int column) {
-      this.cell = cell;
-      this.row = row;
-      this.column = column;
-      lastRow = row;
-      lastColumn = column;
-    }
   }
 }

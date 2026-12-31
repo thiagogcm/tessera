@@ -7,29 +7,19 @@ import static dev.nthings.tessera.css.StyleTarget.put;
 /// @param <SELF> concrete element or style builder type
 interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF> {
 
-  /// Sets `transition-property`, `transition-duration`, and `transition-timing-function` from
-  /// `transition`, plus `transition-behavior: allow-discrete` when it allows discrete transitions.
-  /// A motion-safe transition ([Transition#whenMotionSafe()], [Transition#spring(Spring,
-  /// Animatable...)]) is written under [Media#MOTION_SAFE], where it overrides a plain transition
-  /// on the same style; keep the visible end state outside it.
-  default SELF transition(Transition transition) {
-    return transition(transition, new Transition[0]);
-  }
-
-  /// Applies separate timings to distinct properties. Plain transitions remain active with reduced
-  /// motion. Throws IllegalArgumentException if a property occurs twice in the list.
+  /// Sets every `transition` longhand. Pass several transitions to give distinct properties their
+  /// own timing. A motion-safe transition ([Transition#whenMotionSafe()],
+  /// [Transition#spring(Spring, Animatable...)]) is written under [Media#MOTION_SAFE], where it
+  /// overrides a plain transition on the same style; keep the visible end state outside it. Plain
+  /// transitions remain active with reduced motion. Throws IllegalArgumentException if a property
+  /// occurs twice in the list.
   default SELF transition(Transition transition, Transition... others) {
     return styles(style -> Transition.writeTo(style, transition, others));
   }
 
-  /// Plays `animation`, under `prefers-reduced-motion: no-preference` only, and registers its
-  /// keyframes in the stylesheet. A later animation on the same style replaces it.
-  default SELF animation(Animation animation) {
-    return animation(animation, new Animation[0]);
-  }
-
-  /// Plays the animations together under [Media#MOTION_SAFE], replacing any previous list. When
-  /// several animate the same property, the last active animation wins.
+  /// Plays the animations together under [Media#MOTION_SAFE] and registers their keyframes in the
+  /// stylesheet, replacing any animations set earlier on the same style. When several animate the
+  /// same property, the last active animation wins.
   default SELF animation(Animation animation, Animation... others) {
     return styles(style -> Animation.writeTo(style, animation, others));
   }
@@ -46,7 +36,7 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
 
   /// `transform-origin` using horizontal and vertical lengths or percentages.
   default SELF transformOrigin(CssLength x, CssLength y) {
-    return put(this, CssProperty.TRANSFORM_ORIGIN, x.toCss() + " " + y.toCss());
+    return put(this, CssProperty.TRANSFORM_ORIGIN, CssText.spaced(x, y));
   }
 
   /// Uses the independent `translate` property, not `transform`.

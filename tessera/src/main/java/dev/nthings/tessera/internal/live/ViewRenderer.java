@@ -3,14 +3,14 @@ package dev.nthings.tessera.internal.live;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Declarations;
-import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
+import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
 import dev.nthings.tessera.internal.diagnostic.WebImageCapture;
-import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.ExpansionContext;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.Placement;
@@ -41,17 +41,15 @@ public final class ViewRenderer {
   /// Renders into a linked snapshot with embedded CSS. `previous` is the [ViewSnapshot#styles()] of
   /// the root's previous render, or an empty stylesheet, so rules that render already serialized
   /// are not serialized again. Generated and scoped DOM ids are prefixed with `scope`, so roots on
-  /// one page keep distinct ids. `themeCheck` returns the contrast failures of a theme that an
-  /// element or scope sets. Authoring errors are reported together in a [ViewException].
+  /// one page keep distinct ids. Authoring errors are reported together in a [ViewException].
   public static <C extends ViewContext, M> ViewSnapshot<M> render(
       Function<C, Placement<C, M>> content,
       String scope,
       StyleSheet previous,
       Function<ViewContext, C> liveContext,
-      HostValidator<M> validator,
-      Function<Theme, List<Diagnostic>> themeCheck) {
+      HostValidator<M> validator) {
     var styles = new StyleSheet(previous);
-    var expansion = new LiveExpansion<>(styles, scope, liveContext, validator, themeCheck);
+    var expansion = new LiveExpansion<>(styles, scope, liveContext, validator);
     var nodes = expansion.link(expansion.expandRoot(content));
     var state = expansion.state();
     ViewValidation.check(nodes, state);
@@ -70,9 +68,8 @@ public final class ViewRenderer {
         StyleSheet styles,
         String scope,
         Function<ViewContext, C> liveContext,
-        HostValidator<M> validator,
-        Function<Theme, List<Diagnostic>> themeCheck) {
-      super(styles, ViewScope.host(scope), themeCheck);
+        HostValidator<M> validator) {
+      super(styles, ViewScope.host(scope));
       this.liveContext = liveContext;
       this.validator = validator;
     }
@@ -98,10 +95,10 @@ public final class ViewRenderer {
     }
 
     @Override
-    protected void checkHost(ViewNode.Tag<M> host) {
-      var payload = host.payload();
+    protected void expanded(ViewNode.Tag<M> node, TagData element, ExpansionContext context) {
+      var payload = node.payload();
       if (payload != null) {
-        validator.validate(payload, host.tag(), host.attributes(), host.location(), state);
+        validator.validate(payload, node.tag(), node.attributes(), node.location(), state);
       }
     }
 

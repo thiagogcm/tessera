@@ -22,7 +22,8 @@ module dev.nthings.tessera {
       dev.nthings.tessera.compiler,
       dev.nthings.tessera.browser;
   exports dev.nthings.tessera.internal.foundation to
-      dev.nthings.tessera.compiler;
+      dev.nthings.tessera.compiler,
+      dev.nthings.tessera.browser;
   exports dev.nthings.tessera.internal.engine to
       dev.nthings.tessera.compiler,
       dev.nthings.tessera.browser;

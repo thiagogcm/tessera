@@ -3,6 +3,7 @@ package dev.nthings.tessera.showcase.e2e;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Route;
 import dev.nthings.tessera.asset.Asset;
@@ -118,6 +119,6 @@ class WorkerIT {
     session.context().setOffline(true);
     page.navigate(file.toUri().toString());
     assertThat(page.locator("p")).hasText("Total 5");
-    org.assertj.core.api.Assertions.assertThat(requests).containsExactly(url);
+    assertThat(requests).containsExactly(url);
   }
 }

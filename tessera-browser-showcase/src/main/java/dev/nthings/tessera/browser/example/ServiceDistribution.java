@@ -1,7 +1,9 @@
 package dev.nthings.tessera.browser.example;
 
-import static dev.nthings.tessera.browser.example.ServiceChart.*;
+import static dev.nthings.tessera.browser.example.ServiceChart.WIDTH;
+import static dev.nthings.tessera.browser.example.ServiceChart.guides;
 import static dev.nthings.tessera.browser.example.ServiceFeed.clock;
+import static dev.nthings.tessera.browser.example.ServiceStyle.*;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssColor.srgb;
 import static dev.nthings.tessera.css.CssLength.*;
@@ -127,6 +129,8 @@ final class ServiceDistribution {
     return summary.toString();
   }
 
+  /// The whole panel. `bind` makes the heatmap interactive, `inspect` the counts of one second and
+  /// `bar` those of the range.
   TagElement panel(
       Optional<? extends Sample<?>> active,
       Optional<? extends Sample<?>> position,
@@ -136,7 +140,7 @@ final class ServiceDistribution {
       BiFunction<Bucket, TagElement, IntoElement> bar) {
     var narrow = CARD.below(rem(32));
     var card =
-        box(heading)
+        box(div(heading))
             .container(CARD)
             .role(Role.GROUP)
             .ariaLabel("Latency distribution")

@@ -23,7 +23,9 @@ import org.owasp.encoder.Encode;
 /// Encodes a linked document for the HTML output boundary.
 public final class HtmlWriter {
 
-  private static final Pattern SCRIPT_CLOSE = Pattern.compile("</script", Pattern.CASE_INSENSITIVE);
+  // The replacement keeps the letter case, since the end tag may be part of a string.
+  private static final Pattern SCRIPT_CLOSE =
+      Pattern.compile("</(script)", Pattern.CASE_INSENSITIVE);
   private static final Pattern STYLE_CLOSE = Pattern.compile("</(style)", Pattern.CASE_INSENSITIVE);
 
   private HtmlWriter() {}
@@ -189,7 +191,7 @@ public final class HtmlWriter {
   }
 
   private static String scriptBody(String source, String name, @Nullable PageSizes sizes) {
-    var encoded = SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/script");
+    var encoded = SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/$1");
     if (sizes != null) {
       sizes.text(Kind.SCRIPT, name, source, encoded.length());
     }
@@ -242,12 +244,7 @@ public final class HtmlWriter {
         out.append('>');
 
         if (!tag.tag().isVoid()) {
-          // HTML consumes one leading line feed after a pre or textarea start tag.
-          if ((tag.defaults().text() || tag.tag() == HtmlTag.PRE)
-              && firstText(tag.children()) instanceof Text<String> text
-              && text.content().startsWith("\n")) {
-            out.append('\n');
-          }
+          var content = out.length();
           if (tag.tag() == HtmlTag.STYLE) {
             // The closing sequence may span text nodes or fragments.
             var css = new StringBuilder();
@@ -258,25 +255,16 @@ public final class HtmlWriter {
               writeNode(child, out, sizes);
             }
           }
+          // HTML drops one line feed after a pre or textarea start tag.
+          if ((tag.defaults().text() || tag.tag() == HtmlTag.PRE)
+              && out.length() > content
+              && out.charAt(content) == '\n') {
+            out.insert(content, '\n');
+          }
           out.append("</").append(tag.tag().tagName()).append('>');
         }
       }
     }
-  }
-
-  /// The first node holding content, looking through groups, or null if there is none.
-  private static @Nullable LinkedNode<String> firstText(List<LinkedNode<String>> nodes) {
-    for (var node : nodes) {
-      if (node instanceof LinkedNode.Group<String> group) {
-        var first = firstText(group.children());
-        if (first != null) {
-          return first;
-        }
-      } else {
-        return node;
-      }
-    }
-    return null;
   }
 
   /// Only a literal end tag would close a style element. Escape it even across text nodes.

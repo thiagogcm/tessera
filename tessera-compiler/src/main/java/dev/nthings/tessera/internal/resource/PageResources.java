@@ -10,7 +10,6 @@ import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import dev.nthings.tessera.page.PublishedWorker;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -128,10 +127,7 @@ public final class PageResources {
       DiagnosticSink reporter) {
     var scripts = new Scripts(BasePath.NONE);
     if (!workers.isEmpty()) {
-      scripts.workerRuntime =
-          EmbeddedModule.dataUrl(
-              "text/javascript; charset=utf-8",
-              WorkerGraph.RUNTIME.getBytes(StandardCharsets.UTF_8));
+      scripts.workerRuntime = Asset.text("/workers.js", WorkerGraph.RUNTIME).dataUrl();
       for (var worker : workers) {
         scripts.workerData.put(worker, new WorkerGraph(worker, reporter).embedded());
       }

@@ -1,6 +1,7 @@
 package dev.nthings.tessera.markdown;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
@@ -68,7 +69,10 @@ public final class Markdown {
     Map<String, Function<Fence, ? extends Content>> fences = Map.of();
     Function<Fence, ? extends Content> code = Markdown::codeBlock;
     UnaryOperator<String> urlResolver = UnaryOperator.identity();
-    boolean permalinks;
+    @Nullable UnaryOperator<String> permalinks;
+    @Nullable Function<Callout.Kind, String> alertTitles;
+    String doneLabel = "Done";
+    String notDoneLabel = "Not done";
     String headingIdPrefix = "";
     boolean smartPunctuation;
     @Nullable ContentOrigin origin;
@@ -80,6 +84,9 @@ public final class Markdown {
       this.code = other.code;
       this.urlResolver = other.urlResolver;
       this.permalinks = other.permalinks;
+      this.alertTitles = other.alertTitles;
+      this.doneLabel = other.doneLabel;
+      this.notDoneLabel = other.notDoneLabel;
       this.headingIdPrefix = other.headingIdPrefix;
       this.smartPunctuation = other.smartPunctuation;
       this.origin = other.origin;
@@ -150,7 +157,31 @@ public final class Markdown {
   /// [dev.nthings.tessera.components.Heading#permalink()].
   @CheckReturnValue
   public Markdown withHeadingPermalinks() {
-    return with(s -> s.permalinks = true);
+    return withHeadingPermalinks(title -> "Link to " + title);
+  }
+
+  /// As [#withHeadingPermalinks()], with the accessible name that `name` gives each link from the
+  /// text of its heading.
+  @CheckReturnValue
+  public Markdown withHeadingPermalinks(UnaryOperator<String> name) {
+    return with(s -> s.permalinks = name);
+  }
+
+  /// Returns a copy that titles each alert without a title of its own, such as `> [!NOTE]`, with
+  /// `titles` instead of the English name of its kind.
+  @CheckReturnValue
+  public Markdown withAlertTitles(Function<Callout.Kind, String> titles) {
+    return with(s -> s.alertTitles = titles);
+  }
+
+  /// Returns a copy that names the checkboxes of task lists `done` and `notDone`, for assistive
+  /// technology, instead of `Done` and `Not done`.
+  @CheckReturnValue
+  public Markdown withTaskLabels(String done, String notDone) {
+    return with(s -> {
+      s.doneLabel = done;
+      s.notDoneLabel = notDone;
+    });
   }
 
   /// Returns a copy that starts every heading id with `prefix`, such as `guide-`, so several texts

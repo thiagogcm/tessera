@@ -63,7 +63,7 @@ Heading.of(2, "Install", code().text("mvn"), text(" verify"))
 ```
 
 - `Heading.of(level, text)` uses `text` for both visible markup and outline label. Levels outside `1` through `6` throw `IllegalArgumentException`.
-- `.permalink()` ends the heading with a link to its own anchor, named "Link to <label>" and shown while the heading is hovered or the link has keyboard focus. A permalink on a heading without `id(...)` reports `heading-permalink`. Copying the URL to the clipboard is left to a page script.
+- `.permalink()` ends the heading with a link to its own anchor, named "Link to <label>", or as `.permalink(name)` says, and shown while the heading is hovered or the link has keyboard focus. A permalink on a heading without `id(...)` reports `heading-permalink`. Copying the URL to the clipboard is left to a page script.
 - `Section.of(id, title)` binds a page-level ID on `<section>` and outlines that ID automatically for heading levels `2` through `4`. Use `Heading` directly for levels `1`, `5`, `6`, or rich heading phrasing.
 - Ordinary HTML headings, dialog titles, and the footnotes heading are not outlined. If two headings outline the same target, the first is kept.
 
@@ -115,6 +115,7 @@ Footnotes.of().title("Notes");
 Both Java and Markdown produce a `section` with `role="doc-endnotes"`, named by its visible heading. References point to ordinary list items in an ordered list. For custom styles, target `[role=doc-endnotes] > ol > li`. Reserve `doc-footnote` for standalone notes outside that collection.
 
 - **Previews**: Plain-text notes automatically generate a text preview. Notes with markup bodies have no preview unless you call `preview(String)` or `preview(Content)`. Because an element preview is inserted at each reference, keep IDs out of reusable preview elements and prefer a string preview when referencing a note multiple times.
+- **Link names**: `Footnotes.referenceLabels(number -> "Nota " + number)` and `backlinkLabels(...)` name the links for assistive technology in the language of the page.
 - **Placement and IDs**: `Footnotes.of()` may appear before or after references; if omitted, the list is appended automatically at the end of the document. Placing a second `Footnotes` list repeats entries and reports `duplicate-id`. Call `id(...)` before the first reference to name the endnote `fn-<id>` in the footnotes scope.
 
 ## Copy and wrap code

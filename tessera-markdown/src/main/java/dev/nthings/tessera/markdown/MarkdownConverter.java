@@ -214,11 +214,13 @@ final class MarkdownConverter {
   private Content heading(org.commonmark.node.Heading heading) {
     var ref =
         ElementRef.page(options.headingIdPrefix + Objects.requireNonNull(headingIds.get(heading)));
-    return Heading.of(heading.getLevel(), plainText(heading, this::smart), new Content[0])
+    var title = plainText(heading, this::smart);
+    var permalinks = heading.getLevel() > 1 ? options.permalinks : null;
+    return Heading.of(heading.getLevel(), title, new Content[0])
         .children(children(heading))
         .id(ref)
         .outline(ref)
-        .onlyIf(options.permalinks && heading.getLevel() > 1, Heading::permalink);
+        .ifPresent(permalinks, (element, name) -> element.permalink(name.apply(title)));
   }
 
   /// Gives each heading an id from its title. The generator numbers repeats of one title, so `A`,
@@ -272,11 +274,13 @@ final class MarkdownConverter {
   }
 
   private Content alert(Alert alert) {
-    var callout = Callout.of(Callout.Kind.valueOf(alert.getType())).children(children(alert));
+    var kind = Callout.Kind.valueOf(alert.getType());
+    var callout = Callout.of(kind).children(children(alert));
     if (alert.getFirstChild() instanceof AlertTitle title) {
-      callout.title(plainText(title, this::smart));
+      return callout.title(plainText(title, this::smart));
     }
-    return callout;
+    return callout.ifPresent(
+        options.alertTitles, (element, titles) -> element.title(titles.apply(kind)));
   }
 
   private TagElement link(org.commonmark.node.Link link) {
@@ -343,11 +347,11 @@ final class MarkdownConverter {
     };
   }
 
-  private static TagElement taskMarker(TaskListItemMarker marker) {
+  private TagElement taskMarker(TaskListItemMarker marker) {
     return input(InputType.CHECKBOX)
         .boolAttr("disabled")
         .initialChecked(marker.isChecked())
-        .ariaLabel(marker.isChecked() ? "Done" : "Not done");
+        .ariaLabel(marker.isChecked() ? options.doneLabel : options.notDoneLabel);
   }
 
   private String smart(Text text) {

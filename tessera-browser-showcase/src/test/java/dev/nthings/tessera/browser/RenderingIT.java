@@ -12,9 +12,9 @@ class RenderingIT {
   @DisplayName("a click highlights the bar until the timer resets it")
   void timedHighlight(Session session) {
     var page = session.page();
-    page.clock().install();
-    session.open("/services/");
+    session.openWithStoppedClock("/services/", session.button("Highlight bar"));
     session.button("Highlight bar").click();
+    page.clock().runFor(100);
     assertThat(session.button("Highlighted")).isVisible();
     page.clock().runFor(2_000);
     assertThat(session.button("Highlight bar")).isVisible();

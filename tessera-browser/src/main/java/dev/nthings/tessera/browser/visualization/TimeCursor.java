@@ -2,14 +2,14 @@ package dev.nthings.tessera.browser.visualization;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.Events;
-import dev.nthings.tessera.browser.KeyboardEvent;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveComponent;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveTree;
+import dev.nthings.tessera.browser.event.Events;
+import dev.nthings.tessera.browser.event.KeyboardEvent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
@@ -41,17 +41,16 @@ import org.jspecify.annotations.Nullable;
 public final class TimeCursor {
   private record Position(ElementRef source, long tick) {}
 
-  private final @Nullable SeriesView<?> view;
+  private record Hover(ElementRef surface, BrowserServices.PreviewFrame frame) {}
+
+  private final SeriesView<?> view;
   private OptionalLong position = OptionalLong.empty();
   private @Nullable Position pointer;
-  private @Nullable ElementRef pending;
-  private BrowserServices.@Nullable PreviewFrame frame;
+  private @Nullable Hover pending;
 
-  public TimeCursor() {
-    this(null);
-  }
-
-  TimeCursor(@Nullable SeriesView<?> view) {
+  /// Keyboard navigation pauses this view, so a live window cannot evict the reading. A
+  /// [LiveSeries] already has a cursor for its own view.
+  public TimeCursor(SeriesView<?> view) {
     this.view = view;
   }
 
@@ -86,7 +85,7 @@ public final class TimeCursor {
 
   // A live window can evict a focused row or the selected report between keystrokes.
   private void navigate(BrowserRoot root, long time) {
-    if (view != null && view.following()) {
+    if (view.following()) {
       view.pause();
     } else if (pointer == null && position.isPresent() && position.orElseThrow() == time) {
       // Holding a key at an endpoint still supersedes a queued hover.
@@ -175,7 +174,7 @@ public final class TimeCursor {
       if (next >= 0) {
         event.preventDefault();
         if (next != index) {
-          root.services().focus(order.get(next));
+          root.services().element(order.get(next)).focus();
         }
       }
     }
@@ -227,7 +226,7 @@ public final class TimeCursor {
         svg.cursor(Cursor.POINTER);
         var hint = tooltip;
         if (hint == null) {
-          return at.place(bind(root, surface, svg, plot, reports, label, select));
+          return at.place(bind(surface, svg, plot, label));
         }
         var sample = current(reports).orElseThrow();
         var anchor = plot.timeAnchor(sample.time());
@@ -243,125 +242,122 @@ public final class TimeCursor {
             t.ariaLabel(label.apply(target));
           }
         });
-        return Elements.fragment(
-            anchor, at.place(bind(root, surface, svg, plot, reports, label, select)));
+        return Elements.fragment(anchor, at.place(bind(surface, svg, plot, label)));
       };
     }
-  }
 
-  private <T> LiveElement bind(
-      BrowserRoot root,
-      ElementRef surface,
-      TagElement element,
-      SamplePlot<?> plot,
-      TimeSeries<T> series,
-      Function<Sample<T>, String> label,
-      Consumer<Sample<T>> select) {
-    var displayed = position(series).orElseThrow();
-    var window = series.window();
-    element
-        .role(Role.SLIDER)
-        .tabIndex(0)
-        .ariaValueMin(0)
-        .ariaValueMax(window.duration())
-        .ariaValueNow(displayed.time() - window.start())
-        .ariaValueText(label.apply(displayed));
-    var services = root.services();
-    return LiveElement.of(element)
-        .on(
-            Events.POINTERMOVE,
-            event -> {
-              if (!event.isPrimary() || event.pointerType().equals("touch")) {
-                return;
-              }
-              double x = event.clientX();
-              double y = event.clientY();
-              if (frame == null) {
-                frame = services.previewFrame();
-              }
-              pending = surface;
-              frame.submit(() -> {
-                pending = null;
-                hover(
-                    root,
-                    surface,
-                    services.svgPoint(surface, x, y).flatMap(p -> plot.pick(p.x(), series)));
-              });
-            })
-        .on(
-            Events.CLICK,
-            event -> {
-              cancel();
-              var picked =
-                  event.detail() == 0
-                      ? position(series)
-                      : services
-                          .svgPoint(surface, event.clientX(), event.clientY())
-                          .flatMap(p -> plot.pick(p.x(), series));
-              if (picked.isEmpty()) {
-                leave(root, surface);
-                return;
-              }
-              var sample = picked.orElseThrow();
-              root.update(
-                      () -> {
-                        seek(sample.time());
-                        select.accept(sample);
-                      })
-                  .run();
-            })
-        .on(
-            Events.KEYDOWN,
-            event -> {
-              if (event.composing() || event.ctrlKey() || event.metaKey() || event.altKey()) {
-                return;
-              }
-              // Input changes the cursor synchronously. Several keys can precede the next render.
-              var current = position(series).orElseThrow();
-              var samples = series.samples();
-              switch (event.key()) {
-                case "ArrowLeft", "ArrowDown" ->
-                    navigate(root, series.step(current.time(), -1).orElse(current).time());
-                case "ArrowRight", "ArrowUp" ->
-                    navigate(root, series.step(current.time(), 1).orElse(current).time());
-                case "Home" -> navigate(root, samples.getFirst().time());
-                case "End" -> navigate(root, samples.getLast().time());
-                case "Enter", " " -> {
-                  seek(current.time());
-                  root.update(() -> select.accept(current)).run();
-                  event.preventDefault();
+    private LiveElement bind(
+        ElementRef surface,
+        TagElement element,
+        SamplePlot<?> plot,
+        Function<Sample<T>, String> label) {
+      var displayed = position(reports).orElseThrow();
+      var window = reports.window();
+      element
+          .role(Role.SLIDER)
+          .tabIndex(0)
+          .ariaValueMin(0)
+          .ariaValueMax(window.duration())
+          .ariaValueNow(displayed.time() - window.start())
+          .ariaValueText(label.apply(displayed));
+      return LiveElement.of(element)
+          .on(
+              Events.POINTERMOVE,
+              event -> {
+                if (!event.isPrimary() || event.pointerType().equals("touch")) {
                   return;
                 }
-                case "Escape" -> {
-                  // Let a describing tooltip handle the same Escape.
-                  root.update(this::clear).run();
+                double x = event.clientX();
+                double y = event.clientY();
+                var hover = pending;
+                if (hover == null || hover.surface() != surface) {
+                  cancel();
+                  hover = new Hover(surface, root.services().previewFrame());
+                  pending = hover;
+                }
+                hover
+                    .frame()
+                    .submit(() -> {
+                      pending = null;
+                      hover(root, surface, pick(surface, plot, x, y));
+                    });
+              })
+          .on(
+              Events.CLICK,
+              event -> {
+                cancel();
+                var picked =
+                    event.detail() == 0
+                        ? position(reports)
+                        : pick(surface, plot, event.clientX(), event.clientY());
+                picked.ifPresentOrElse(this::commit, () -> leave(root, surface));
+              })
+          .on(
+              Events.KEYDOWN,
+              event -> {
+                if (event.composing() || event.ctrlKey() || event.metaKey() || event.altKey()) {
                   return;
                 }
-                default -> {
-                  return;
+                // Input changes the cursor synchronously. Several keys can precede the next render.
+                var current = position(reports).orElseThrow();
+                var samples = reports.samples();
+                switch (event.key()) {
+                  case "ArrowLeft", "ArrowDown" ->
+                      navigate(root, reports.step(current.time(), -1).orElse(current).time());
+                  case "ArrowRight", "ArrowUp" ->
+                      navigate(root, reports.step(current.time(), 1).orElse(current).time());
+                  case "Home" -> navigate(root, samples.getFirst().time());
+                  case "End" -> navigate(root, samples.getLast().time());
+                  case "Enter", " " -> commit(current);
+                  case "Escape" -> {
+                    // Let a describing tooltip handle the same Escape.
+                    root.update(TimeCursor.this::clear).run();
+                    return;
+                  }
+                  default -> {
+                    return;
+                  }
                 }
-              }
-              event.preventDefault();
-            })
-        .on(
-            Events.FOCUS,
-            _ -> {
-              // Freeze the announced time on focus, even before the first key. The feed can
-              // keep running while a user reads the value. Hover never supplies this default.
-              if (pointer != null && pointer.source() != surface) {
-                leave(root, pointer.source());
-              }
-              cancel();
-              var focused = position(series).orElseThrow();
-              if (position.isEmpty() || position.orElseThrow() != focused.time()) {
-                position = OptionalLong.of(focused.time());
-                root.invalidate();
-              }
-            })
-        .on(Events.POINTERLEAVE, _ -> leave(root, surface))
-        .on(Events.POINTERCANCEL, _ -> leave(root, surface))
-        .child(
-            Live.effect("time-cursor", lifetime -> lifetime.onDispose(() -> leave(root, surface))));
+                event.preventDefault();
+              })
+          .on(
+              Events.FOCUS,
+              _ -> {
+                // Freeze the announced time on focus, even before the first key. The feed can
+                // keep running while a user reads the value. Hover never supplies this default.
+                if (pointer != null && pointer.source() != surface) {
+                  leave(root, pointer.source());
+                }
+                cancel();
+                var focused = position(reports).orElseThrow();
+                if (position.isEmpty() || position.orElseThrow() != focused.time()) {
+                  position = OptionalLong.of(focused.time());
+                  root.invalidate();
+                }
+              })
+          .on(Events.POINTERLEAVE, _ -> leave(root, surface))
+          .on(Events.POINTERCANCEL, _ -> leave(root, surface))
+          .child(
+              Live.effect(
+                  "time-cursor", lifetime -> lifetime.onDispose(() -> leave(root, surface))));
+    }
+
+    private Optional<Sample<T>> pick(
+        ElementRef surface, SamplePlot<?> plot, double clientX, double clientY) {
+      return root.services()
+          .element(surface)
+          .svgPoint(clientX, clientY)
+          .flatMap(point -> plot.pick(point.x(), reports));
+    }
+
+    private void commit(Sample<T> sample) {
+      root.update(
+              () -> {
+                seek(sample.time());
+                select.accept(sample);
+              })
+          .run();
+    }
   }
 
   private void hover(BrowserRoot root, ElementRef surface, Optional<? extends Sample<?>> at) {
@@ -377,14 +373,14 @@ public final class TimeCursor {
   }
 
   private void cancel() {
-    if (pending != null && frame != null) {
-      frame.cancel();
+    if (pending != null) {
+      pending.frame().cancel();
       pending = null;
     }
   }
 
   private void leave(BrowserRoot root, ElementRef surface) {
-    if (pending == surface) {
+    if (pending != null && pending.surface() == surface) {
       cancel();
     }
     if (pointer != null && pointer.source() == surface) {

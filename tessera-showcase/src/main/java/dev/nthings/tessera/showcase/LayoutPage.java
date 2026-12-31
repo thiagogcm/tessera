@@ -4,7 +4,6 @@ import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.h3;
-import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.mark;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.s;
@@ -68,11 +67,11 @@ final class LayoutPage {
 
   static Page page() {
     return Page.ofDemos(
-        "/layout",
+        "/layout/",
         "Layout",
         "Layout & content",
-        "Responsive grids and cards that adapt to their container, editorial prose, semantic lists, "
-            + "callouts, badges, and inline formatting.",
+        "Responsive grids and cards that adapt to their container, editorial prose, semantic lists,"
+            + " callouts, badges, and inline formatting.",
         grid(),
         namedTracks(),
         areas(),
@@ -89,6 +88,17 @@ final class LayoutPage {
         badges(),
         intrinsic(),
         formatting());
+  }
+
+  /// A box the reader can drag narrower or wider. Its container is what the demo inside measures.
+  private static TagElement resizable(Container container, CssLength minWidth) {
+    return div()
+        .container(container)
+        .resize(Resize.HORIZONTAL)
+        .overflow(Overflow.HIDDEN)
+        .minInlineSize(minWidth)
+        .maxInlineSize(CssLength.pct(100))
+        .pb(Tokens.SPACE_4);
   }
 
   private static Demo decoration() {
@@ -108,9 +118,11 @@ final class LayoutPage {
             new CssImage.AngularStop(CssColor.srgb(0x24cfad), 180),
             new CssImage.AngularStop(indigo, 360));
     var solid = ImageLayer.of(CssImage.solid(CssColor.white()));
-    return Demo.of("decorations", "Decorative layers")
-        .summary(
-            "The link has a dotted backdrop and a masked gradient rim. Hover or focus the link to strengthen the pattern.")
+    return Demo.of(
+            "decorations",
+            "Decorative layers",
+            "The link has a dotted backdrop and a masked gradient rim. Hover or focus the link to"
+                + " strengthen the pattern.")
         .features("::before", "::after", "mask-composite", "isolation")
         .example(
             a("/docs/", "Open documentation")
@@ -140,23 +152,19 @@ final class LayoutPage {
   private static Demo fluidRange() {
     var range = FluidRange.container(CssLength.px(320), CssLength.px(440), CssLength.px(560));
     var viewport = FluidRange.viewport(CssLength.px(600), CssLength.px(1200));
-    return Demo.of("fluid-range", "Fluid type and spacing")
-        .summary(
-            "Drag the corner to resize the headline and its padding together. The caption follows the window width.")
+    return Demo.of(
+            "fluid-range",
+            "Fluid type and spacing",
+            "Drag the corner to resize the headline and its padding together. The caption follows"
+                + " the window width.")
         .features("clamp()", "cqi", "dvw")
         .example(
-            div()
-                .container(Container.unnamed(Container.Type.INLINE_SIZE))
-                .resize(Resize.HORIZONTAL)
-                .overflow(Overflow.HIDDEN)
-                .minInlineSize(CssLength.px(220))
-                .maxInlineSize(CssLength.pct(100))
-                .pb(Tokens.SPACE_4)
+            resizable(Container.unnamed(Container.Type.INLINE_SIZE), CssLength.px(220))
                 .children(
                     Demo.tile("Coastal light")
                         .fontSize(range.scale(CssLength.px(20), CssLength.px(32), CssLength.px(38)))
                         .px(range.scale(CssLength.px(12), CssLength.px(24), CssLength.px(18))),
-                    p().text("Notes from the shore")
+                    p("Notes from the shore")
                         .fontSize(viewport.scale(CssLength.px(14), CssLength.px(18)))))
         .code(
             "var range = FluidRange.container(px(320), px(440), px(560));",
@@ -170,18 +178,14 @@ final class LayoutPage {
         FluidRange.container(CssLength.px(320), CssLength.px(560))
             .scale(CssLength.px(16), CssLength.px(28));
     var page = Layout.frame(CssLength.px(260), CssLength.px(460), inset);
-    return Demo.of("content-frame", "Content frame")
-        .summary(
-            "Resize the frame. The map widens beyond the text, the panorama reaches the end edge and the inset caption stays aligned with the opening.")
+    return Demo.of(
+            "content-frame",
+            "Content frame",
+            "Resize the frame. The map widens beyond the text, the panorama reaches the end edge"
+                + " and the inset caption stays aligned with the opening.")
         .features("named grid lines", "subgrid", "cqi")
         .example(
-            div()
-                .container(Container.unnamed(Container.Type.INLINE_SIZE))
-                .resize(Resize.HORIZONTAL)
-                .overflow(Overflow.HIDDEN)
-                .minInlineSize(CssLength.px(220))
-                .maxInlineSize(CssLength.pct(100))
-                .pb(Tokens.SPACE_4)
+            resizable(Container.unnamed(Container.Type.INLINE_SIZE), CssLength.px(220))
                 .child(
                     div()
                         .styles(page)
@@ -190,7 +194,7 @@ final class LayoutPage {
                             Demo.tile("Opening paragraph").styles(page.content()),
                             Demo.tile("Trail map").styles(page.wide()),
                             Demo.tile("Ridge panorama").styles(page.span(Edge.CONTENT, Edge.FULL)),
-                            img(Art.MEDIA_BANNER, "Wide banner")
+                            Image.of(Art.MEDIA_BANNER, "Wide banner")
                                 .dimensions(200, 80)
                                 .styles(page.span(Edge.CONTENT, Edge.FULL))
                                 .inlineSize(CssLength.pct(100)),
@@ -211,18 +215,14 @@ final class LayoutPage {
   private static Demo imageFocus() {
     var frame = Container.named("headland", Container.Type.INLINE_SIZE);
     var lantern = new ImageFocus(1080, 600, 720, 210);
-    return Demo.of("image-focus", "Image focus")
-        .summary(
-            "Drag the corner across 480px. The lantern stays in view as the image switches between a square and a panorama.")
+    return Demo.of(
+            "image-focus",
+            "Image focus",
+            "Drag the corner across 480px. The lantern stays in view as the image switches between"
+                + " a square and a panorama.")
         .features("aspect-ratio", "object-fit", "object-position")
         .example(
-            div()
-                .container(frame)
-                .resize(Resize.HORIZONTAL)
-                .overflow(Overflow.HIDDEN)
-                .minInlineSize(CssLength.px(180))
-                .maxInlineSize(CssLength.pct(100))
-                .pb(Tokens.SPACE_4)
+            resizable(frame, CssLength.px(180))
                 .child(
                     Image.of(Art.COAST, "Lighthouse at dusk")
                         .sources(
@@ -243,8 +243,9 @@ final class LayoutPage {
   }
 
   private static Demo grid() {
-    return Demo.of("grid", "Grid")
-        .summary(
+    return Demo.of(
+            "grid",
+            "Grid",
             "Auto-fit grids reflow without media queries; fixed grids place cells with column and "
                 + "row spans.")
         .features(
@@ -275,8 +276,9 @@ final class LayoutPage {
         NamedTracks.of("project", GridTrack.flexible())
             .then("build", GridTrack.flexible())
             .then("test", GridTrack.flexible());
-    return Demo.of("named-tracks", "Named tracks")
-        .summary(
+    return Demo.of(
+            "named-tracks",
+            "Named tracks",
             "The result spans both checks. The columns share a boundary even as the grid resizes.")
         .features("named grid lines", "grid-column")
         .example(
@@ -310,9 +312,11 @@ final class LayoutPage {
         Breakpoints.of(frame, Density.STACKED)
             .at(CssLength.px(360), Density.PAIRED)
             .at(CssLength.px(540), Density.ROW);
-    return Demo.of("breakpoints", "Named breakpoints")
-        .summary(
-            "The publishing stages use one, two or three columns according to the width of this panel.")
+    return Demo.of(
+            "breakpoints",
+            "Named breakpoints",
+            "The publishing stages use one, two or three columns according to the width of this"
+                + " panel.")
         .features("@container", "grid-template-columns")
         .example(
             div()
@@ -373,18 +377,14 @@ final class LayoutPage {
                           .columns(GridTrack.flexible(), CssLength.px(168))
                           .rows(CssLength.px(96), CssLength.auto());
                 });
-    return Demo.of("responsive-grid", "Responsive grid")
-        .summary(
-            "Drag the lower corner. Photo notes move beside the report at 360px. At 580px a related stories panel spans both rows.")
+    return Demo.of(
+            "responsive-grid",
+            "Responsive grid",
+            "Drag the lower corner. Photo notes move beside the report at 360px. At 580px a related"
+                + " stories panel spans both rows.")
         .features("grid-template-areas", "@container", "resize")
         .example(
-            div()
-                .container(frame)
-                .resize(Resize.HORIZONTAL)
-                .overflow(Overflow.HIDDEN)
-                .minInlineSize(CssLength.rem(12))
-                .maxInlineSize(CssLength.pct(100))
-                .pb(Tokens.SPACE_4)
+            resizable(frame, CssLength.rem(12))
                 .child(
                     div()
                         .styles(layout)
@@ -409,9 +409,11 @@ final class LayoutPage {
     var frame = Container.named("edition", Container.Type.INLINE_SIZE);
     var wide = GridAreas.of("cover story", "cover credits");
     var narrow = wide.reflow("cover", "story", "credits");
-    return Demo.of("grid-areas", "Grid areas")
-        .summary(
-            "The cover spans both rows when the edition has room. The same three elements stack in a narrow column.")
+    return Demo.of(
+            "grid-areas",
+            "Grid areas",
+            "The cover spans both rows when the edition has room. The same three elements stack in"
+                + " a narrow column.")
         .features("grid-template-areas", "@container")
         .example(
             div()
@@ -431,12 +433,14 @@ final class LayoutPage {
             "var narrow = wide.reflow(\"cover\", \"story\", \"credits\");",
             "div().grid().gridAreas(wide)",
             "    .on(frame.below(rem(30)), s -> s.gridAreas(narrow))",
-            "    .children(cover.styles(wide.area(\"cover\")), story.styles(wide.area(\"story\")), credits.styles(wide.area(\"credits\")));");
+            "    .children(cover.styles(wide.area(\"cover\")), story.styles(wide.area(\"story\")),"
+                + " credits.styles(wide.area(\"credits\")));");
   }
 
   private static Demo cards() {
-    return Demo.of("cards", "Cards")
-        .summary(
+    return Demo.of(
+            "cards",
+            "Cards",
             "Four-region cards. A stretched link makes the whole card clickable while secondary "
                 + "controls stay usable; choice cards wrap a radio or checkbox and restyle on "
                 + ":has(:checked). Cards with media switch to a side-by-side layout in wide "
@@ -448,7 +452,7 @@ final class LayoutPage {
                     Card.of("Stretched link")
                         .description("Whole card is a link")
                         .bodyText("Click anywhere on this card to open the Data page.")
-                        .stretchedLink("/data")
+                        .stretchedLink("/data/")
                         .actions(Button.of("Save for later")),
                     Card.of("Release notes")
                         .description("Card with actions")
@@ -460,8 +464,7 @@ final class LayoutPage {
                         .description("Card with actions")
                         .bodyText("A short body.")
                         .actions(Button.of("Open")))
-                .scopeId("card-variants")
-                .gap(CssLength.rem(1)),
+                .scopeId("card-variants"),
             CardGrid.of(
                     CssLength.rem(15),
                     Card.of("Team plan")
@@ -473,50 +476,51 @@ final class LayoutPage {
                         .description("Choice card (radio)")
                         .bodyText("Only one plan can be selected.")
                         .radio("plan", "org"))
-                .scopeId("plan-choice")
-                .gap(CssLength.rem(1)),
+                .scopeId("plan-choice"),
             Card.of("Media card")
                 .media(Image.of(Art.MEDIA_BANNER, "Media card banner").dimensions(600, 240))
                 .description("Container-adaptive")
                 .bodyText(
-                    "This card switches to media-beside-content once its container is wide enough."))
+                    "This card switches to media-beside-content once its container is wide"
+                        + " enough."))
         .code(
-            "Card.of(\"Stretched link\").stretchedLink(\"/data\").actions(Button.of(\"Save\"));",
+            "Card.of(\"Stretched link\").stretchedLink(\"/data/\").actions(Button.of(\"Save\"));",
             "Card.of(\"Team plan\").radio(\"plan\", \"team\").checked();",
             "Card.of(\"Media card\").media(Image.of(src, alt).dimensions(600, 240));");
   }
 
   private static Demo prose() {
-    return Demo.of("prose", "Prose")
-        .summary(
+    return Demo.of(
+            "prose",
+            "Prose",
             "A measured reading column with balanced headings and pretty-wrapped paragraphs that "
                 + "avoid orphans.")
         .features("text-wrap: balance", "text-wrap: pretty", "ch-based measure")
         .surface(Section.Surface.HIGHLIGHT)
         .example(
             Prose.of(
-                h2().text("Static output, dynamic platform"),
-                p().text(
-                        "Every interaction on this site — opening dialogs, toggling popovers, "
-                            + "tracking the visible section, sliding carousels — is declared in "
-                            + "HTML attributes and CSS. The browser does the rest."),
+                h2("Static output, dynamic platform"),
+                p(
+                    "Every interaction on this site — opening dialogs, toggling popovers, "
+                        + "tracking the visible section, sliding carousels — is declared in "
+                        + "HTML attributes and CSS. The browser does the rest."),
                 section()
                     .children(
-                        h3().text("No hydration"),
-                        p().text(
-                                "Because nothing hydrates, pages are interactive as soon as they "
-                                    + "render, and the markup is exactly what the compiler validated.")),
+                        h3("No hydration"),
+                        p(
+                            "Because nothing hydrates, pages are interactive as soon as they"
+                                + " render, and the markup is exactly what the compiler"
+                                + " validated.")),
                 Card.of("Changelog")
                     .description("Card with actions")
                     .bodyText("Components placed in prose keep their own styles.")))
-        .code(
-            "Prose.of(h2().text(\"…\"), p().text(\"…\"),",
-            "    section().children(h3().text(\"…\"), p().text(\"…\")));");
+        .code("Prose.of(h2(\"…\"), p(\"…\"),", "    section().children(h3(\"…\"), p(\"…\")));");
   }
 
   private static Demo lists() {
-    return Demo.of("lists", "Lists")
-        .summary(
+    return Demo.of(
+            "lists",
+            "Lists",
             "Bullet, numbered and description lists, plus step lists whose markers are tinted by "
                 + "their position using sibling-index() and sibling-count().")
         .features("sibling-index()", "sibling-count()", "counter()", "color-mix()")
@@ -537,8 +541,9 @@ final class LayoutPage {
   }
 
   private static Demo callouts() {
-    return Demo.of("callouts", "Callouts")
-        .summary(
+    return Demo.of(
+            "callouts",
+            "Callouts",
             "Five admonition tones, each an <aside role=\"note\"> tinted from its status token.")
         .features("color-mix(in oklab, …)", "light-dark()", "<aside role=note>")
         .surface(Section.Surface.FLAT)
@@ -553,8 +558,9 @@ final class LayoutPage {
   }
 
   private static Demo badges() {
-    return Demo.of("badges", "Badges & pills")
-        .summary(
+    return Demo.of(
+            "badges",
+            "Badges & pills",
             "Compact semantic labels and pills with adaptive OKLCH tints, status dots, and "
                 + "outline/solid variants.")
         .features("OKLCH color-mix", "border-radius: 9999px", "status dots")
@@ -573,12 +579,12 @@ final class LayoutPage {
                 Badge.of("Beta").tone(Tone.WARNING).pill(),
                 Badge.of("Critical").tone(Tone.DANGER).variant(Variant.SOLID).pill(),
                 Badge.of("v0.1.0").tone(Tone.INFO).pill(),
-                Badge.of("Interactive link →").tone(Tone.ACCENT).pill().href("/docs")))
+                Badge.of("Interactive link →").tone(Tone.ACCENT).pill().href("/docs/")))
         .code(
             "Badge.of(\"Accent\").tone(Tone.ACCENT);",
             "Badge.of(\"Live\").tone(Tone.SUCCESS).pill().dot();",
             "Badge.of(\"Beta\").tone(Tone.WARNING).variant(Variant.OUTLINE).pill();",
-            "Badge.of(\"Link\").tone(Tone.ACCENT).pill().href(\"/docs\");");
+            "Badge.of(\"Link\").tone(Tone.ACCENT).pill().href(\"/docs/\");");
   }
 
   private static TagElement badgeRow(IntoElement... badges) {
@@ -589,8 +595,10 @@ final class LayoutPage {
     var gap = CssLength.px(12);
     var frame = sidebar(CssLength.px(144), CssLength.px(268), gap);
     var steps = switcher(CssLength.px(424), gap);
-    return Demo.of("intrinsic", "Intrinsic layouts")
-        .summary("Both rows stack when the space inside this example falls below 424 pixels.")
+    return Demo.of(
+            "intrinsic",
+            "Intrinsic layouts",
+            "Both rows stack when the space inside this example falls below 424 pixels.")
         .features("flex-basis", "flex-wrap", "round()")
         .example(
             div()
@@ -610,14 +618,18 @@ final class LayoutPage {
                             Demo.tile("Print").styles(steps.item()))))
         .code(
             "var frame = Layout.sidebar(px(144), px(268), px(12));",
-            "div().styles(frame).children(outline.styles(frame.side()), notes.styles(frame.content()));",
+            "div().styles(frame).children(outline.styles(frame.side()),"
+                + " notes.styles(frame.content()));",
             "var steps = Layout.switcher(px(424), px(12));",
-            "div().styles(steps).children(a.styles(steps.item()), b.styles(steps.item()), c.styles(steps.item()));");
+            "div().styles(steps).children(a.styles(steps.item()), b.styles(steps.item()),"
+                + " c.styles(steps.item()));");
   }
 
   private static Demo formatting() {
-    return Demo.of("formatting", "Inline formatting")
-        .summary("Semantic inline elements styled with modern text decoration.")
+    return Demo.of(
+            "formatting",
+            "Inline formatting",
+            "Semantic inline elements styled with modern text decoration.")
         .features(
             "text-decoration-style: wavy", "text-underline-offset", "<mark> <kbd> <ins> <del>")
         .example(

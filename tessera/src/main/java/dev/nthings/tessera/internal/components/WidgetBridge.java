@@ -15,9 +15,6 @@ import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.foundation.Registration;
 import java.util.List;
-import java.util.Objects;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// Internal bridge exposing portable component internals to document decorators and the built-in
@@ -55,23 +52,9 @@ public abstract class WidgetBridge {
   public record SearchParts(
       TagElement host, ElementRef input, ElementRef empty, List<SearchResult> results) {}
 
-  /// One result link, bound to `ref`, and what it shows.
-  public record SearchResult(ElementRef ref, SearchLink link) {}
-
-  /// What a result shows, compared by value: a result that changes position keeps its identity.
-  public record SearchLink(String group, SearchPalette.Item item) {
-    /// The accessible name, the same whether the default layout or a slot renders the result.
-    public String name() {
-      return Stream.of(item.title(), item.description(), item.badge())
-          .filter(Objects::nonNull)
-          .collect(Collectors.joining(" "));
-    }
-
-    /// Match the model even when a custom result omits or decorates a field.
-    public String searchText() {
-      return group + " " + name();
-    }
-  }
+  /// The link bound to `ref`, what it shows and the text a query matches. Results compare by value,
+  /// so one that changes position keeps its identity.
+  public record SearchResult(ElementRef ref, SearchPalette.Result result, String searchText) {}
 
   public record SectionParts(TagElement section, TagElement body) {}
 

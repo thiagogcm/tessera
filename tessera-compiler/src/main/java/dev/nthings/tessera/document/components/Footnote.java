@@ -11,6 +11,7 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import org.jspecify.annotations.Nullable;
 
 /// One footnote definition: its body, an optional identity, and an optional preview. Place
@@ -43,7 +44,7 @@ public final class Footnote implements FluentBuilder<Footnote> {
   /// A note whose body is `body`. The body is placed only in the endnote. There is no preview until
   /// [#preview(String)] or [#preview(IntoElement)].
   public static Footnote of(DocumentContent body) {
-    return new Footnote(body);
+    return new Footnote(DocumentTree.of(body));
   }
 
   @Override

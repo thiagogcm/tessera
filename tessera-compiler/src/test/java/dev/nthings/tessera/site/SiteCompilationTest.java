@@ -14,6 +14,7 @@ import static dev.nthings.tessera.support.SiteFixtures.stylesheetPath;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
@@ -170,7 +171,47 @@ class SiteCompilationTest {
             "an .html route written over a directory route",
             List.of(pageAt("/guide"), pageAt("/guide/index.html")),
             List.of(),
-            tuple("file-path-collision", "/guide/index.html")));
+            tuple("file-path-collision", "/guide/index.html")),
+        argumentSet(
+            "a route below an .html route",
+            List.of(pageAt("/notes.html"), pageAt("/notes.html/child")),
+            List.of(),
+            tuple("file-path-collision", "/notes.html/child")),
+        argumentSet(
+            "an .html route above a route placed first",
+            List.of(pageAt("/notes.html/child"), pageAt("/notes.html")),
+            List.of(),
+            tuple("file-path-collision", "/notes.html")),
+        argumentSet(
+            "an asset below an .html route",
+            List.of(pageAt("/notes.html")),
+            List.of(Asset.text("/notes.html/icon.svg", "svg")),
+            tuple("file-path-collision", null)),
+        argumentSet(
+            "an asset below another asset",
+            List.of(pageAt("/")),
+            List.of(Asset.text("/icons", "a"), Asset.text("/icons/b.svg", "b")),
+            tuple("file-path-collision", null)),
+        argumentSet(
+            "an asset below a generated file",
+            List.of(pageAt("/")),
+            List.of(Asset.text("/_headers/sub", "a")),
+            tuple("file-path-collision", null)),
+        argumentSet(
+            "an asset at the directory of generated files",
+            List.of(pageAt("/")),
+            List.of(Asset.text("/assets", "a")),
+            tuple("file-path-collision", null)),
+        argumentSet(
+            "an asset at the marker of a published directory",
+            List.of(pageAt("/")),
+            List.of(Asset.text("/.tessera-site", "a")),
+            tuple("file-path-collision", null)),
+        argumentSet(
+            "an asset below the marker of a published directory",
+            List.of(pageAt("/")),
+            List.of(Asset.text("/.tessera-site/sub", "a")),
+            tuple("file-path-collision", null)));
   }
 
   @ParameterizedTest
@@ -182,6 +223,16 @@ class SiteCompilationTest {
     assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))
         .extracting(Found::rule, Found::route)
         .containsExactly(expected);
+  }
+
+  @Test
+  @DisplayName("generated files cannot go below an .html route")
+  void rejectsOutputBelowAPage() {
+    var compiler = Compiler.forSite().withOutputMode(OutputMode.external("/notes.html"));
+
+    assertThat(Diagnostics.of(() -> compiler.compile(SiteDefinition.of(pageAt("/notes.html")))))
+        .extracting(Found::rule, Found::route)
+        .containsExactly(tuple("file-path-collision", null));
   }
 
   @Test

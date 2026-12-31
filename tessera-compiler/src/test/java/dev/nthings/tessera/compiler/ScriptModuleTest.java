@@ -9,6 +9,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static dev.nthings.tessera.support.SiteFixtures.widget;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.PageScript;
@@ -28,6 +29,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -103,12 +105,65 @@ class ScriptModuleTest {
 
     assertThat(embedded(imports.get("chart").string()))
         .isEqualTo(
-            "import { a } from \"tessera-module:chart/chunks/a.js\";"
-                + " import(\"tessera-module:chart/chunks/a.js\"); import 'other';");
-    assertThat(embedded(imports.get("tessera-module:chart/chunks/a.js").string()))
+            "import { a } from \"tessera-module:chart:/chunks/a.js\";"
+                + " import(\"tessera-module:chart:/chunks/a.js\"); import 'other';");
+    assertThat(embedded(imports.get("tessera-module:chart:/chunks/a.js").string()))
         .isEqualTo(
             "import \"chart\"; export const a = new URL("
                 + "\"data:application/octet-stream;base64,AQI=\", import.meta.url);");
+  }
+
+  @Test
+  @DisplayName("files of two embedded modules never share a name")
+  void separatesEmbeddedModules() {
+    var lib =
+        ScriptModule.of(
+            "lib",
+            "/index.js",
+            List.of(Asset.text("/index.js", "import './sub/c.js'"), Asset.text("/sub/c.js", "1")));
+    var sub =
+        ScriptModule.of(
+            "lib/sub",
+            "/index.js",
+            List.of(Asset.text("/index.js", "import './c.js'"), Asset.text("/c.js", "2")));
+    var script = PageScript.of("both", "import 'lib'; import 'lib/sub';").withImports(lib, sub);
+    var map =
+        RenderedPage.of(PageDocument.of("Home", widget(script)))
+            .element("script[type=importmap]")
+            .data();
+
+    var names = Pattern.compile("\"([^\"]+)\":\"data:").matcher(map).results().toList();
+    assertThat(names).extracting(name -> name.group(1)).hasSize(4).doesNotHaveDuplicates();
+  }
+
+  @Test
+  @DisplayName(
+      "an embedded module finds an escaped file name and keeps a data URL with line breaks")
+  void resolvesFileUrls() {
+    var data = "new URL(`data:image/svg+xml,<svg>\n</svg>`, import.meta.url);";
+    var module =
+        ScriptModule.of(
+            "chart",
+            "/index.js",
+            List.of(
+                Asset.text("/index.js", data + "new URL('./a%20%2B+b.txt', import.meta.url);"),
+                Asset.text("/a ++b.txt", "text")));
+
+    assertThat(embedded(inlineImports(module).get("chart").string()))
+        .isEqualTo(
+            data + "new URL(\"data:text/plain;charset=utf-8;base64,dGV4dA==\", import.meta.url);");
+  }
+
+  @Test
+  @DisplayName("the import map encodes the URL of a published module")
+  void encodesPublishedUrl() {
+    var module =
+        ScriptModule.of("chart", "/a%20b.js", List.of(Asset.text("/a%20b.js", "export {};")));
+    var page = externalPage(chartImport(module));
+
+    var url = importPath(chartImport(module));
+    assertThat(url).endsWith("/a%2520b.js");
+    assertThat(page.assets()).extracting(Asset::url).contains(url);
   }
 
   @ParameterizedTest

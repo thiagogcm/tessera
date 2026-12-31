@@ -28,8 +28,10 @@ public enum InputType {
   URL,
   WEEK;
 
+  private final String wireValue = Identifiers.fromConstant(name());
+
   /// The HTML `type` attribute value, such as `datetime-local` or `checkbox`.
   public String wireValue() {
-    return Identifiers.fromConstant(name());
+    return wireValue;
   }
 }

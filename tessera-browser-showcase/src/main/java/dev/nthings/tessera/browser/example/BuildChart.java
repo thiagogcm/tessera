@@ -29,7 +29,6 @@ import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Keyframes;
-import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScrollTimeline;
 import dev.nthings.tessera.css.State;
@@ -286,13 +285,9 @@ final class BuildChart {
           .clip(task)
           .ifPresent(mark ->
               lane.child(
-                  mark.bar()
+                  Ui.paint(mark.bar(), color)
                       .rounded(px(4))
-                      .blockSize(px(10))
-                      .bg(task.key().equals(selected) ? INK : color)
-                      .on(
-                          Media.FORCED_COLORS,
-                          s -> s.borderBlockStart(Border.solid(px(4), color)))));
+                      .bg(task.key().equals(selected) ? INK : color)));
       var item =
           link(task, selected, highlighted)
               .grid()

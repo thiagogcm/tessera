@@ -1,7 +1,5 @@
 package dev.nthings.tessera.components;
 
-import dev.nthings.tessera.css.ScopeStyle;
-
 /// Opt in only on components that separate required behavior from their default presentation.
 abstract class CustomizableScope<B extends CustomizableScope<B>> extends BuiltinScope<B> {
   private boolean styled = true;
@@ -19,14 +17,14 @@ abstract class CustomizableScope<B extends CustomizableScope<B>> extends Builtin
   }
 
   @Override
-  final void configureScope(ScopeStyle scope) {
+  final void configureScope(ComponentStyle<B> style) {
     if (styled) {
-      configureTheme(scope);
+      configureTheme(style);
     }
-    configureBehavior(scope);
+    configureBehavior(style);
   }
 
-  abstract void configureTheme(ScopeStyle scope);
+  abstract void configureTheme(ComponentStyle<B> style);
 
-  void configureBehavior(ScopeStyle scope) {}
+  void configureBehavior(ComponentStyle<B> style) {}
 }

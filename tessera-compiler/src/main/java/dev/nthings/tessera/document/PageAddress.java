@@ -2,10 +2,13 @@ package dev.nthings.tessera.document;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.asset.OutputPath;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /// Where a page is published: its normalized route path, its browser URL, and, when the site has a
@@ -17,22 +20,30 @@ import org.jspecify.annotations.Nullable;
 /// one trailing `/` except on the root. Directory routes publish at a URL ending in `/`; routes
 /// ending in `.html` keep their path.
 ///
-/// | Route path | [#documentUri()] | [#absoluteUrl()] under `https://example.com` |
+/// | Route path | [#documentUri()] | [#absoluteUrl()] under `https://example.com/docs` |
 /// | --- | --- | --- |
-/// | `/` | `/` | `https://example.com/` |
-/// | `/guide` | `/guide/` | `https://example.com/guide/` |
-/// | `/about.html` | `/about.html` | `https://example.com/about.html` |
+/// | `/` | `/` | `https://example.com/docs/` |
+/// | `/guide` | `/guide/` | `https://example.com/docs/guide/` |
+/// | `/about.html` | `/about.html` | `https://example.com/docs/about.html` |
 public final class PageAddress {
+
+  private static final Pattern DOT = Pattern.compile("%2e", Pattern.CASE_INSENSITIVE);
+
+  /// Segments that read the same in every place a URL is written, none of them `.` or `..`.
+  private static final Pattern BASE_PATH =
+      Pattern.compile("(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._~-]+)*/?");
 
   private final String routePath;
   private final URI documentUri;
+
+  private final BasePath basePath;
   private final @Nullable URI absoluteUrl;
 
   private PageAddress(String routePath, @Nullable URI baseUrl) {
     this.routePath = normalize(routePath);
     this.documentUri = documentUriOf(this.routePath);
-    this.absoluteUrl =
-        baseUrl == null ? null : URI.create(baseUrl.resolve(documentUri).toASCIIString());
+    this.basePath = BasePath.of(baseUrl);
+    this.absoluteUrl = baseUrl == null ? null : published(baseUrl, documentUri);
   }
 
   /// The address of the route at `routePath`, without an absolute URL. Throws
@@ -41,11 +52,10 @@ public final class PageAddress {
     return new PageAddress(routePath, null);
   }
 
-  /// Returns this address published under `baseUrl`, such as `https://example.com`. A trailing `/`
-  /// on the base URL is ignored. Throws IllegalArgumentException unless `baseUrl` is an absolute
-  /// `http` or `https` origin: a host and no user info, path, query, or fragment. Route paths and
-  /// authored links are not rewritten for subdirectory hosting, so a base path would publish URLs
-  /// that the pages do not link to.
+  /// Returns this address published under `baseUrl`, such as `https://example.com` or
+  /// `https://example.com/docs`. A trailing `/` on the base URL is ignored. Throws
+  /// IllegalArgumentException unless `baseUrl` is an absolute `http` or `https` URL with a host and
+  /// no user info, query, or fragment, whose path segments hold only letters, digits and `_~.-`.
   @CheckReturnValue
   public PageAddress withBaseUrl(URI baseUrl) {
     var scheme = baseUrl.getScheme();
@@ -53,9 +63,7 @@ public final class PageAddress {
         || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))
         || baseUrl.getHost() == null
         || baseUrl.getRawUserInfo() != null
-        || !(baseUrl.getRawPath() == null
-            || baseUrl.getRawPath().isEmpty()
-            || baseUrl.getRawPath().equals("/"))
+        || !BASE_PATH.matcher(Objects.requireNonNullElse(baseUrl.getRawPath(), "")).matches()
         || baseUrl.getRawQuery() != null
         || baseUrl.getRawFragment() != null) {
       throw new IllegalArgumentException(
@@ -69,7 +77,8 @@ public final class PageAddress {
     return routePath;
   }
 
-  /// The browser URL of the page relative to the site root, such as `/guide/`.
+  /// The browser URL of the page relative to the site root, such as `/guide/`. Write links this
+  /// way: the compiler adds the path of the base URL.
   public URI documentUri() {
     return documentUri;
   }
@@ -86,6 +95,22 @@ public final class PageAddress {
   /// no base URL.
   public Optional<URI> absoluteUrl() {
     return Optional.ofNullable(absoluteUrl);
+  }
+
+  /// The absolute URL that `reference`, written as it would appear on this page, leads to. One that
+  /// starts with `/` starts at the site root, so `/og.png` gives `https://example.com/docs/og.png`.
+  /// Empty for a relative reference when the site has no base URL.
+  public Optional<URI> absoluteUrl(URI reference) {
+    if (reference.isAbsolute()) {
+      return Optional.of(reference);
+    }
+    if (absoluteUrl == null) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        reference.getRawAuthority() == null && reference.toString().startsWith("/")
+            ? published(absoluteUrl, reference)
+            : absoluteUrl.resolve(reference));
   }
 
   /// Whether `href`, written as it would appear on this page, links to this page. The link is
@@ -105,38 +130,55 @@ public final class PageAddress {
     if (local.isEmpty()) {
       return false;
     }
-    var path = local.orElseThrow();
-    if (path.endsWith("/index.html")) {
-      path = path.substring(0, path.length() - "index.html".length());
-    }
-    var current = Objects.requireNonNull(documentUri.getPath());
+    var path = directoryOfIndex(local.orElseThrow());
+    var current = directoryOfIndex(Objects.requireNonNull(documentUri.getPath()));
     return path.equals(current) || (path + "/").equals(current);
   }
 
-  /// Resolves a reference to its local decoded path, ignoring the query and fragment. References
-  /// with an authority require a configured base URL with the same scheme, host and effective port.
+  /// The directory URL that serves `path` when it names an index file, otherwise `path`.
+  private static String directoryOfIndex(String path) {
+    return path.endsWith("/index.html")
+        ? path.substring(0, path.length() - "index.html".length())
+        : path;
+  }
+
+  /// Resolves a reference to the decoded path it names in this site, from the site root, ignoring
+  /// the query and fragment. It is empty for a reference that leaves the site. One with an
+  /// authority is in the site when it has the scheme, host and effective port of a configured base
+  /// URL, and the path of that URL.
   public Optional<String> resolvePath(URI reference) {
-    String path;
+    var rawPath = Objects.requireNonNullElse(reference.getRawPath(), "");
     if (reference.isAbsolute() || reference.getRawAuthority() != null) {
-      if (absoluteUrl == null) {
+      if (absoluteUrl == null || !sameOrigin(absoluteUrl.resolve(reference), absoluteUrl)) {
         return Optional.empty();
       }
-      var resolved = absoluteUrl.resolve(reference);
-      if (!sameOrigin(resolved, absoluteUrl)) {
-        return Optional.empty();
-      }
-      path = resolved.normalize().getPath();
-    } else {
-      var rawPath = reference.getRawPath();
-      if (rawPath == null || rawPath.isEmpty()) {
-        return Optional.of(Objects.requireNonNull(documentUri.getPath()));
-      }
-      path = documentUri.resolve(reference).normalize().getPath();
+      return withinSite(rawPath.isEmpty() ? "/" : rawPath);
     }
-    if (path == null || path.isEmpty()) {
-      path = "/";
+    if (rawPath.isEmpty()) {
+      return Optional.of(Objects.requireNonNull(documentUri.getPath()));
     }
-    return Optional.of(withinRoot(path));
+    var page = documentUri.toString();
+    var directory = page.substring(0, page.lastIndexOf('/') + 1);
+    return withinSite(basePath.value() + (rawPath.startsWith("/") ? rawPath : directory + rawPath));
+  }
+
+  /// The decoded path from the site root of `rawPath`, which starts at the root of the origin, or
+  /// empty when it is outside the site.
+  private Optional<String> withinSite(String rawPath) {
+    var path = withoutDots(rawPath);
+    var root = basePath.value();
+    if (path.equals(root)) {
+      return Optional.of("/");
+    }
+    return path.startsWith(root + "/")
+        ? Optional.of(path.substring(root.length()))
+        : Optional.empty();
+  }
+
+  /// `rootRelative`, which starts at the site root, as an absolute URL.
+  private URI published(URI base, URI rootRelative) {
+    return URI.create(
+        base.resolve(basePath.value() + rootRelative.toASCIIString()).toASCIIString());
   }
 
   private static boolean sameOrigin(URI a, URI b) {
@@ -154,13 +196,25 @@ public final class PageAddress {
     return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
   }
 
-  /// `path` with the `..` segments that climb above the root dropped, as browsers resolve them.
-  private static String withinRoot(String path) {
-    var resolved = path;
-    while (resolved.startsWith("/../") || resolved.equals("/..")) {
-      resolved = resolved.substring(3);
+  /// The absolute `rawPath` decoded, without its `.` and `..` segments, as browsers resolve them. A
+  /// `..` that climbs above the root is dropped. Empty segments stay: `/a//b` is not `/a/b`.
+  private static String withoutDots(String rawPath) {
+    var segments = new ArrayList<String>();
+    var directory = false;
+    for (var segment : rawPath.substring(1).split("/", -1)) {
+      var name = DOT.matcher(segment).replaceAll(".");
+      directory = name.equals(".") || name.equals("..");
+      if (!directory) {
+        segments.add(segment);
+      } else if (name.equals("..") && !segments.isEmpty()) {
+        segments.removeLast();
+      }
     }
-    return resolved.isEmpty() ? "/" : resolved;
+    if (directory) {
+      segments.add("");
+    }
+    return Objects.requireNonNull(
+        URI.create("http://localhost/" + String.join("/", segments)).getPath());
   }
 
   private static String normalize(String rawPath) {

@@ -1,5 +1,6 @@
 package dev.nthings.tessera.browser;
 
+import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;

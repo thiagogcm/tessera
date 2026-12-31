@@ -4,7 +4,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
-import org.assertj.core.api.Assertions;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
 /// The live search palette on the search page.
@@ -57,6 +57,6 @@ class SearchPaletteIT {
     assertThat(query).hasValue("guides cafe");
     query.press("Enter");
     assertThat(query).isHidden();
-    Assertions.assertThat(page.url()).endsWith("#cafe-three");
+    assertThat(page).hasURL(Pattern.compile("#cafe-three$"));
   }
 }

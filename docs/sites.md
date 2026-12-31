@@ -25,13 +25,12 @@ SiteWriter.writeToDirectory(compiled, Path.of("target/site"));
 | --- | --- |
 | `.withLang(Locale)` | `<html lang>` with the BCP 47 language tag |
 | `.withDescription(String)` | `<meta name="description">`, the route's `search-index.json` entry, and its `SiteNavigation.searchPalette` item |
-| `.withSeo(SeoMetadata)` | Canonical URL, robots directives, sitemap settings and social previews |
+| `.withSeo(SeoMetadata)` | Canonical URL, robots directives, and sitemap settings |
 
 Navigation and site search each default to the document title. Set them independently when several projects share a heading:
 
 ```java
-var seo = SeoMetadata.defaults().withLastModified(LocalDate.of(2026, 1, 5))
-    .withSocial(SocialMeta.of("Tessera architecture").withImage("/preview.png"));
+var seo = SeoMetadata.defaults().withLastModified(LocalDate.of(2026, 1, 5));
 var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
     .withNavigation(NavigationMetadata.of("Architecture").withGroup("tessera"))
     .withSearch(SearchMetadata.of("Architecture (Tessera)").withCategory("Docs")
@@ -40,7 +39,7 @@ var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
 
 The pager skips `.withHidden()` routes and stays in the current group. A hidden page has no pager links. Search `.withExcluded()` removes a page and its headings from the index and fallback palette. An optional `category` groups fallback links and matches with the keyword weight in indexed search. Search descriptions default to the document description.
 
-`SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.lastModified(date)` supplies `<lastmod>`. These settings leave site search and navigation unchanged.
+`SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.withLastModified(date)` supplies `<lastmod>`. Add link previews with the [`SocialMeta`](documents.md#add-link-preview-tags) component. These settings leave site search and navigation unchanged.
 
 | Logical route | Public document URL (`documentUri()`) | Generated file     |
 | ------------- | ------------------------------------- | ------------------ |
@@ -55,11 +54,30 @@ Create a `SiteDefinition` with `SiteDefinition.of(routes)`. Each `with...` call 
 - `withAssets(Asset...)`: Static files published alongside pages.
 - `withFonts(FontFace...)`: Self-hosted font faces (see [Self-host fonts](#self-host-fonts)).
 - `withIcon(Asset)`: The image browsers show for the site in tabs and bookmarks. It is published like an asset, and every page links it. One SVG serves every size.
-- `withBaseUrl(URI.create("https://example.com"))`: Takes a site origin (no path). Generates `sitemap.xml` and gives each page a `<link rel="canonical">` to its absolute URL, such as `https://example.com/guide/`. Omit it to skip both.
+- `withBaseUrl(URI.create("https://example.com"))`: The URL the site is published at. Generates `sitemap.xml` and gives each page a `<link rel="canonical">` to its absolute URL, such as `https://example.com/guide/`. Omit it to skip both. The URL can have a path, for a site that [shares its origin](#publish-under-a-path).
 - `withHeaders(SequencedMap<String, String>)`: Response headers for every page and file; defaults to `SiteDefinition.DEFAULT_HEADERS`.
 - `withLinkSpeculation(LinkSpeculation)`: Defaults to `PRERENDER`. Pages with a browser-bundle deployment policy publish rules via a `Speculation-Rules` response header; other pages embed them in `<head>`. The rules leave out [dynamic routes](#combine-static-pages-with-a-backend) and redirects that lead to them.
 
 Pass individual assets, font faces and search keywords directly, or pass a list when the values come from data. Each call replaces that setting. For example, `site.withFonts()` clears all font faces on the returned copy. Dynamic routes accept individual paths or a collection.
+
+### Publish under a path
+
+A GitHub Pages project site shares the origin of its owner and lives under a path. Put that path in the base URL and keep writing every route, asset, link and redirect from the root of your site:
+
+```java
+var site =
+    SiteDefinition.of(
+            SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.a("/guide/", "Guide")))),
+            SiteRoute.of("/guide", PageDocument.of("Guide", Elements.main(Elements.h1("Guide")))))
+        .withBaseUrl(URI.create("https://user.github.io/project"));
+```
+
+The compiler publishes the link as `/project/guide/`. It adds the path to URLs in attributes, typed CSS images, fonts, script modules, workers, browser bundles, search results, speculation rules and redirect targets. To move the site to its own domain, change the base URL. Path segments use letters, digits and `_~.-`. A link that already includes the path reports `missing-route-or-asset`.
+
+- Raw HTML, CSS text passed to `stylesheet(...)`, script sources and the contents of assets are published as written. Use relative URLs there. A script can also read `document.documentElement.dataset.basePath`, which is absent without a path.
+- [Live views](browser-rendering.md) write links and call `fetchText("/greeting.txt", ...)` from the site root too.
+- Files are written without the path. Upload the contents of `target/site` as the project's site. GitHub Pages reads neither `_headers` nor `_redirects`.
+- The preview answers under the same path, such as `http://localhost:8080/project/`, so a URL that misses it fails there as it does on the host.
 
 Configure themes and output modes on the immutable [`Compiler`](#choose-an-output-mode) value (`Compiler.forSite().withTheme(theme).withOutputMode(mode)`).
 
@@ -78,7 +96,7 @@ Compile a standalone page with external assets:
 var page = Compiler.forPage().withOutputMode(OutputMode.external("/assets")).compile(document);
 ```
 
-Under external output, vendored modules that page scripts import are published as `<assetBase>/modules/<sanitized-name>-<hash>/<entry>`, and [browser bundles](browser-rendering.md#publish-a-browser-bundle) under `<assetBase>/wasm/`; see [Import a vendored module](documents.md#import-a-vendored-module).
+Under external output, vendored modules that page scripts import are published as `<assetBase>/modules/<sanitized-name>-<hash>/<entry>`, dedicated workers under `<assetBase>/workers/`, and [browser bundles](browser-rendering.md#publish-a-browser-bundle) under `<assetBase>/wasm/`; see [Import a vendored module](documents.md#import-a-vendored-module).
 
 Asset base paths must be absolute URL paths of ASCII letters, digits, `.`, `_` and `-`; relative paths, `//`, and `..` are rejected. Because filenames include content hashes, changing a resource produces a new URL.
 
@@ -140,18 +158,18 @@ erDiagram
 
 | Result type | Accessors |
 | --- | --- |
-| `CompiledPage` | `html()`, `css()`, `assets()`, `headers()` |
-| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()` |
+| `CompiledPage` | `html()`, `css()`, `assets()`, `headers()`, `bundles()`, `embedded()`, `warnings()`, `sizes()` |
+| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `redirects()`, `bundles()`, `embedded()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
 
 `site.stylesheets("/guide/")` gives the generated stylesheet URLs in link order. The full map uses the same normalized keys as `site.pages()`. Read the files from `site.assets()` or use `site.page("/guide/").css()` for the combined text. Use `site.pages()` to read HTML without decoding CSS.
 
 ## Measure published bytes
 
-Use `compileWithSizes` to get a [size report](../examples/static/example/Sizes.java) and the output from the same compilation. Plain `compile` skips accounting.
+Call `sizes()` on a compiled page or site for a [size report](../examples/static/example/Sizes.java) of that exact output.
 
 ```java
-var publication = Compiler.forSite().compileWithSizes(site);
-SiteWriter.writeToDirectory(publication.output(), Path.of("target/site"));
+var publication = Compiler.forSite().compile(site);
+SiteWriter.writeToDirectory(publication, Path.of("target/site"));
 var sizes = publication.sizes();
 System.out.printf("%d HTML + %d external = %d bytes%n",
     sizes.htmlBytes(), sizes.externalBytes(), sizes.totalBytes());
@@ -161,9 +179,9 @@ sizes.files().stream().limit(5)
 
 `files()` lists every emitted path, largest first. A shared font counts once. Identical bytes at two paths count twice. The total includes lazy images, the search index and deployment files such as `_headers`, `_redirects` and `sitemap.xml` when present. The writer’s `.tessera-site` marker and files retained from earlier builds are outside the report.
 
-For a standalone document, use `Compiler.forPage().compileWithSizes(document)`. The HTML has no assigned path. In inline mode its UTF-8 length is the entire publication. `sizes.embedded()` lists payloads already counted inside that HTML. Each entry compares the emitted bytes with `sourceBytes()` before escaping or compression and Base64 encoding. A generated import map includes its module URLs. Raw HTML stays opaque.
+The HTML of a standalone document has no assigned path. In inline mode its UTF-8 length is the entire publication. `sizes.embedded()` lists payloads already counted inside that HTML. Each entry compares the emitted bytes with `sourceBytes()` before escaping or compression and Base64 encoding. A generated import map includes its module URLs. Raw HTML stays opaque.
 
-`sizes.bundles()` groups [Web Image activations](browser-rendering.md#choose-when-the-application-starts) by page and bundle. The bootstrap runs at page load. If any host starts on `LOAD`, all hosts of that bundle start then. Otherwise the first applicable `VISIBLE` or `PRESS` event starts them. `publication.output().bundles()` also works without size measurement. Each entry maps stable resource IDs to output paths. For example, `search.image` resolves to the hashed Wasm file for that build.
+`sizes.bundles()` groups [Web Image activations](browser-rendering.md#choose-when-the-application-starts) by page and bundle. The bootstrap runs at page load. If any host starts on `LOAD`, all hosts of that bundle start then. Otherwise the first applicable `VISIBLE` or `PRESS` event starts them. `publication.bundles()` gives the same list. Each entry maps stable resource IDs to output paths. For example, `search.image` resolves to the hashed Wasm file for that build.
 
 Declare files fetched by the application on activation with the entry. Tessera publishes them at their original paths and checks collisions. The application decides when to fetch them.
 
@@ -285,7 +303,7 @@ switches to a landscape at 640 CSS pixels, and offers two resolutions of a panor
 ```java
 var detail = Image.of("/assets/detail.jpg", "Fishing boats in the harbor")
     .dimensions(480, 480)
-    .inlineSize(CssLength.pct(100)).blockSize(CssLength.auto());
+    .inlineSize(CssLength.pct(100));
 var panorama = ImageSources.widths("100vw",
     new ImageSources.Width("/assets/harbor.jpg", 1280),
     new ImageSources.Width("/assets/harbor-large.jpg", 2560));
@@ -304,7 +322,7 @@ one loading policy on the fallback `img`:
 
 - **Ratio:** set `dimensions` on the fallback. A CSS `aspect-ratio` would stretch the other
   compositions, so the compiler reports
-  [`picture-ratio`](diagnostics.md#identity-markup-and-security). To crop every composition
+  [`picture-ratio`](rules.md#picture-ratio). To crop every composition
   to one ratio, add `objectFit(ObjectFit.COVER)`.
 - **Focus:** `ImageFocus.crop` computes one position from the fallback's coordinates and
   applies it to every source. Use it only when the subject sits at the same relative point
@@ -402,7 +420,7 @@ Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `im
 - Query strings remain in output but are ignored during target lookup.
 - Percent-encoded paths and fragments are decoded for comparison (`+` in a fragment stays `+`).
 - Explicit `index.html` links are accepted for directory routes.
-- With `withBaseUrl`, absolute and protocol-relative URLs matching the site's scheme, host and effective port get the same checks as local URLs. Other origins are skipped. Without a base URL the compiler skips URLs with an authority.
+- With `withBaseUrl`, absolute and protocol-relative URLs matching the site's scheme, host, effective port and path get the same checks as local URLs. Others are skipped. A relative link that climbs out of the site's path is reported. Without a base URL the compiler skips URLs with an authority.
 
 | Source route | Authored link | Validated destination |
 | --- | --- | --- |
@@ -430,7 +448,7 @@ Each `withRedirect` adds one permanent redirect. Endpoints and redirects use onl
 
 The compiler builds `search-index.json` automatically from routes and [outlined headings](documents.md#outline-headings-and-build-a-table-of-contents) (`Section` and outlined `Heading` elements), independent of `TableOfContents`.
 
-`SiteNavigation` (in `dev.nthings.tessera.compiler`) derives navigation components directly from your routes:
+`SiteNavigation` (in `dev.nthings.tessera.site`) derives navigation components directly from your routes:
 
 - `SiteNavigation.searchPalette(site.routes(), "Pages")` groups included routes by search category, using "Pages" as the default.
 - `SiteNavigation.docPager(site.routes(), current)` links adjacent visible routes in the current navigation group, in declaration order.
@@ -452,11 +470,12 @@ DocumentComponent layout =
     };
 ```
 
-| `PageAddress` member | Value for route `/guide` under `baseUrl("https://example.com")` |
+| `PageAddress` member | Value for route `/guide` under `withBaseUrl(URI.create("https://example.com"))` |
 | --- | --- |
 | `routePath()` | `/guide` |
 | `documentUri()` | `/guide/` |
-| `absoluteUrl()` | `https://example.com/guide/` (empty without a `baseUrl`) |
+| `absoluteUrl()` | `https://example.com/guide/` (empty without a base URL) |
+| `absoluteUrl(URI.create("/og.png"))` | `https://example.com/og.png`, under the path of the base URL if it has one |
 | `isCurrent(href)` | `true` for `/guide`, `/guide/`, `/guide/index.html`, `./`, `#install`, and same-origin absolute URLs of the page |
 
 `isCurrent` resolves the link against `documentUri()` exactly as [site link validation](#write-links-as-browser-urls) does, ignoring the query and fragment. A page compiled on its own with `Compiler.forPage()` has no address, so `context.address()` is empty.
@@ -525,7 +544,7 @@ Every compiled site publishes `/_headers`, the header rules file Cloudflare Page
 
 - `/*` carries the site headers. Replace the defaults with `withHeaders`, for example to add a `Content-Security-Policy` or `Permissions-Policy`, or pass an empty map to send none.
 - Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching.
-- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL.
+- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, so a page with a bundle must satisfy both its own `Content-Security-Policy` and one from `withHeaders`. The preview server does the same.
 
 Add a not-found route to replace the host's generic error page:
 
@@ -537,15 +556,15 @@ It is an ordinary route at `/404.html`, hidden from navigation and search, which
 
 ## Publish and preview
 
-Write to a dedicated directory such as `target/site` with `SiteWriter.writeToDirectory(compiled, output)`. The default `SiteWriter.Cleanup.REPLACE` removes stale output and retains top-level dot entries such as `.git`. Use `SiteWriter.writeToDirectory(compiled, output, SiteWriter.Cleanup.PRESERVE)` to keep other unrelated files too. A preserved file that would have to become a directory, or vice versa, aborts publication.
+Write to a dedicated directory such as `target/site` with `SiteWriter.writeToDirectory(compiled, output)`. The default `SiteWriter.Cleanup.REPLACE` removes stale output and retains top-level dot entries it did not publish, such as `.git`. Use `SiteWriter.writeToDirectory(compiled, output, SiteWriter.Cleanup.PRESERVE)` to keep other unrelated files too. A preserved file that would have to become a directory, or vice versa, aborts publication.
 
-The writer marks each directory it fills with a `.tessera-site` file. The compiler reserves that top-level path and rejects any output that would use it as a file or directory with `file-path-collision`. `REPLACE` accepts a directory that has this marker, is new, or holds only dot entries. It refuses any other directory with an `IllegalArgumentException` and changes nothing, so a mistyped path cannot delete your files. Keep the marker when you commit or copy the output to a place you publish to again. `PRESERVE` never adds the marker to a directory that already held other files.
+The writer marks each directory it fills with a `.tessera-site` file. The compiler reserves that top-level path and rejects any output that would use it as a file or directory with `file-path-collision`. The marker lists the published files, so `REPLACE` also removes stale dot entries of an earlier build, such as `.well-known/security.txt`, and keeps the rest. `REPLACE` accepts a directory that has this marker, is new, or holds only dot entries. It refuses any other directory with an `IllegalArgumentException` and changes nothing, so a mistyped path cannot delete your files. Keep the marker when you commit or copy the output to a place you publish to again. `PRESERVE` leaves no marker in a directory that holds other files, so a later `REPLACE` refuses it.
 
 Use one writer per directory. The writer stages the complete output beside the destination. Replacing an existing directory takes two atomic moves, so a reader can briefly see a missing directory. If the second move fails, the writer attempts to restore the previous tree and reports its backup path if recovery fails. Allow space for both trees and use a filesystem that supports atomic directory moves. Upload the finished directory after the writer returns.
 
 - Enable directory indexes and redirect extensionless directory paths (such as `/guide`) to trailing slashes (`/guide/`). Cloudflare Pages and Netlify do this by default.
 - On a host that does not read `_headers`, apply `compiled.siteHeaders()` to every response and `compiled.headers()` to the routes that mount [browser bundles](browser-rendering.md#publish-a-browser-bundle).
-- Setting an external asset base relocates generated assets; it does not rewrite route paths or authored links for subdirectory hosting.
+- An external asset base relocates generated assets inside the site. For a site under a path, [set it in the base URL](#publish-under-a-path).
 
 To preview a compiled site in memory with accurate headers and redirects:
 

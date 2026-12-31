@@ -4,7 +4,6 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
-import dev.nthings.tessera.core.AriaSort;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.TableLayout;
@@ -66,12 +65,7 @@ class TableColumnsTest {
     var table = COLUMNS.table("checks", "Checks", List.of(), NAME.ascending());
     var links =
         table.sortHeaders((label, next) ->
-            Elements.a(
-                    "/checks/"
-                        + next.key()
-                        + "/"
-                        + (next.direction() == AriaSort.DESCENDING ? "down" : "up")
-                        + "/")
+            Elements.a("/checks/" + next.key() + "/" + (next.descending() ? "down" : "up") + "/")
                 .child(label));
     var page = renderMain(links);
     assertThat(page.element("[aria-sort=ascending] a")).hasAttribute("href", "/checks/name/down/");
@@ -84,7 +78,7 @@ class TableColumnsTest {
   void refusesAmbiguousOrUnknownOrders() {
     var columns = TableColumns.of(Check::name, NAME, LATENCY, NAME);
     assertThatIllegalArgumentException().isThrownBy(() -> columns.table("a", "Checks", CHECKS));
-    var unknown = new TableOrder("region", AriaSort.ASCENDING);
+    var unknown = new TableOrder("region", false);
     assertThatIllegalArgumentException()
         .isThrownBy(() -> COLUMNS.table("b", "Checks", CHECKS, unknown));
   }

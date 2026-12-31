@@ -13,11 +13,12 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Typography;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.css.Tints;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -76,6 +77,13 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
     }
   }
 
+  /// The colors of the kind, set on the host so that all callouts share one set of rules.
+  private static final DesignToken.Color TONE =
+      new DesignToken.Color("callout-tone", Tone.INFO.color());
+
+  private static final DesignToken.Color FILL =
+      new DesignToken.Color("callout-fill", Tokens.SURFACE_CARD);
+
   private final Kind kind;
   private @Nullable String customTitle;
   private final List<Element> children = new ArrayList<>();
@@ -112,7 +120,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
     return this;
   }
 
-  private static void styles(ScopeStyle scope) {
+  private static void styles(ComponentStyle<Callout> scope) {
     scope
         .root(s ->
             s.flex()
@@ -122,28 +130,31 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
                 .py(Tokens.SPACE_4)
                 .my(Tokens.SPACE_5)
                 .rounded(Tokens.RADIUS_LG)
-                .border(Border.none()))
-        .select(
-            HEADER.selector(),
+                .bg(FILL)
+                .border(Border.none())
+                .borderInlineStart(Border.solid(CssLength.px(4), TONE)))
+        .part(
+            HEADER,
             s ->
                 s.flex()
                     .itemsCenter()
                     .gap(Tokens.SPACE_2)
                     .typography(Typography.LABEL)
                     .textColor(Tokens.CONTROL_FG))
-        .select(
-            ICON.selector(),
+        .part(
+            ICON,
             s ->
                 s.inlineFlex()
                     .itemsCenter()
                     .justifyCenter()
                     .inlineSize(CssLength.rem(1.25))
-                    .blockSize(CssLength.rem(1.25)))
-        .select(
-            CONTENT.selector(),
+                    .blockSize(CssLength.rem(1.25))
+                    .textColor(TONE))
+        .part(
+            CONTENT,
             s -> s.fontSize(Tokens.FONT_SIZE_MD).lineHeight(1.6).textColor(Tokens.CONTROL_FG))
-        .select(":scope > .callout-content > :first-child", s -> s.mt(CssLength.px(0)))
-        .select(":scope > .callout-content > :last-child", s -> s.mb(CssLength.px(0)));
+        .select(CONTENT.selector() + " > :first-child", s -> s.mt(CssLength.px(0)))
+        .select(CONTENT.selector() + " > :last-child", s -> s.mb(CssLength.px(0)));
   }
 
   @Override
@@ -153,19 +164,16 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
         div()
             .attr("class", "callout-header")
             .children(
-                span()
-                    .attr("class", "callout-icon")
-                    .textColor(kind.tone.color())
-                    .child(Icon.stroked(16, 16, 1.75, kind.shapes)),
+                span().attr("class", "callout-icon").child(Icon.stroked(16, 16, 1.75, kind.shapes)),
                 span().attr("class", "callout-title").text(displayTitle));
 
     var content = div().attr("class", "callout-content").children(children);
 
     return aside()
         .role(Role.NOTE)
-        .attr("class", "callout callout--" + CssNames.of(kind))
-        .bg(Tints.CALLOUT.fill(kind.tone))
-        .borderInlineStart(Border.solid(CssLength.px(4), kind.tone.color()))
+        .attr("class", "callout callout--" + Identifiers.fromConstant(kind.name()))
+        .token(TONE, kind.tone.color())
+        .token(FILL, Tints.CALLOUT.fill(kind.tone))
         .children(header, content);
   }
 }

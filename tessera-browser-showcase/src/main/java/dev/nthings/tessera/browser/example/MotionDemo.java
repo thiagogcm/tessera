@@ -1,13 +1,13 @@
 package dev.nthings.tessera.browser.example;
 
-import dev.nthings.tessera.browser.AnimationEvent;
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Events;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.MotionEvent;
-import dev.nthings.tessera.browser.TransitionEvent;
+import dev.nthings.tessera.browser.event.AnimationEvent;
+import dev.nthings.tessera.browser.event.Events;
+import dev.nthings.tessera.browser.event.MotionEvent;
+import dev.nthings.tessera.browser.event.TransitionEvent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Animatable;
@@ -42,8 +42,6 @@ final class MotionDemo {
   private boolean instant;
 
   LiveContent view(BrowserRoot root) {
-    var entries = Elements.ol().ariaLabel("Motion log");
-    log.forEach(entry -> entries.child(Elements.li(entry)));
     return LiveElement.of(Elements.section(Elements.h3("Review card")))
         .children(
             Live.effect(
@@ -67,7 +65,7 @@ final class MotionDemo {
             Ui.button("Send to review", () -> move(root, true)),
             Ui.button("Return to draft", () -> move(root, false)),
             Ui.checkbox("Instant moves", instant, value -> instant = value))
-        .child(entries);
+        .child(Ui.log("Motion log", log));
   }
 
   private void startStamp(BrowserRoot root) {
@@ -106,7 +104,7 @@ final class MotionDemo {
   }
 
   private void checkStamp(BrowserRoot root) {
-    if (stamping && (!safe || !root.services().animating(stamp, PRESS))) {
+    if (stamping && (!safe || !root.services().element(stamp).animating(PRESS))) {
       stamping = false;
       log.add("Stamped");
       root.invalidate();
@@ -149,7 +147,7 @@ final class MotionDemo {
 
   // Reversing the move cancels the old transition. Its cancellation must not finish the new one.
   private void checkMove(BrowserRoot root) {
-    if (moving && (!safe || !root.services().transitioning(card, Animatable.TRANSLATE))) {
+    if (moving && (!safe || !root.services().element(card).transitioning(Animatable.TRANSLATE))) {
       moving = false;
       log.add(review ? "In review" : "In draft");
       root.invalidate();

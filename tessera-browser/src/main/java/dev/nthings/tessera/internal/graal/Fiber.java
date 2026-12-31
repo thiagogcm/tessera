@@ -3,7 +3,6 @@ package dev.nthings.tessera.internal.graal;
 import java.lang.Thread.State;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import org.graalvm.webimage.api.JS;
 import org.graalvm.webimage.api.JSObject;
@@ -117,7 +116,7 @@ final class Fiber {
     }
   }
 
-  /// Waits until `thread` ends, for at most `nanos`.
+  /// Waits until `thread` ends, for at most `nanos`; [Long#MAX_VALUE] stands for no limit.
   ///
   /// @return whether it has ended
   static boolean join(Thread thread, long nanos) throws InterruptedException {
@@ -139,11 +138,6 @@ final class Fiber {
       fiber.joining.remove(Thread.currentThread());
     }
     return true;
-  }
-
-  /// Milliseconds as nanoseconds, where zero stands for no limit, as in [Thread#join(long)].
-  static long limit(long millis) {
-    return millis == 0 ? Long.MAX_VALUE / 2 : TimeUnit.MILLISECONDS.toNanos(millis);
   }
 
   /// Rejects the page's own thread, which cannot wait.

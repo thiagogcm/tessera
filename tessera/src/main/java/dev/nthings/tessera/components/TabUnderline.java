@@ -5,7 +5,6 @@ import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transition;
 
@@ -15,7 +14,8 @@ final class TabUnderline {
   private TabUnderline() {}
 
   /// Anchor-positioned underline sliding to the tab carrying `anchorIdent`.
-  static ScopeStyle apply(ScopeStyle scope, String barSelector, Anchor anchorIdent) {
+  static <C> ComponentStyle<C> apply(
+      ComponentStyle<C> scope, String barSelector, Anchor anchorIdent) {
     return scope.select(
         barSelector,
         s ->

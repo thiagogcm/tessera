@@ -3,14 +3,14 @@ package dev.nthings.tessera.browser.example;
 import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Events;
-import dev.nthings.tessera.browser.KeyboardEvent;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveDialog;
 import dev.nthings.tessera.browser.LiveDialog.Mode;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.event.Events;
+import dev.nthings.tessera.browser.event.KeyboardEvent;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.core.ElementRef;
@@ -109,7 +109,7 @@ final class DialogDemo {
                 .text(saving ? "Saving" : "Save")
                 .onClick(root.update(() -> confirming = true)))
         .child(confirmation)
-        .child(Ui.button("Show filters", () -> root.services().show(filtersRef)))
+        .child(Ui.button("Show filters", () -> root.services().element(filtersRef).show()))
         .child(filters)
         .child(tour)
         .child(help.triggerButton("Open help"))
@@ -129,7 +129,8 @@ final class DialogDemo {
         };
     if (change != null) {
       event.preventDefault();
-      root.update(change).run();
+      change.run();
+      root.invalidate();
     }
   }
 }

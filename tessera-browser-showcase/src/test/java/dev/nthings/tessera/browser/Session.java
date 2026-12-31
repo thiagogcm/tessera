@@ -3,6 +3,7 @@ package dev.nthings.tessera.browser;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.Clock;
 import com.microsoft.playwright.ConsoleMessage;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
@@ -10,6 +11,7 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
 import dev.nthings.tessera.page.CompiledPage;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -116,6 +118,30 @@ final class Session {
         });
   }
 
+  /// Opens `path` and stops the page's clock once `mounted` appears. An installed clock keeps
+  /// running with real time, so a slow assertion would let extra timers fire. From here only
+  /// `page.clock().runFor` moves it, and a render needs that too.
+  void openWithStoppedClock(String path, Locator mounted) {
+    page.clock().install(new Clock.InstallOptions().setTime(0));
+    open(path);
+    assertThat(mounted).isVisible();
+    page.clock().pauseAt(Duration.ofMinutes(1).toMillis());
+  }
+
+  /// Holds every request that matches `pattern` until [#release].
+  List<Route> hold(String pattern) {
+    var held = new ArrayList<Route>();
+    page.route(pattern, held::add);
+    return held;
+  }
+
+  /// Waits until a request is held, then lets it and every later one through.
+  void release(List<Route> held) {
+    page.waitForCondition(() -> !held.isEmpty());
+    page.unrouteAll();
+    held.forEach(Route::resume);
+  }
+
   /// Allows errors containing non-empty `fragment`, however many are reported.
   void expectError(String fragment) {
     if (fragment.isBlank()) {
@@ -126,14 +152,8 @@ final class Session {
 
   /// Waits until an error containing `fragment` is reported, and allows it.
   void awaitError(String fragment) {
-    awaitErrors(1, fragment);
-  }
-
-  /// Waits until at least `count` errors matching `fragment` have been reported, and allows them.
-  void awaitErrors(int count, String fragment) {
     expectError(fragment);
-    page.waitForCondition(
-        () -> errors.stream().filter(error -> error.contains(fragment)).count() >= count);
+    page.waitForCondition(() -> errors.stream().anyMatch(error -> error.contains(fragment)));
   }
 
   /// Every error reported so far, expected or not.
@@ -176,6 +196,13 @@ final class Session {
     } else {
       assertThat(list).hasText(items);
     }
+  }
+
+  /// Asserts that the page needs no horizontal scrolling at its current width.
+  void assertNoSidewaysScroll() {
+    Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        .as("the page fits its width")
+        .isEqualTo(true);
   }
 
   /// `[selectionStart, selectionEnd, selectionDirection]` of a text control, as a list.

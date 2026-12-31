@@ -7,7 +7,6 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Typography;
@@ -127,16 +126,16 @@ public final class Field extends BuiltinScope<Field> {
         host, control, select == null ? null : select.scoped(_ -> control), message);
   }
 
-  private static void styles(ScopeStyle scope) {
+  private static void styles(ComponentStyle<Field> scope) {
     // Match this field’s own control. Descendant matches can bleed across repeated scopes.
     var invalid = ":scope:has(> " + State.selector(State.USER_INVALID) + ") ";
     var valid = ":scope:has(> " + State.selector(State.USER_VALID) + ") ";
     scope
         .root(s -> s.flex().flexCol().gap(Tokens.SPACE_1))
-        .select(LABEL.selector(), s -> s.typography(Typography.LABEL).textColor(Tokens.CONTROL_FG))
-        .select(HINT.selector(), s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
-        .select(
-            ERROR.selector(),
+        .part(LABEL, s -> s.typography(Typography.LABEL).textColor(Tokens.CONTROL_FG))
+        .part(HINT, s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
+        .part(
+            ERROR,
             s ->
                 s.hidden()
                     .fontSize(Tokens.FONT_SIZE_XS)

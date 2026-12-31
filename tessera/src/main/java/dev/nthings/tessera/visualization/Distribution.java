@@ -2,6 +2,7 @@ package dev.nthings.tessera.visualization;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
@@ -27,24 +28,22 @@ public final class Distribution {
   private final long[] values;
   private final long[] cumulative;
 
-  private Distribution(TreeMap<Long, Long> counts) {
-    values = new long[counts.size()];
-    cumulative = new long[values.length];
-    int i = 0;
-    long total = 0;
-    for (var entry : counts.entrySet()) {
-      values[i] = entry.getKey();
-      total = Math.addExact(total, entry.getValue());
-      cumulative[i++] = total;
+  /// Takes ownership of ascending values and their positive counts.
+  private Distribution(long[] values, long[] counts) {
+    this.values = values;
+    for (int i = 1; i < counts.length; i++) {
+      counts[i] = Math.addExact(counts[i - 1], counts[i]);
     }
+    cumulative = counts;
   }
 
   public static Distribution of(long... observations) {
-    var counts = new TreeMap<Long, Long>();
+    var values = distinct(observations.clone());
+    var counts = new long[values.length];
     for (long value : observations) {
-      counts.merge(value, 1L, Math::addExact);
+      counts[Arrays.binarySearch(values, value)]++;
     }
-    return new Distribution(counts);
+    return new Distribution(values, counts);
   }
 
   /// Import exact counts for individual values. A bucket midpoint cannot recover raw observations.
@@ -58,7 +57,23 @@ public final class Distribution {
         counts.put(value, count);
       }
     });
-    return new Distribution(counts);
+    return new Distribution(unboxed(counts.keySet()), unboxed(counts.values()));
+  }
+
+  private static long[] unboxed(Collection<Long> numbers) {
+    return numbers.stream().mapToLong(Long::longValue).toArray();
+  }
+
+  /// Sorts in place. A stream would box every value to compare them.
+  private static long[] distinct(long[] values) {
+    Arrays.sort(values);
+    int size = 0;
+    for (long value : values) {
+      if (size == 0 || values[size - 1] != value) {
+        values[size++] = value;
+      }
+    }
+    return Arrays.copyOf(values, size);
   }
 
   /// Fold late reports into the same tick of a [RollingSeries].
@@ -68,16 +83,21 @@ public final class Distribution {
 
   /// Pool populations before requesting percentiles. Each observation retains its weight.
   public static Distribution combine(Iterable<Distribution> parts) {
-    var counts = new TreeMap<Long, Long>();
-    for (var part : parts) {
+    var populations = new ArrayList<Distribution>();
+    parts.forEach(populations::add);
+    var values =
+        distinct(populations.stream().flatMapToLong(p -> Arrays.stream(p.values)).toArray());
+    var counts = new long[values.length];
+    for (var part : populations) {
       long previous = 0;
       for (int i = 0; i < part.values.length; i++) {
         long through = part.cumulative[i];
-        counts.merge(part.values[i], through - previous, Math::addExact);
+        int at = Arrays.binarySearch(values, part.values[i]);
+        counts[at] = Math.addExact(counts[at], through - previous);
         previous = through;
       }
     }
-    return new Distribution(counts);
+    return new Distribution(values, counts);
   }
 
   /// Number of observations, including repetitions.

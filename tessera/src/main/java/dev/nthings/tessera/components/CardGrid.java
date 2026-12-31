@@ -7,7 +7,6 @@ import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,9 +50,9 @@ public final class CardGrid extends BuiltinScope<CardGrid> implements ParentElem
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureScope(ComponentStyle<CardGrid> scope) {
     scope
-        .root(s -> s.gridAutoFit(minCardWidth).colGap(gap).rowGap(gap))
+        .root(s -> s.gridAutoFit(minCardWidth).gap(gap))
         .select(
             ":scope > article, :scope > label",
             s ->

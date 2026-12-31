@@ -12,11 +12,13 @@ final class Attributes {
   /// `srcdoc`. Names are compared case-insensitively, as HTML does. Checks `attribute` as
   /// [#requireGeneric(String)] does and returns the name to store: lowercase on an HTML element,
   /// whose attribute names are case-insensitive, and as written on SVG, whose names such as
-  /// `viewBox` are case-sensitive.
+  /// `viewBox` are case-sensitive. A URL attribute is lowercase on both: the HTML parser reads it
+  /// so in SVG too, and the URL checks find it by that name.
   static String generic(TagName tag, String attribute) {
     requireGeneric(attribute);
-    return tag.namespace() == TagName.Namespace.HTML
-        ? attribute.toLowerCase(Locale.ROOT)
+    var lower = attribute.toLowerCase(Locale.ROOT);
+    return tag.namespace() == TagName.Namespace.HTML || TagData.URL_ATTRIBUTES.contains(lower)
+        ? lower
         : attribute;
   }
 
@@ -25,7 +27,7 @@ final class Attributes {
   /// checks. Links use `href(ElementRef)`.
   static String idList(TagName tag, String attribute) {
     var name = generic(tag, attribute);
-    if (TagData.URL_ATTRIBUTES.contains(name.toLowerCase(Locale.ROOT))) {
+    if (TagData.URL_ATTRIBUTES.contains(name)) {
       throw new IllegalArgumentException(
           "'"
               + attribute

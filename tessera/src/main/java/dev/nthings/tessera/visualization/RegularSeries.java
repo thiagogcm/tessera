@@ -39,8 +39,8 @@ public record RegularSeries<T>(TimeSeries<T> series, long step) {
 
   /// Keep an aligned interval including its two endpoints.
   public RegularSeries<T> slice(TimeWindow selected) {
-    checkGrid(selected);
-    return selected.equals(window()) ? this : series.slice(selected).regular(step);
+    var range = wholeBuckets(selected);
+    return range.equals(window()) ? this : series.slice(range).regular(step);
   }
 
   /// Link a live series to a brush and native range inputs. Incoming snapshots keep this step.
@@ -57,24 +57,19 @@ public record RegularSeries<T>(TimeSeries<T> series, long step) {
     return Math.incrementExact(series.window().duration() / step);
   }
 
-  private void checkGrid(TimeWindow selected) {
-    var window = series.window();
-    if (!window.contains(selected.start())
-        || !window.contains(selected.end())
-        || (selected.start() - window.start()) % step != 0
-        || selected.duration() % step != 0) {
-      throw new IllegalArgumentException("Select whole buckets inside the series");
-    }
+  // A viewport accepts exactly the windows that select whole buckets.
+  private TimeWindow wholeBuckets(TimeWindow selected) {
+    return new TimeViewport(window(), selected, step).window();
   }
 
   /// The preceding equal number of buckets. An unavailable period differs from an empty one.
   public Optional<SeriesReference<T>> previous(TimeWindow selected) {
-    checkGrid(selected);
-    if (selected.start() - window().start() <= selected.duration()) {
+    var range = wholeBuckets(selected);
+    if (range.start() - window().start() <= range.duration()) {
       return Optional.empty();
     }
-    long end = selected.start() - step;
-    var source = series.slice(new TimeWindow(end - selected.duration(), end));
-    return Optional.of(new SeriesReference<>(source, selected));
+    long end = range.start() - step;
+    var source = series.slice(new TimeWindow(end - range.duration(), end));
+    return Optional.of(new SeriesReference<>(source, range));
   }
 }

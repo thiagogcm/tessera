@@ -4,6 +4,7 @@ class TesseraTabs extends HTMLElement {
   constructor() {
     super();
     this.addEventListener("click", (event) => {
+      if (event.defaultPrevented) return;
       const tab = event.target.closest('[role="tab"]');
       if (this.#tabs.includes(tab) && !tab.disabled) this.#select(tab);
     });
@@ -15,11 +16,13 @@ class TesseraTabs extends HTMLElement {
   }
 
   get #tabs() {
-    return Array.from(this.querySelectorAll(':scope > [role="tablist"] > [role="tab"]'));
+    return Array.from(this.querySelector(':scope > [role="tablist"]').children);
   }
 
   #navigate(event) {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (
+      event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey
+    ) return;
     if (!NAVIGATION_KEYS.has(event.key)) return;
     const enabled = this.#tabs.filter((tab) => !tab.disabled);
     const current = enabled.indexOf(event.target.closest('[role="tab"]'));

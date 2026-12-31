@@ -44,8 +44,8 @@ public class Comparison {
       });
     }
 
-    chart.step(rate.as("Traffic", srgb(0x086957)));
-    previous.ifPresent(data -> chart.step(rate.as("Previous", srgb(0x6347ae)).against(data)));
+    chart.step(rate.trace("Traffic", srgb(0x086957)));
+    previous.ifPresent(data -> chart.step(rate.trace("Previous", srgb(0x6347ae)).against(data)));
     var aligned = current.series().align(previous);
     var active = aligned.at(4);
     body.child(chart.legend(active)).child(chart.layout(active));

@@ -9,10 +9,13 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+@DisplayName("Content frame")
 class ContentFrameTest {
   @Test
+  @DisplayName("children pick their edges by name, and bands carry the edges to their children")
   void namedEdgesCarryThroughBandsWithoutExtraMarkup() {
     var frame = Layout.frame(CssLength.ch(64), rem(72), Tokens.SPACE_4);
     var page =
@@ -27,26 +30,32 @@ class ContentFrameTest {
                     div().styles(frame.span(CONTENT, FULL)),
                     div().styles(frame.span(FULL, CONTENT)),
                     div().styles(frame.band()).child(div().styles(frame.content()))));
-    assertThat(page.dom().select("main > div > div")).hasSize(6);
-    assertThat(page.css())
-        .contains(
-            "display:grid",
-            "grid-template-columns:[leading-start]",
-            "64ch",
-            "72rem",
-            Tokens.SPACE_4.toCss(),
-            "grid-column:copy-start / copy-end",
-            "grid-column:before-start / after-end",
-            "grid-column:leading-start / trailing-end",
-            "grid-column:copy-start / trailing-end",
-            "grid-column:leading-start / copy-end",
-            "grid-template-columns:subgrid",
-            "min-inline-size:0px",
-            "column-gap:0px",
-            "row-gap:2rem");
+    var room = "calc(100% - (clamp(0px, var(--space-4), 25%) * 2))";
+    var margin = "max(0px, calc((min(72rem, " + room + ") - max(0px, 64ch)) / 2))";
+    assertThat(page.ruleOf(page.element("main > div")))
+        .isEqualTo(
+            "display:grid;grid-template-columns:[leading-start] minmax(0px, 1fr)"
+                + (" [leading-end before-start] " + margin)
+                + (" [before-end copy-start] clamp(0px, 64ch, " + room + ")")
+                + (" [copy-end after-start] " + margin)
+                + " [after-end trailing-start] minmax(0px, 1fr) [trailing-end]"
+                + ";row-gap:2rem;column-gap:0px;min-inline-size:0px");
+    assertThat(page.elements("main > div > div"))
+        .extracting(page::ruleOf)
+        .containsExactly(
+            "grid-column:copy-start / copy-end;min-inline-size:0px",
+            "grid-column:before-start / after-end;min-inline-size:0px",
+            "grid-column:leading-start / trailing-end;min-inline-size:0px",
+            "grid-column:copy-start / trailing-end;min-inline-size:0px",
+            "grid-column:leading-start / copy-end;min-inline-size:0px",
+            "display:grid;grid-template-columns:subgrid;"
+                + "grid-column:leading-start / trailing-end;column-gap:0px;min-inline-size:0px");
+    assertThat(page.ruleOf(page.element("main > div > div > div")))
+        .isEqualTo("grid-column:copy-start / copy-end;min-inline-size:0px");
   }
 
   @Test
+  @DisplayName("a subgrid places its children on the lines of the grid above it")
   void columnsInheritArbitraryParentSpans() {
     var tracks =
         NamedTracks.of("rail", px(160)).then("body", GridTrack.flexible()).then("notes", px(80));
@@ -59,14 +68,14 @@ class ContentFrameTest {
                     div()
                         .subgridColumns(tracks.span("body", "notes"))
                         .child(div().gridColumn(tracks.track("notes")))));
-    assertThat(page.css())
-        .contains(
-            "grid-template-columns:subgrid",
-            "grid-column:body-start / notes-end",
-            "grid-column:notes-start / notes-end");
+    assertThat(page.ruleOf(page.element("main > div > div")))
+        .isEqualTo("display:grid;grid-template-columns:subgrid;grid-column:body-start / notes-end");
+    assertThat(page.ruleOf(page.element("main > div > div > div")))
+        .isEqualTo("grid-column:notes-start / notes-end");
   }
 
   @Test
+  @DisplayName("auto cannot size a frame, because the frame computes with its lengths")
   void rejectsAutoInsideArithmetic() {
     var auto = CssLength.auto();
     assertThatIllegalArgumentException().isThrownBy(() -> Layout.frame(auto, px(720), px(16)));

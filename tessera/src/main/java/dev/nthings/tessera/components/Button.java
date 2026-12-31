@@ -24,7 +24,7 @@ import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Typography;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.foundation.FluentBuilder;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.css.Tints;
 import org.jspecify.annotations.Nullable;
 
 /// Native `<button>`, `type="button"` unless [#submit()] is called. [#of(String, IntoElement...)]
@@ -64,6 +64,11 @@ public final class Button extends BuiltinComponent
       button.button.ariaLabel(label);
     }
     return button;
+  }
+
+  /// Creates a button named `label` that shows what `slot` renders for it, or the label itself.
+  static Button of(String label, @Nullable Slot<String> slot) {
+    return slot == null ? of(label) : of(label, slot.render(label));
   }
 
   /// Creates a button that shows `content` and takes its accessible name from the content's text.

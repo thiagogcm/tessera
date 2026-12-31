@@ -1,8 +1,11 @@
 package dev.nthings.tessera.css;
 
+import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.main;
+import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
+import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.page.PageDocument;
@@ -59,11 +62,7 @@ class ThemeTest {
         .contains("color-scheme:light dark;")
         .contains("data-color-scheme=dark");
 
-    var nested =
-        dev.nthings.tessera.support.RenderedPage.renderMain(
-            dev.nthings.tessera.core.Elements.section()
-                .theme(dark)
-                .child(dev.nthings.tessera.core.Elements.div().theme(Theme.defaults())));
+    var nested = renderMain(section().theme(dark).child(div().theme(Theme.defaults())));
     assertThat(nested.ruleOf(nested.element("main > section"))).contains("color-scheme:dark");
     assertThat(nested.ruleOf(nested.element("main > section > div")))
         .contains("color-scheme:light dark");
@@ -100,8 +99,12 @@ class ThemeTest {
     var dualCss = compileCss(dual);
     assertThat(dualCss)
         .contains("--card-shadow:0px 0px 0px 1px #000000, 0px 4px 12px rgb(0 0 0 / 0.102)")
-        .contains(":root[data-color-scheme=dark]{--card-shadow:0px 0px 0px 1px #ffffff;")
-        .contains("@media (prefers-color-scheme:dark){:root:not([data-color-scheme=light]){")
+        .contains(
+            "&:where(html[data-color-scheme=dark],html[data-color-scheme=dark] *)"
+                + "{--card-shadow:0px 0px 0px 1px #ffffff;")
+        .contains(
+            "@media (prefers-color-scheme:dark){&:where(html:not([data-color-scheme=light]),"
+                + "html:not([data-color-scheme=light]) *){--card-shadow:")
         .contains("--button-bg:linear-gradient(180deg, #ffffff 0%, #000000 100%)");
 
     var darkOnlyCss = compileCss(dual.withColorScheme(ColorScheme.DARK));
@@ -110,11 +113,7 @@ class ThemeTest {
         .doesNotContain("data-color-scheme=dark");
 
     var page =
-        dev.nthings.tessera.support.RenderedPage.renderMain(
-            dev.nthings.tessera.core.Elements.div()
-                .shadow(cardShadow)
-                .backgroundImage(buttonBg)
-                .shadow(CssShadow.none()));
+        renderMain(div().shadow(cardShadow).backgroundImage(buttonBg).shadow(CssShadow.none()));
     assertThat(page.ruleOf(page.element("main > div")))
         .contains("box-shadow:none")
         .contains("background-image:var(--button-bg)");
@@ -147,14 +146,10 @@ class ThemeTest {
                 CssShadow.lightDark(
                     CssShadow.none(), Shadow.ring(CssLength.px(1), CssColor.hex("#fff"))));
     var style = new Declarations().theme(theme);
-    var page =
-        dev.nthings.tessera.support.RenderedPage.renderMain(
-            dev.nthings.tessera.core.Elements.div().styles(s -> s.mergeFrom(style)));
+    var page = renderMain(div().styles(s -> s.mergeFrom(style)));
     assertThat(page.css())
         .contains("night.jpg", "--ring:0px 0px 0px 1px #ffffff", "prefers-color-scheme:dark");
-    var overridden =
-        dev.nthings.tessera.support.RenderedPage.renderMain(
-            dev.nthings.tessera.core.Elements.div().theme(theme).token(art, CssImage.none()));
+    var overridden = renderMain(div().theme(theme).token(art, CssImage.none()));
     assertThat(overridden.css()).doesNotContain("night.jpg");
   }
 }

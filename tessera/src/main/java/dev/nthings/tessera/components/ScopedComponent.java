@@ -3,7 +3,6 @@ package dev.nthings.tessera.components;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeStyle;
 
 /// A portable component builder with its own id namespace, typed parts and optional default
 /// presentation. Use a named final class, for example `class Metric extends
@@ -34,7 +33,7 @@ public abstract class ScopedComponent<C extends ScopedComponent<C>> extends Cust
   protected void defaultStyles(ComponentStyle<C> styles) {}
 
   @Override
-  final void configureTheme(ScopeStyle scope) {
-    defaultStyles(new ComponentStyle<>(scope));
+  final void configureTheme(ComponentStyle<C> style) {
+    defaultStyles(style);
   }
 }

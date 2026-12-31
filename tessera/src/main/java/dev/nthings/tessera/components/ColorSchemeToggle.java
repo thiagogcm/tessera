@@ -5,7 +5,6 @@ import static dev.nthings.tessera.core.Elements.div;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
@@ -25,8 +24,9 @@ import org.jspecify.annotations.Nullable;
 /// system preference; the stylesheet sets `color-scheme` from it, so every token follows. In a
 /// static document the toggle's script switches the scheme and restores the saved choice before the
 /// first paint, so a page with neither this toggle nor a [ColorSchemeSelect] keeps the system
-/// scheme. The button shows a monitor, sun or moon for the current choice and is named for it, as
-/// in `Color scheme: dark`.
+/// scheme. In a browser root the toggle works the same, and restores the choice once it is mounted.
+/// The button shows a monitor, sun or moon for the current choice and is named for it, as in `Color
+/// scheme: dark`.
 public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle> {
 
   /// Control of this ColorSchemeToggle.
@@ -52,10 +52,14 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
       return order;
     }
 
-    static void register(ViewContext context, List<Choice> order) {
+    /// The host of a picker that offers `order`: what its script reads apart from the control.
+    static TagElement host(ViewContext context, List<Choice> order, boolean animated) {
       context
           .state(SchemePolicy.KEY)
           .register(context, order.stream().map(Choice::value).collect(Collectors.joining(" ")));
+      var host = div().onlyIf(animated, el -> el.boolAttr("data-animated"));
+      AuthoringAccess.get().tag(host).behavior = BundledBehavior.COLOR_SCHEME;
+      return host;
     }
   }
 
@@ -109,9 +113,8 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
 
   @Override
   TagElement expand(ViewContext context) {
-    Choice.register(context, order);
+    var root = Choice.host(context, order, animated);
     var icons = Elements.fragment();
-    var root = div().onlyIf(styled(), el -> el.inlineFlex());
     var slot = choiceSlot;
     var action = actionLabel;
     String label = "";
@@ -143,12 +146,7 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
         slot == null
             ? Button.icon(label, icons)
             : Button.of(label, icons).tone(Tone.NEUTRAL).variant(Variant.GHOST);
-    root.child(control.onlyIf(!styled(), Button::unstyled));
-    if (animated) {
-      root.attr("data-animated", "");
-    }
-    AuthoringAccess.get().tag(root).behavior = BundledBehavior.COLOR_SCHEME;
-    return root;
+    return root.child(control.onlyIf(!styled(), Button::unstyled));
   }
 
   private static TagElement choice(Slot<Choice> slot, Choice choice, String name) {
@@ -159,10 +157,12 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {}
+  void configureTheme(ComponentStyle<ColorSchemeToggle> scope) {
+    scope.root(s -> s.inlineFlex());
+  }
 
   @Override
-  void configureBehavior(ScopeStyle scope) {
+  void configureBehavior(ComponentStyle<ColorSchemeToggle> scope) {
     scope
         .select(":scope .scheme-icon", s -> s.hidden())
         .select(

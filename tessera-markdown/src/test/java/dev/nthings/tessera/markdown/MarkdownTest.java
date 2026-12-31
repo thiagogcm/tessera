@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.p;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.DocumentContent;
@@ -17,6 +18,7 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,70 +31,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("Markdown")
 class MarkdownTest {
 
   private static final Markdown MARKDOWN = Markdown.of();
-
-  @Test
-  void preservesFileCoordinatesAfterFrontMatter(@TempDir Path directory) throws IOException {
-    var file =
-        Files.writeString(
-            directory.resolve("guide.md"),
-            "---\r\ntitle: Guide\r\n---\r\n\r\nSee [missing](/gone)\r\n");
-    var parsed = MARKDOWN.parse(file);
-    var site =
-        SiteDefinition.of(SiteRoute.of("/guide", PageDocument.of("Guide", inMain(parsed.body()))));
-    var failure =
-        assertThatExceptionOfType(CompilationException.class)
-            .isThrownBy(() -> Compiler.forSite().compile(site))
-            .actual();
-    var diagnostic = failure.diagnostics().getFirst();
-    assertThat(diagnostic.rule()).isEqualTo("missing-route-or-asset");
-    assertThat(diagnostic.location().route()).isEqualTo("/guide");
-    assertThat(diagnostic.location().source())
-        .isEqualTo(SourceLocation.diagnostic(file.toString(), 5, 5));
-    assertThat(failure.getMessage()).contains(file + ":5:5");
-  }
-
-  @Test
-  void preservesImageOrigin() {
-    var page =
-        PageDocument.of("Test", inMain(MARKDOWN.parse("sync.md", "Hi ![](/icon.png)").body()));
-    var failure =
-        assertThatExceptionOfType(CompilationException.class)
-            .isThrownBy(() -> Compiler.forPage().compile(page))
-            .actual();
-    assertThat(failure.diagnostics())
-        .anySatisfy(d -> {
-          assertThat(d.rule()).isEqualTo("decorative-image");
-          assertThat(d.location().source()).isEqualTo(SourceLocation.diagnostic("sync.md", 1, 4));
-        });
-  }
-
-  @Test
-  void neverPublishesMarkdownOrigins() {
-    for (var tracking : List.of(false, true)) {
-      var dom =
-          SourceTracking.run(
-              tracking,
-              () -> render(MARKDOWN.parse("/private/guide.md", "[Guide](/guide)").body()));
-      assertThat(dom.html()).doesNotContain("/private/guide.md");
-      assertThat(first(dom, "a").hasAttr("data-tessera-origin")).isFalse();
-    }
-  }
-
-  @Test
-  void mapsYamlErrorsToOriginalLines() {
-    var failure =
-        assertThatExceptionOfType(MarkdownParseException.class)
-            .isThrownBy(() -> MARKDOWN.parse("docs.md", "---\ntitle: Good\nother: ]\n---\nHello"))
-            .actual();
-    assertThat(failure.diagnostic().rule()).isEqualTo("markdown-front-matter");
-    assertThat(failure.diagnostic().location().source())
-        .isEqualTo(SourceLocation.diagnostic("docs.md", 3, 8));
-  }
 
   private static Document render(Markdown markdown, String source) {
     return render(markdown.parse(source).body());
@@ -115,6 +61,77 @@ class MarkdownTest {
     var found = dom.selectFirst(selector);
     assertThat(found).as(selector).isNotNull();
     return found;
+  }
+
+  @Nested
+  @DisplayName("source locations")
+  class SourceLocations {
+
+    @Test
+    @DisplayName(
+        "a broken link is reported at its line and column in the file, front matter included")
+    void preservesFileCoordinatesAfterFrontMatter(@TempDir Path directory) throws IOException {
+      var file =
+          Files.writeString(
+              directory.resolve("guide.md"),
+              "---\r\ntitle: Guide\r\n---\r\n\r\nSee [missing](/gone)\r\n");
+      var parsed = MARKDOWN.parse(file);
+      var site =
+          SiteDefinition.of(
+              SiteRoute.of("/guide", PageDocument.of("Guide", inMain(parsed.body()))));
+      var failure =
+          assertThatExceptionOfType(CompilationException.class)
+              .isThrownBy(() -> Compiler.forSite().compile(site))
+              .actual();
+      var diagnostic = failure.diagnostics().getFirst();
+      assertThat(diagnostic.rule()).isEqualTo("missing-route-or-asset");
+      assertThat(diagnostic.location().route()).isEqualTo("/guide");
+      assertThat(diagnostic.location().source())
+          .isEqualTo(SourceLocation.diagnostic(file.toString(), 5, 5));
+      assertThat(failure.getMessage()).contains(file + ":5:5");
+    }
+
+    @Test
+    @DisplayName("an inline element is reported at its own column")
+    void locatesInlineElements() {
+      var page =
+          PageDocument.of(
+              "Test", inMain(MARKDOWN.parse("sync.md", "Hi [there](javascript:alert(1))").body()));
+      var failure =
+          assertThatExceptionOfType(CompilationException.class)
+              .isThrownBy(() -> Compiler.forPage().compile(page))
+              .actual();
+      assertThat(failure.diagnostics())
+          .anySatisfy(d -> {
+            assertThat(d.rule()).isEqualTo("script-url");
+            assertThat(d.location().source()).isEqualTo(SourceLocation.diagnostic("sync.md", 1, 4));
+          });
+    }
+
+    @Test
+    @DisplayName("are never published")
+    void neverPublishesMarkdownOrigins() {
+      for (var tracking : List.of(false, true)) {
+        var dom =
+            SourceTracking.run(
+                tracking,
+                () -> render(MARKDOWN.parse("/private/guide.md", "[Guide](/guide)").body()));
+        assertThat(dom.html()).doesNotContain("/private/guide.md");
+        assertThat(first(dom, "a").hasAttr("data-tessera-origin")).isFalse();
+      }
+    }
+
+    @Test
+    @DisplayName("invalid YAML is reported at its line in the file")
+    void mapsYamlErrorsToOriginalLines() {
+      var failure =
+          assertThatExceptionOfType(MarkdownParseException.class)
+              .isThrownBy(() -> MARKDOWN.parse("docs.md", "---\ntitle: Good\nother: ]\n---\nHello"))
+              .actual();
+      assertThat(failure.diagnostic().rule()).isEqualTo("markdown-front-matter");
+      assertThat(failure.diagnostic().location().source())
+          .isEqualTo(SourceLocation.diagnostic("docs.md", 3, 8));
+    }
   }
 
   @Nested
@@ -174,9 +191,47 @@ class MarkdownTest {
     }
 
     @Test
-    @DisplayName("is empty without a front matter block")
-    void noFrontMatter() {
-      assertThat(MARKDOWN.parse("# Title").frontMatter()).isEqualTo(FrontMatter.NONE);
+    @DisplayName("may be blank, only a comment, or have keys and list items without a value")
+    void readsEmptyValues() {
+      assertThat(MARKDOWN.parse("---\n---\nBody").frontMatter().values()).isEmpty();
+      assertThat(MARKDOWN.parse("---\n# later\n---\n").frontMatter().values()).isEmpty();
+
+      var front = FrontMatter.parse("title:\ntags:\n  - java\n  -\n");
+
+      assertThat(front.values()).containsOnlyKeys("title", "tags");
+      assertThat(front.value("title")).isEmpty();
+      assertThat(front.list("tags")).containsExactly("java");
+    }
+
+    @Test
+    @DisplayName("without a closing separator is an error, not an empty page")
+    void rejectsUnclosedFrontMatter() {
+      var failure =
+          assertThatExceptionOfType(MarkdownParseException.class)
+              .isThrownBy(() -> MARKDOWN.parse("page.md", "---\n\nSome text"))
+              .actual();
+
+      assertThat(failure.diagnostic().message()).contains("no closing");
+      assertThat(failure.diagnostic().location().source())
+          .isEqualTo(SourceLocation.diagnostic("page.md", 1, 1));
+    }
+
+    @Test
+    @DisplayName("is read after a byte order mark")
+    void skipsByteOrderMark() {
+      var page = MARKDOWN.parse("\uFEFF---\ntitle: Hello\n---\nBody");
+
+      assertThat(page.frontMatter().value("title")).hasValue("Hello");
+      assertThat(render(page.body()).select("main").text()).isEqualTo("Body");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"- a\n- b", "just text"})
+    @DisplayName("must be a mapping")
+    void rejectsOtherCollections(String yaml) {
+      assertThatExceptionOfType(MarkdownParseException.class)
+          .isThrownBy(() -> MARKDOWN.parse("---\n" + yaml + "\n---\n"))
+          .withMessageContaining("YAML mapping");
     }
   }
 
@@ -203,6 +258,23 @@ class MarkdownTest {
       assertThat(first(dom, ".outline").text())
           .isEqualTo("1:Hello world|2:Setup mvn|2:Hello world");
     }
+
+    @Test
+    @DisplayName("get an id of their own when a title looks like a numbered repeat")
+    void keepsIdsDistinct() {
+      var dom = render("# A\n\n# A\n\n# A-1\n\n# A\n");
+
+      assertThat(dom.select("h1").eachAttr("id")).containsExactly("a", "a-1", "a-1-1", "a-2");
+    }
+
+    @Test
+    @DisplayName("leave an inline note out of the id and the outline")
+    void omitsInlineNotes() {
+      var dom = render("# Title^[A long note.]\n\n[Up](#title)\n");
+
+      assertThat(first(dom, "h1").id()).isEqualTo("title");
+      assertThat(first(dom, "h1").text()).isEqualTo("Title[1]");
+    }
   }
 
   @Nested
@@ -226,13 +298,26 @@ class MarkdownTest {
     @Test
     @DisplayName("passes link and image URLs through the resolver")
     void resolvesUrls() {
-      var markdown = Markdown.of().withUrlResolver(url -> url.replaceFirst("\\.md(#|$)", "/$1"));
+      var source = URI.create("/docs/guide.md");
+      var markdown =
+          Markdown.of()
+              .withUrlResolver(url -> {
+                var target = source.resolve(url);
+                return target.isAbsolute()
+                    ? url
+                    : target.toString().replaceFirst("\\.md(?=#|$)", "/");
+              });
 
-      var dom = render(markdown, "[Guide](guide.md#install \"Install\") ![Logo](logo.svg)");
+      var dom =
+          render(
+              markdown,
+              "[Setup](setup.md#install \"Install\") [Top](../index.md) [Code](https://a.dev/b.md)"
+                  + " ![Logo](logo.svg)");
 
-      assertThat(first(dom, "a").attr("href")).isEqualTo("guide/#install");
+      assertThat(dom.select("a").eachAttr("href"))
+          .containsExactly("/docs/setup/#install", "/index/", "https://a.dev/b.md");
       assertThat(first(dom, "a").attr("title")).isEqualTo("Install");
-      assertThat(first(dom, "img").attr("src")).isEqualTo("logo.svg");
+      assertThat(first(dom, "img").attr("src")).isEqualTo("/docs/logo.svg");
     }
 
     @Test
@@ -246,6 +331,32 @@ class MarkdownTest {
       assertThat(images.get(0).attr("alt")).isEqualTo("Chart");
       assertThat(images.get(1).hasAttr("width")).isFalse();
       assertThat(images.get(1).attr("title")).isEqualTo("Sea");
+    }
+
+    @Test
+    @DisplayName("keeps one image dimension on its own")
+    void keepsOneDimension() {
+      var image = first(render("![Chart](chart.png){Width=640}"), "img");
+
+      assertThat(image.attr("width")).isEqualTo("640");
+      assertThat(image.hasAttr("height")).isFalse();
+    }
+
+    @Test
+    @DisplayName("reports images without a source or with a size that is not in pixels")
+    void rejectsUnusableImages() {
+      var body = MARKDOWN.parse("page.md", "![Logo]()\n\n![Chart](a.png){width=50%}").body();
+
+      var failure =
+          assertThatExceptionOfType(CompilationException.class)
+              .isThrownBy(() -> render(body))
+              .actual();
+
+      assertThat(failure.diagnostics())
+          .extracting(d -> d.rule(), d -> d.location().source())
+          .containsExactly(
+              tuple("markdown-image", SourceLocation.diagnostic("page.md", 1, 1)),
+              tuple("markdown-image", SourceLocation.diagnostic("page.md", 3, 1)));
     }
   }
 
@@ -276,6 +387,17 @@ class MarkdownTest {
       assertThat(boxes.get(1).hasAttr("checked")).isTrue();
       assertThat(boxes.eachAttr("aria-label")).containsExactly("Not done", "Done");
       assertThat(boxes.get(0).hasAttr("disabled")).isTrue();
+    }
+
+    @Test
+    @DisplayName("starts the first line of a task with its checkbox, in tight and loose lists")
+    void placesTaskCheckboxes() {
+      var tight = render("- [x] done\n");
+      assertThat(first(tight, "li").html()).endsWith("> done");
+
+      var loose = render("- [ ] todo\n\n  More.\n");
+      assertThat(first(loose, "li > p:first-child").html()).startsWith("<input").endsWith("> todo");
+      assertThat(loose.select("li > input")).isEmpty();
     }
 
     @Test
@@ -548,6 +670,23 @@ class MarkdownTest {
       assertThat(first(dom, "h3 a").attr("href")).isEqualTo("#run-it");
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        quoteCharacter = '`',
+        value = {
+          "*\"em\"* | “em”",
+          "(\"x\") [\"y\"] | (“x”) [“y”]",
+          "one\\\\ \"two\" | one\\ “two”",
+          "5'10\" | 5’10”",
+          ".... | ….",
+        })
+    @DisplayName("quotes face the words they enclose")
+    void facesQuotes(String source, String expected) {
+      assertThat(render(MARKDOWN.withSmartPunctuation(), source).select("main > p").text())
+          .isEqualTo(expected);
+    }
+
     @Test
     @DisplayName("smart punctuation curls quotes and joins dashes and dots outside code")
     void convertsPunctuation() {
@@ -566,6 +705,40 @@ class MarkdownTest {
               "\u201cHi,\u201d she said \u2013 it\u2019s 1990\u20131995\u2026 and"
                   + " that\u2019s all \u2014 \"raw\" -- ...");
       assertThat(paragraphs.get(1).text()).isEqualTo("(\u2018quoted\u2019 text)");
+    }
+
+    @Test
+    @DisplayName("smart quotes open and close around inline markup, dashes and other quotes")
+    void curlsQuotesAroundMarkup() {
+      var dom =
+          render(
+              MARKDOWN.withSmartPunctuation(),
+              """
+              "*word*" "`c`" "[l](https://e.com/)" "'in' out" said---"yes" *don*'t
+
+              <b>"hi"</b> a<br>"next" &nbsp;"x" "a
+              b"
+              """);
+
+      var paragraphs = dom.select("main > p");
+      assertThat(paragraphs.get(0).text())
+          .isEqualTo(
+              "\u201cword\u201d \u201cc\u201d \u201cl\u201d \u201c\u2018in\u2019 out\u201d"
+                  + " said\u2014\u201cyes\u201d don\u2019t");
+      assertThat(paragraphs.get(1).text().replace('\u00a0', ' '))
+          .isEqualTo("\u201chi\u201d a \u201cnext\u201d \u201cx\u201d \u201ca b\u201d");
+    }
+
+    @Test
+    @DisplayName("smart punctuation leaves bare URLs and raw code elements as written")
+    void keepsUrlsAndRawCode() {
+      var dom =
+          render(
+              MARKDOWN.withSmartPunctuation(),
+              "https://example.com/a--b www.example.com/c--d <kbd>--port \"x\"</kbd> a--b");
+
+      assertThat(first(dom, "main > p").text())
+          .isEqualTo("https://example.com/a--b www.example.com/c--d --port \"x\" a\u2013b");
     }
 
     @Test

@@ -49,6 +49,17 @@ class OutlineTest {
   }
 
   @Test
+  @DisplayName("a heading takes styles and keeps them at each placement")
+  void headingIsStyled() {
+    var heading = Heading.of(2, "Install").fontWeight(500);
+    var page = renderMain(heading, heading);
+
+    assertThat(page.elements("h2"))
+        .hasSize(2)
+        .allSatisfy(h2 -> assertThat(page.ruleOf(h2)).contains("font-weight:500"));
+  }
+
+  @Test
   @DisplayName("the outline lists opted-in headings and sections, not interface headings")
   void outlinesOnlyOptedInHeadings() {
     var real = ElementRef.page("real");

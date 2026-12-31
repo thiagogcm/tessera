@@ -52,12 +52,69 @@ class PageAddressTest {
         "ftp://tessera.dev",
         "https://u:p@tessera.dev",
         "https://tessera.dev/?q",
-        "https://tessera.dev/docs"
+        "https://tessera.dev/docs#start",
+        "https://tessera.dev//docs",
+        "https://tessera.dev/docs/../guides",
+        "https://tessera.dev/caf%C3%A9"
       })
-  @DisplayName("a base URL must be an absolute http(s) origin")
+  @DisplayName("a base URL is an absolute http(s) URL whose path has plain segments")
   void rejectsInvalidBaseUrls(String baseUrl) {
     assertThatIllegalArgumentException()
         .isThrownBy(() -> PageAddress.of("/guide").withBaseUrl(URI.create(baseUrl)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"https://tessera.dev/docs", "https://tessera.dev/docs/"})
+  @DisplayName("a page is published under the path of its base URL, and links keep the site root")
+  void publishesUnderABasePath(String baseUrl) {
+    var address = PageAddress.of("/guide").withBaseUrl(URI.create(baseUrl));
+
+    assertThat(address.documentUri()).hasToString("/guide/");
+    assertThat(address.absoluteUrl()).hasValue(URI.create("https://tessera.dev/docs/guide/"));
+    assertThat(PageAddress.of("/").withBaseUrl(URI.create(baseUrl)).absoluteUrl())
+        .hasValue(URI.create("https://tessera.dev/docs/"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/og.png, https://tessera.dev/docs/og.png",
+    "og.png, https://tessera.dev/docs/guide/og.png",
+    "?tab=2, https://tessera.dev/docs/guide/?tab=2",
+    "https://example.com/og.png, https://example.com/og.png",
+    "//example.com/og.png, https://example.com/og.png"
+  })
+  @DisplayName("a reference resolves to the absolute URL it leads to from the page")
+  void resolvesAbsoluteUrls(String reference, String absolute) {
+    var address = PageAddress.of("/guide").withBaseUrl(URI.create("https://tessera.dev/docs"));
+
+    assertThat(address.absoluteUrl(URI.create(reference))).hasValue(URI.create(absolute));
+  }
+
+  @Test
+  @DisplayName("without a base URL only an absolute reference has an absolute URL")
+  void relativeReferencesNeedABaseUrl() {
+    var address = PageAddress.of("/guide");
+
+    assertThat(address.absoluteUrl(URI.create("/og.png"))).isEmpty();
+    assertThat(address.absoluteUrl(URI.create("https://example.com/"))).isPresent();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/guide/, true",
+    "./, true",
+    "https://tessera.dev/docs/guide/, true",
+    "/docs/guide/, false",
+    "../../docs/guide/, true",
+    "../../guide/, false",
+    "https://tessera.dev/guide/, false",
+    "https://tessera.dev/docsguide/, false"
+  })
+  @DisplayName("isCurrent takes links from the site root and full URLs under the base path")
+  void resolvesCurrentLinksUnderABasePath(String href, boolean current) {
+    var address = PageAddress.of("/guide").withBaseUrl(URI.create("https://tessera.dev/docs"));
+
+    assertThat(address.isCurrent(href)).as(href).isEqualTo(current);
   }
 
   @ParameterizedTest
@@ -67,6 +124,11 @@ class PageAddressTest {
     "/guide/index.html, true",
     "./, true",
     "../guide/?tab=2#install, true",
+    "../../../guide/, true",
+    "install/.., true",
+    "install/%2E%2e/, true",
+    "/guide//, false",
+    "//tessera.dev//guide/, false",
     "#install, true",
     "?tab=2, true",
     "/, false",
@@ -84,6 +146,14 @@ class PageAddressTest {
     var address = PageAddress.of("/guide").withBaseUrl(BASE);
 
     assertThat(address.isCurrent(href)).as(href).isEqualTo(current);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"#step", "", "/tour/index.html", "index.html", "/tour/", "/tour", "./"})
+  @DisplayName("a route that names its index file is current at each URL that serves it")
+  void resolvesCurrentLinksOfAnIndexRoute(String href) {
+    assertThat(PageAddress.of("/tour/index.html").isCurrent(href)).as(href).isTrue();
+    assertThat(PageAddress.of("/tour/index.html").isCurrent("/")).isFalse();
   }
 
   @Test

@@ -89,20 +89,10 @@ public final class WasmBundle {
     return dependencies;
   }
 
-  /// Length of the UTF-8 launcher without copying it.
-  public int launcherBytes() {
-    return launcher.length;
-  }
-
-  /// Length of the WebAssembly image without copying it.
-  public int imageBytes() {
-    return image.length;
-  }
-
   /// Uncompressed file bytes for one activation, excluding the page's shared bootstrap.
   public long activationBytes() {
-    return (long) launcherBytes()
-        + imageBytes()
+    return (long) launcher.length
+        + image.length
         + dependencies.values().stream().mapToLong(Asset::byteLength).sum();
   }
 

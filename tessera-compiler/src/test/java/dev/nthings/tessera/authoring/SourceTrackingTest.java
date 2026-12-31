@@ -12,6 +12,7 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.components.Button;
+import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
@@ -20,6 +21,9 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.components.DocLayout;
+import dev.nthings.tessera.document.components.DocumentSection;
+import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.image.ImageVariants;
 import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.SourceTracking;
@@ -291,6 +295,36 @@ class SourceTrackingTest {
             .orElseThrow()
             .source();
     assertThat(Objects.requireNonNull(source).file()).isEqualTo(THIS_FILE);
+  }
+
+  @Test
+  @DisplayName("content placed in a document component points to the line that placed it")
+  void documentComponentsKeepThePlacementOfTheirContent() {
+    SourceTracking.run(
+        true,
+        () -> {
+          var layout = DocLayout.of(Section.of("in-layout", "Layout"));
+          int inLayout = here() - 1;
+          var nested = Section.of("in-section", "Section");
+          var section = DocumentSection.of(Section.of("notes", "Notes"), nested);
+          int inSection = here() - 1;
+          var note = Footnote.of(Section.of("in-note", "Note"));
+          int inNote = here() - 1;
+          var tree =
+              Inspector.of(Compiler.forPage())
+                  .tree(
+                      PageDocument.of(
+                          "Guide",
+                          DocumentElement.of(main()).children(layout, section, note.reference())));
+          assertThat(
+                  tree.body().stream()
+                      .flatMap(SourceTrackingTest::tags)
+                      .filter(tag -> tag.attributes().getOrDefault("id", "").startsWith("in-"))
+                      .map(tag -> Objects.requireNonNull(tag.source()))
+                      .map(source -> source.file() + ":" + source.line()))
+              .containsExactly(sourceAt(inLayout), sourceAt(inSection), sourceAt(inNote));
+          return tree;
+        });
   }
 
   @Test

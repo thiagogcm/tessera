@@ -41,29 +41,17 @@ public sealed interface CssFilter extends CssValue permits CssText {
   }
 
   private static CssFilter factor(String name, double amount) {
-    if (!Double.isFinite(amount) || amount < 0) {
-      throw new IllegalArgumentException(name + " must be finite and nonnegative: " + amount);
-    }
-    return CssText.function(name, CssNumber.of(amount));
+    return CssText.function(name, CssText.nonNegative(name, amount, ""));
   }
 
   /// `drop-shadow(offsetX offsetY blur color)`, following the alpha mask of the element or SVG.
   static CssFilter dropShadow(
       CssLength offsetX, CssLength offsetY, CssLength blur, CssColor color) {
-    return new CssText(
-        "drop-shadow("
-            + offsetX.toCss()
-            + " "
-            + offsetY.toCss()
-            + " "
-            + blur.toCss()
-            + " "
-            + color.toCss()
-            + ")");
+    return CssText.function("drop-shadow", CssText.spaced(offsetX, offsetY, blur, color));
   }
 
   /// Applies this filter followed by `next`.
   default CssFilter then(CssFilter next) {
-    return new CssText(toCss() + " " + next.toCss());
+    return CssText.spaced(this, next);
   }
 }

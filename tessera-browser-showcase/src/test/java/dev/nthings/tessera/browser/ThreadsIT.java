@@ -18,7 +18,7 @@ class ThreadsIT {
     assertThat(log(session).first()).hasText("left 3");
     session.button("Click").click();
     assertThat(session.page().getByRole(AriaRole.STATUS)).hasText("Clicks: 1");
-    assertThat(log(session)).hasText(new String[] {"left 3", "left 2", "left 1", "liftoff"});
+    session.assertList("Log", "left 3", "left 2", "left 1", "liftoff");
   }
 
   @BothEngines
@@ -35,14 +35,26 @@ class ThreadsIT {
   void cancellingInterrupts(Session session) {
     session.open("/threads/");
     session.button("Sleep").click();
-    assertThat(log(session)).hasText(new String[] {"asleep"});
+    session.assertList("Log", "asleep");
     session.button("Wake").click();
-    assertThat(log(session)).hasText(new String[] {"asleep", "woken"});
+    session.assertList("Log", "asleep", "woken");
 
     session.button("Sleep").click();
     assertThat(log(session)).hasCount(3);
     session.button("Close threads root").click();
     assertThat(session.button("Sleep")).hasCount(0);
+  }
+
+  @BothEngines
+  @DisplayName("a second sleeper wakes the first, so that none is out of reach")
+  void sleepingAgainWakesTheFirstTask(Session session) {
+    session.open("/threads/");
+    session.button("Sleep").click();
+    session.assertList("Log", "asleep");
+    session.button("Sleep").click();
+    assertThat(log(session)).hasCount(3);
+    session.button("Wake").click();
+    assertThat(log(session)).hasCount(4);
   }
 
   private static Locator log(Session session) {

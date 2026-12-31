@@ -3,6 +3,7 @@ package dev.nthings.tessera.browser;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
 import java.util.ArrayList;
@@ -181,10 +182,7 @@ class BundleLoadingIT {
     var browser = Objects.requireNonNull(session.page().context().browser());
     try (var page = browser.newPage(new Browser.NewPageOptions().setJavaScriptEnabled(false))) {
       page.navigate(session.url("/activation/"));
-      assertThat(
-              page.getByText(
-                  "Start", new com.microsoft.playwright.Page.GetByTextOptions().setExact(true)))
-          .isDisabled();
+      assertThat(page.getByText("Start", new Page.GetByTextOptions().setExact(true))).isDisabled();
       page.getByText("About the download").click();
       assertThat(page.getByText("The application runs locally.")).isVisible();
     }
@@ -205,7 +203,7 @@ class BundleLoadingIT {
     page.route(
         "**/*.wasm",
         route -> route.fulfill(new Route.FulfillOptions().setStatus(503)),
-        new com.microsoft.playwright.Page.RouteOptions().setTimes(1));
+        new Page.RouteOptions().setTimes(1));
     page.setViewportSize(320, 844);
     session.open("/activation/");
     session.button("Start").press("Enter");
@@ -213,8 +211,7 @@ class BundleLoadingIT {
     assertThat(retry).isFocused();
     for (int width : List.of(320, 390)) {
       page.setViewportSize(width, 844);
-      Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-          .isEqualTo(true);
+      session.assertNoSidewaysScroll();
     }
     retry.press("Enter");
     session.button("Increment").click();

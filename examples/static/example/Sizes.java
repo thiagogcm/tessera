@@ -5,9 +5,9 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.webimage.GraalWebImage;
 import java.nio.file.Path;
 
 public class Sizes {
@@ -25,12 +25,11 @@ public class Sizes {
   public static void main(String[] args) {
     var document = page(args);
     var compiler = Compiler.forPage();
-    var inline = compiler.compileWithSizes(document);
-    var external =
-        compiler.withOutputMode(OutputMode.external("/assets")).compileWithSizes(document);
+    var inline = compiler.compile(document);
+    var external = compiler.withOutputMode(OutputMode.external("/assets")).compile(document);
     System.out.println("Inline output\n" + inline.sizes().toText());
     System.out.println("External output\n" + external.sizes().toText());
-    assert inline.output().assets().isEmpty();
+    assert inline.assets().isEmpty();
     assert external.sizes().externalBytes() > 0;
   }
 }

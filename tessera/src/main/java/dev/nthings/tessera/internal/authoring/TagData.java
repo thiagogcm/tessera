@@ -30,7 +30,8 @@ public final class TagData {
           "action",
           "formaction",
           "poster",
-          "data");
+          "data",
+          "data-search-index");
 
   public final TagName tag;
   public @Nullable SourceLocation source;
@@ -43,7 +44,7 @@ public final class TagData {
   public final Map<String, List<ElementRef>> idReferences = new LinkedHashMap<>();
 
   public final List<Element> children = new ArrayList<>();
-  public final List<ElementRef> refs = new ArrayList<>(1);
+  public final List<ElementRef> refs = new ArrayList<>(0);
   public final List<Group> groups = new ArrayList<>(0);
 
   public InitialControl initial = InitialControl.NONE;

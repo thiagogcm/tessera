@@ -64,13 +64,13 @@ var plot = new SeriesPlot<>(data.regular(1), new LinearScale(0, 800), 960, 180);
 var times = data.window().ticks(4, t -> t + " s");
 var chart = plot.chart("Response time", grid, times, plot.scale().ticks(4, v -> (int) v + " ms"))
     .layer(plot.band(median, p95).fill(green).opacity(.18))
-    .line(median.as("p50", blue))
-    .line(p95.as("p95", green), path -> path.strokeWidth(px(3)));
+    .line(median.trace("p50", blue))
+    .line(p95.trace("p95", green), path -> path.strokeWidth(px(3)));
 var active = data.latest();
 var card = div(strong(chart.title()), chart.legend(active), chart.layout(active));
 ```
 
-Use `step(metric.as("Running", blue))` for values that hold between changes, as in the
+Use `step(metric.trace("Running", blue))` for values that hold between changes, as in the
 [concurrent tasks example](../examples/static/example/Waterfall.java). Share `times` between
 different panels on the same window. Use `PlotFrame.stack` to give them the same drawing
 edges even when the vertical labels use different units. A heading or legend can span both
@@ -114,8 +114,8 @@ var plot = new SeriesPlot<>(current, new LinearScale(0, 800), 960, 180);
 var chart = plot.chart("Response time", grid, selected.ticks(2, clock), vertical);
 var rollout = new Interval<>("release", 38, 38, "Deployment log");
 plot.annotation(rollout).ifPresent(mark -> chart.layer(mark.stroke(gold)));
-chart.line(p95.as("p95", green));
-previous.ifPresent(ref -> chart.line(p95.as("Previous p95", violet).against(ref)));
+chart.line(p95.trace("p95", green));
+previous.ifPresent(ref -> chart.line(p95.trace("Previous p95", violet).against(ref)));
 ```
 
 Pass `current.series().align(previous)` to the cursor and iterate its samples for the table. The outer
@@ -274,7 +274,7 @@ while the selected interval changes.
 var overview = new SeriesOverview<>(view, 15, accent, format, series -> {
   var full = new SeriesPlot<>(series, scale, width, 64);
   return full.chart("Latency overview", grid, full.window().ticks(2, format), List.of())
-      .line(p95.as("p95", green));
+      .line(p95.trace("p95", green));
 });
 
 // During rendering

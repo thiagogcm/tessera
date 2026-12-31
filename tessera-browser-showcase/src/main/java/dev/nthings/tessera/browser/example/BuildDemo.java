@@ -45,7 +45,7 @@ final class BuildDemo {
 
   private final IntervalPlot<Task> plot = new IntervalPlot<>(run.tasks, run.full, 1000, 10);
   private final TimeBrush brush =
-      TimeBrush.svg(plot, (services, row) -> services.goToFragment(row.value().detail()));
+      TimeBrush.svg(plot, (services, row) -> services.element(row.value().detail()).goToFragment());
 
   static IntoElement fallback() {
     var chart = new BuildChart();
@@ -71,7 +71,7 @@ final class BuildDemo {
   private void restore(BrowserServices services) {
     selection.select(
         run.tasks.rows().stream()
-            .filter(row -> services.fragmentTarget(row.value().detail()))
+            .filter(row -> services.element(row.value().detail()).fragmentTarget())
             .map(row -> row.key())
             .findFirst()
             .orElse("image"));
@@ -107,7 +107,7 @@ final class BuildDemo {
             Live.effect(
                 "navigation",
                 services -> {
-                  services.restoreFragmentFocus(panel);
+                  services.element(panel).restoreFragmentFocus();
                   services.onFragmentChange(() -> restore(services));
                   root.update(() -> restore(services)).run();
                 }));

@@ -37,7 +37,7 @@ final class ServiceSamples {
                 _ ->
                     root.update(
                             () -> {
-                              expanded = root.services().open(disclosure);
+                              expanded = root.services().element(disclosure).isOpen();
                               if (expanded) {
                                 view.pause();
                               }

@@ -76,7 +76,7 @@ final class LifetimeDemo {
             Ui.button("Load preview", root.update(() -> preview = true)),
             Ui.button("Cancel preview", root.update(() -> preview = false)),
             Ui.button("Load report", () -> loadReport(root)),
-            Ui.button("Open settings", () -> root.services().showModal(settings)),
+            Ui.button("Open settings", () -> root.services().element(settings).showModal()),
             LiveElement.of(
                     Elements.dialog()
                         .id(settings)
@@ -86,7 +86,7 @@ final class LifetimeDemo {
                     title.editor(root, root.services().localStorage(), "Across visits"),
                     note.editor(root, root.services().sessionStorage(), "Only in this tab"),
                     Ui.button("Copy settings", () -> copySettings(root.services())),
-                    Ui.button("Done", () -> root.services().close(settings)),
+                    Ui.button("Done", () -> root.services().element(settings).close()),
                     Ui.button("Close panel", root::close)),
             Ui.button("Close", root::close));
   }
@@ -109,7 +109,7 @@ final class LifetimeDemo {
         "Auto-refresh: " + (timer == null ? "off" : "every second"),
         () -> {
           activity.record("settings copied");
-          owner.close(settings);
+          owner.element(settings).close();
         },
         reason -> activity.record("copy failed: " + reason));
   }

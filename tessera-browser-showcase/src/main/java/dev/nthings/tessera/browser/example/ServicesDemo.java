@@ -69,14 +69,14 @@ final class ServicesDemo {
                   status = "editing";
                 }))
         .children(
-            Ui.button("Select first word", () -> services.select(draft, 0, 5)),
+            Ui.button("Select first word", () -> services.element(draft).select(0, 5)),
             Ui.button(
                 "Read selection",
                 root.update(() -> {
-                  var selection = services.selection(draft);
+                  var selection = services.element(draft).selection();
                   status = "selection " + selection.start() + "-" + selection.end();
                 })),
-            Ui.button("Show the end", () -> services.scrollIntoView(end)),
+            Ui.button("Show the end", () -> services.element(end).scrollIntoView()),
             Ui.button(
                 "Copy draft",
                 () ->
@@ -91,7 +91,7 @@ final class ServicesDemo {
                                 },
                                 reason -> status = "not copied: " + reason))),
             LiveElement.of(Elements.button().id(opener).text("Open services dialog"))
-                .onClick(() -> services.showModal(dialog))
+                .onClick(() -> services.element(dialog).showModal())
                 .key("opener-" + generation),
             LiveElement.of(
                     Elements.dialog()
@@ -105,31 +105,32 @@ final class ServicesDemo {
                     Ui.button(
                         showDetails ? "Hide details" : "Show details",
                         root.update(() -> showDetails = !showDetails)),
-                    Ui.button("Close services dialog", () -> services.close(dialog)),
+                    Ui.button("Close services dialog", () -> services.element(dialog).close()),
                     Ui.button(
                         "Save settings",
                         () -> {
                           generation++;
-                          services.close(dialog);
+                          services.element(dialog).close();
                           // The new opener exists only after the next commit.
-                          services.afterRender(() -> services.focus(opener));
+                          services.afterRender(() -> services.element(opener).focus());
                         })),
-            Ui.button("Toggle menu", () -> services.togglePopover(menu)))
+            Ui.button("Toggle menu", () -> services.element(menu).togglePopover()))
         .child(Elements.div().id(menu).popover(PopoverMode.MANUAL).text("Menu"))
         .child(Elements.audio().id(audio).attr("src", "/tone.wav").boolAttr("loop"))
         .children(
             Ui.button(
                 "Play audio",
                 () -> {
-                  services.muted(audio, true);
-                  services.play(
-                      audio, () -> status = "playing", reason -> status = "rejected " + reason);
+                  services.element(audio).muted(true);
+                  services
+                      .element(audio)
+                      .play(() -> status = "playing", reason -> status = "rejected " + reason);
                 }),
-            Ui.button("Pause audio", root.update(() -> services.pause(audio))),
+            Ui.button("Pause audio", root.update(() -> services.element(audio).pause())),
             Ui.button(
                 "Read media",
                 root.update(() -> {
-                  var media = services.media(audio);
+                  var media = services.element(audio).media();
                   status =
                       "media paused=" + media.paused() + " advanced=" + (media.currentTime() > 0);
                 })))
@@ -138,7 +139,8 @@ final class ServicesDemo {
             Ui.button(
                 "Remind me in 5 seconds",
                 root.update(() ->
-                    services.timeout(Duration.ofSeconds(5), () -> services.showModal(confirm)))),
+                    services.timeout(
+                        Duration.ofSeconds(5), () -> services.element(confirm).showModal()))),
             Ui.button(
                 "Load greeting",
                 () ->

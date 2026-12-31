@@ -106,7 +106,7 @@ final class MotionDemo {
   }
 
   private void checkStamp(BrowserRoot root) {
-    if (stamping && (!safe || !root.services().animating(stamp, PRESS))) {
+    if (stamping && (!safe || !root.services().element(stamp).animating(PRESS))) {
       stamping = false;
       log.add("Stamped");
       root.invalidate();
@@ -149,7 +149,7 @@ final class MotionDemo {
 
   // Reversing the move cancels the old transition. Its cancellation must not finish the new one.
   private void checkMove(BrowserRoot root) {
-    if (moving && (!safe || !root.services().transitioning(card, Animatable.TRANSLATE))) {
+    if (moving && (!safe || !root.services().element(card).transitioning(Animatable.TRANSLATE))) {
       moving = false;
       log.add(review ? "In review" : "In draft");
       root.invalidate();

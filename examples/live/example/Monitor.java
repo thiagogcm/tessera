@@ -141,7 +141,7 @@ public class Monitor {
         .onClick(root.update(() -> {
           view.pause();
           cursor.seek(latest.time());
-          root.services().focus(surface);
+          root.services().element(surface).focus();
         }))));
     return panel.child(live.watch("refresh", surface, Duration.ofSeconds(1), overview::dragging));
   }

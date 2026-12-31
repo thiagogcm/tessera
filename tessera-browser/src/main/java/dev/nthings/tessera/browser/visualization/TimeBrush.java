@@ -1,5 +1,6 @@
 package dev.nthings.tessera.browser.visualization;
 
+import dev.nthings.tessera.browser.BrowserElement;
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Events;
@@ -58,8 +59,8 @@ public final class TimeBrush {
       long start,
       TimeWindow domain,
       BrowserServices.PreviewFrame frame,
-      BrowserServices.HeldElement target,
-      BrowserServices.@Nullable HeldElement overlay) {
+      BrowserElement.Held target,
+      BrowserElement.@Nullable Held overlay) {
 
     void release() {
       frame.cancel();
@@ -215,11 +216,11 @@ public final class TimeBrush {
       return;
     }
     // Retire the exact nodes that received capture and styles, even after a keyed replacement.
-    var target = services.hold(surface).orElseThrow();
-    var overlay = svgWidth == 0 ? target : services.hold(preview).orElse(null);
+    var target = services.element(surface).hold().orElseThrow();
+    var overlay = svgWidth == 0 ? target : services.element(preview).hold().orElse(null);
     int id = e.pointerId();
-    services.focus(surface);
-    services.capturePointer(surface, id);
+    services.element(surface).focus();
+    services.element(surface).capturePointer(id);
     drag =
         new Drag(
             id,
@@ -280,9 +281,9 @@ public final class TimeBrush {
 
   private Optional<SvgPoint> point(BrowserServices services, double x, double y) {
     if (svgWidth > 0) {
-      return services.svgPoint(surface, x, y);
+      return services.element(surface).svgPoint(x, y);
     }
-    var box = services.bounds(surface);
+    var box = services.element(surface).bounds();
     return box.width() > 0
         ? Optional.of(new SvgPoint((x - box.left()) / box.width(), 0))
         : Optional.empty();

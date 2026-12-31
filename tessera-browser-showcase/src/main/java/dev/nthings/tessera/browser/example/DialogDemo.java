@@ -109,7 +109,7 @@ final class DialogDemo {
                 .text(saving ? "Saving" : "Save")
                 .onClick(root.update(() -> confirming = true)))
         .child(confirmation)
-        .child(Ui.button("Show filters", () -> root.services().show(filtersRef)))
+        .child(Ui.button("Show filters", () -> root.services().element(filtersRef).show()))
         .child(filters)
         .child(tour)
         .child(help.triggerButton("Open help"))

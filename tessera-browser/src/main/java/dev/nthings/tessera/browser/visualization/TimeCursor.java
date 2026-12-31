@@ -175,7 +175,7 @@ public final class TimeCursor {
       if (next >= 0) {
         event.preventDefault();
         if (next != index) {
-          root.services().focus(order.get(next));
+          root.services().element(order.get(next)).focus();
         }
       }
     }
@@ -285,7 +285,10 @@ public final class TimeCursor {
                 hover(
                     root,
                     surface,
-                    services.svgPoint(surface, x, y).flatMap(p -> plot.pick(p.x(), series)));
+                    services
+                        .element(surface)
+                        .svgPoint(x, y)
+                        .flatMap(p -> plot.pick(p.x(), series)));
               });
             })
         .on(
@@ -296,7 +299,8 @@ public final class TimeCursor {
                   event.detail() == 0
                       ? position(series)
                       : services
-                          .svgPoint(surface, event.clientX(), event.clientY())
+                          .element(surface)
+                          .svgPoint(event.clientX(), event.clientY())
                           .flatMap(p -> plot.pick(p.x(), series));
               if (picked.isEmpty()) {
                 leave(root, surface);

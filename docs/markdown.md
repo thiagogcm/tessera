@@ -19,17 +19,30 @@ var markdown = Markdown.of();
 var page = markdown.parse(Path.of("content/guide.md"));
 
 var title = page.frontMatter().value("title").orElseThrow();
-var document =
-    PageDocument.of(title, DocLayout.of(page.body()))
+var route =
+    SiteRoute.of("/guide", title, DocLayout.of(page.body()))
         .withDescription(page.frontMatter().value("description").orElseThrow());
-var route = SiteRoute.of("/guide", document);
 ```
 
-`parse` returns a `MarkdownPage` with the front matter and the body as `DocumentContent`. The body holds document content, so place it in a document container such as `DocLayout`, a `DocumentElement`, or the page body itself. `DocLayout` spaces paragraphs, lists, quotes and rules as `Prose` does. To place the body in a portable container, compose the two, as in `Documents.compose(at -> Prose.of(at.place(page.body())))`.
+`parse` returns a `MarkdownPage` with the front matter and the body as `Content`. Place the body in `DocLayout`, in `Prose.of(page.body())`, or in any other parent on a static page. `DocLayout` spaces paragraphs, lists, quotes and rules as `Prose` does.
 
 `parse(Path)` reads UTF-8 and uses the supplied path in diagnostics. For synchronized content, `parse("otlp4j/public-api.md", text)` gives an in-memory source a stable name. `parse(text)` uses `<markdown>`. Source names stay out of the generated HTML. See [Markdown diagnostics](diagnostics.md#trace-markdown-diagnostics).
 
 For an imported collection, use `Markdown.of().withOrigin(archive)` to associate a host-defined source with the parsed elements. The compiler can then [warn on skipped heading levels in that collection](diagnostics.md#warn-on-imported-content) while requiring a complete outline elsewhere.
+
+## Write Markdown inside Java
+
+Use `md` for a few sentences with emphasis, code or links:
+
+```java
+import static dev.nthings.tessera.markdown.Markdown.md;
+
+var intro = section(
+    h2("Predictable"),
+    md("Redux helps you write applications that **behave consistently** and are *easy to test*."));
+```
+
+`md` returns the same blocks as a page body, so a sentence becomes a `<p>`. Place it in a parent such as `section`, `div` or `li`, not in `p`. A diagnostic names the text by its first words, as in `md("Redux helps you write applications that ...")`.
 
 ## Read front matter
 
@@ -87,7 +100,7 @@ The compiler does not read the ids in raw HTML, so a link such as `[Jump](#here)
 ```java
 var markdown =
     Markdown.of()
-        .withFence("mermaid", fence -> Elements.custom("mermaid-diagram").text(fence.code()));
+        .withFence("mermaid", fence -> custom("mermaid-diagram").text(fence.code()));
 ```
 
 Languages match case-insensitively on the first word of the info string. Register the element's script with a document component as described in [Documents](documents.md#contribute-a-page-script).

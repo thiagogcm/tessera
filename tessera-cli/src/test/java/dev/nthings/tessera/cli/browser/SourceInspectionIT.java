@@ -12,7 +12,6 @@ import dev.nthings.tessera.cli.protocol.Request.Inspection;
 import dev.nthings.tessera.cli.protocol.Request.Measure;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
@@ -95,7 +94,7 @@ class SourceInspectionIT {
             measure(engine, Inspection.LAYOUT, "article, button", 390),
             () -> {
               var view =
-                  DocumentElement.of(main())
+                  main()
                       .child(
                           rawHtml(
                               "<article data-src=\"thumbnail.png\"><button>Expand photo</button></article>"));

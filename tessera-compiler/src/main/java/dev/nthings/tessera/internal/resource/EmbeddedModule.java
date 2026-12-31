@@ -8,7 +8,6 @@ import dev.nthings.tessera.internal.resource.ModuleReferences.Kind;
 import dev.nthings.tessera.internal.resource.ModuleReferences.Reference;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -57,7 +56,7 @@ final class EmbeddedModule {
 
   private String embed(Source source) {
     if (!ModuleFiles.script(source.file)) {
-      return dataUrl(source.file.contentType(), source.file.content());
+      return source.file.dataUrl();
     }
     var out = new StringBuilder(source.text.length());
     var copied = 0;
@@ -78,7 +77,8 @@ final class EmbeddedModule {
       copied = reference.end();
     }
     out.append(source.text, copied, source.text.length());
-    return dataUrl(source.file.contentType(), out.toString().getBytes(StandardCharsets.UTF_8));
+    var content = out.toString().getBytes(StandardCharsets.UTF_8);
+    return new Asset(source.file.path(), source.file.contentType(), content).dataUrl();
   }
 
   /// A URL might be read as data, loaded as a module, or passed to a worker. It has no guaranteed
@@ -103,7 +103,7 @@ final class EmbeddedModule {
             "Bundle the dependency into the script or import the script as a page module.");
       }
     }
-    return dataUrl(source.file.contentType(), source.file.content());
+    return source.file.dataUrl();
   }
 
   private static boolean local(Source source, Reference reference) {
@@ -140,12 +140,5 @@ final class EmbeddedModule {
               "Use import.meta.url only as the base of new URL(\"./file.bin\", import.meta.url).");
     }
     return false;
-  }
-
-  static String dataUrl(String contentType, byte[] content) {
-    return "data:"
-        + contentType.replace(" ", "")
-        + ";base64,"
-        + Base64.getEncoder().encodeToString(content);
   }
 }

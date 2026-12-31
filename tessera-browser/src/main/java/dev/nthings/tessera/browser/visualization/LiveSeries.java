@@ -1,8 +1,9 @@
 package dev.nthings.tessera.browser.visualization;
 
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesView;
 import java.time.Duration;
@@ -55,17 +56,17 @@ public final class LiveSeries<T> {
 
   /// Place in the rendered tree beside a stable panel. Like [Live#effect], change the key if
   /// replacing the source, panel or period. Pausing removes the timer and visibility observer.
-  public LiveContent watch(String key, ElementRef panel, Duration period) {
+  public Content watch(String key, ElementRef panel, Duration period) {
     return watch(key, panel, period, () -> false);
   }
 
   /// Hold the displayed domain during a gesture, for example with `brush::dragging`.
-  public LiveContent watch(String key, ElementRef panel, Duration period, BooleanSupplier hold) {
+  public Content watch(String key, ElementRef panel, Duration period, BooleanSupplier hold) {
     return view.following()
         ? Live.effect(
             key,
             owner ->
                 owner.element(panel).pollVisible(period, () -> !hold.getAsBoolean() && refresh()))
-        : Live.fragment();
+        : Elements.empty();
   }
 }

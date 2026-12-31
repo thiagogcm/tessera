@@ -1,11 +1,8 @@
 package example;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.BrowserStorage;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.Role;
+import module dev.nthings.tessera.browser;
+
+import static dev.nthings.tessera.core.Elements.*;
 
 public class Remember {
   private static final String KEY = "example.signature";
@@ -31,17 +28,16 @@ public class Remember {
     };
   }
 
-  private LiveElement view(Runnable save, Runnable forget) {
-    return LiveElement.of(Elements.div())
-        .child(LiveElement.of(Elements.textarea().ariaLabel("Signature"))
-            .bindValue(signature)
-            .onValueChange(value -> {
+  private TagElement view(Runnable save, Runnable forget) {
+    return div()
+        .child(textarea().ariaLabel("Signature")
+            .bindValue(signature, value -> {
               signature = value;
               status = "Unsaved";
             }))
-        .child(LiveElement.of(Elements.button("Save")).onClick(save))
-        .child(LiveElement.of(Elements.button("Forget")).onClick(forget))
-        .child(Elements.p(status).role(Role.STATUS));
+        .child(button("Save").onClick(save))
+        .child(button("Forget").onClick(forget))
+        .child(p(status).role(Role.STATUS));
   }
 
   // Call from a Web Image. Each mounted editor owns its in-memory draft.
@@ -51,8 +47,8 @@ public class Remember {
       var services = root.services();
       var store = thisTabOnly ? services.sessionStorage() : services.localStorage();
       return view(
-          root.update(() -> report(store.write(KEY, signature), "Saved")),
-          root.update(() -> report(store.remove(KEY), "Removed saved signature")))
+          () -> report(store.write(KEY, signature), "Saved"),
+          () -> report(store.remove(KEY), "Removed saved signature"))
           .child(Live.effect("restore", _ -> {
             restore(store.read(KEY));
             root.invalidate();
@@ -63,6 +59,6 @@ public class Remember {
   public static void main(String[] args) {
     var app = new Remember();
     app.restore(new BrowserStorage.Present(""));
-    app.view(() -> {}, () -> {}).intoLiveTree();
+    app.view(() -> {}, () -> {}).intoElement();
   }
 }

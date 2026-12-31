@@ -2,8 +2,8 @@ package dev.nthings.tessera.components;
 
 import static dev.nthings.tessera.core.Elements.div;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -15,8 +15,8 @@ import java.util.List;
 
 /// Container for long-form text. It spaces paragraphs, lists, headings, quotes and rules, and
 /// limits the line length to 75ch; change it with `scopeStyles(s -> s.root(r ->
-/// r.maxInlineSize(CssLength.ch(60))))`. Create one with [#of(IntoElement...)] and add more content
-/// as children. Paragraphs, lists, quotes and rules with a class attribute keep their own styling.
+/// r.maxInlineSize(CssLength.ch(60))))`. Create one with [#of(Content...)] and add more content as
+/// children. Paragraphs, lists, quotes and rules with a class attribute keep their own styling.
 /// Heading rules cover native levels 1 through 6, including headings inside a nested `<section>`.
 /// They stop at nested component scopes.
 ///
@@ -30,7 +30,7 @@ public final class Prose extends BuiltinScope<Prose> implements ParentElement<Pr
   }
 
   /// Creates a prose container holding `content`.
-  public static Prose of(IntoElement... content) {
+  public static Prose of(Content... content) {
     return new Prose().children(content);
   }
 
@@ -40,7 +40,7 @@ public final class Prose extends BuiltinScope<Prose> implements ParentElement<Pr
   }
 
   @Override
-  public Prose child(IntoElement child) {
+  public Prose child(Content child) {
     children.add(child.intoElement());
     return this;
   }

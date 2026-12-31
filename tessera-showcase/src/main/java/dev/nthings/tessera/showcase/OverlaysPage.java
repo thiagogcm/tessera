@@ -142,6 +142,6 @@ final class OverlaysPage {
         .code(
             "var search = SearchPalette.of().placeholder(\"Search…\").triggerLabel(\"Search\")",
             "    .item(\"Pages\", \"/forms/\", \"Forms\");",
-            "DocumentElement.of(header(search.triggerButton()), Documents.deferred(search, 30));");
+            "header(search.triggerButton(), Documents.deferred(search, 30));");
   }
 }

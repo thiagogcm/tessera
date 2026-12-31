@@ -20,7 +20,7 @@ public final class FragmentElement
   }
 
   @Override
-  public FragmentElement child(IntoElement child) {
+  public FragmentElement child(Content child) {
     children.add(child.intoElement());
     return this;
   }

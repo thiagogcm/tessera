@@ -23,7 +23,8 @@ final class JavaProject {
       boolean sources,
       Map<String, String> environment)
       throws IOException, InterruptedException {
-    var path = Installation.jars("examples/common", "examples/static", "examples/live");
+    String[] libraries = {"examples/common", "examples/static", "examples/live"};
+    var path = Installation.jars(libraries);
     var javac =
         new ArrayList<>(
             List.of(
@@ -33,6 +34,10 @@ final class JavaProject {
                 "UTF-8",
                 "-cp",
                 path,
+                "--module-path",
+                Installation.modules(libraries),
+                "--add-modules",
+                "dev.nthings.tessera.compiler,dev.nthings.tessera.browser",
                 "-d",
                 Files.createDirectory(classes).toString()));
     var source = root.resolve("src/main/java");

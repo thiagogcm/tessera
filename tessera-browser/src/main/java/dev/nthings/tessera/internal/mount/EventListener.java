@@ -27,6 +27,15 @@ public record EventListener(
         observed);
   }
 
+  /// This listener followed by `next`, registered with the options of `next`.
+  public EventListener andThen(EventListener next) {
+    return new EventListener(
+        type,
+        next.options,
+        handler.andThen(next.handler),
+        observed == null ? next.observed : observed);
+  }
+
   /// The listener's identity on its element: one listener per type and phase, as with
   /// `addEventListener`.
   public Key key() {

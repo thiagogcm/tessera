@@ -1,9 +1,9 @@
 package dev.nthings.tessera.components;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.StyleBlock;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -157,7 +157,7 @@ public final class TableGrid {
     return data(Elements.text(text));
   }
 
-  public static Cell data(IntoElement content) {
+  public static Cell data(Content content) {
     return cell(Kind.DATA, "", content);
   }
 
@@ -169,7 +169,7 @@ public final class TableGrid {
     return columnHeader(label, Elements.text(label));
   }
 
-  public static Cell columnHeader(String label, IntoElement content) {
+  public static Cell columnHeader(String label, Content content) {
     return cell(Kind.COLUMN_HEADER, label, content);
   }
 
@@ -177,7 +177,7 @@ public final class TableGrid {
     return rowHeader(Elements.text(text));
   }
 
-  public static Cell rowHeader(IntoElement content) {
+  public static Cell rowHeader(Content content) {
     return cell(Kind.ROW_HEADER, "", content);
   }
 
@@ -191,7 +191,7 @@ public final class TableGrid {
     return cell(Kind.SECTION_HEADER, "", Elements.text(text));
   }
 
-  private static Cell cell(Kind kind, String label, IntoElement content) {
+  private static Cell cell(Kind kind, String label, Content content) {
     return new Cell(kind, content.intoElement(), label, Align.START, null);
   }
 

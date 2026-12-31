@@ -1,13 +1,10 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.form;
-import static dev.nthings.tessera.core.Elements.h1;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
+import static dev.nthings.tessera.core.Elements.*;
+
 import dev.nthings.tessera.components.Field;
-import dev.nthings.tessera.components.Select;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.page.PageDocument;
 
 public class Form {
   public static void main(String[] args) {

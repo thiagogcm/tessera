@@ -2,7 +2,7 @@ package dev.nthings.tessera.document.components;
 
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.Picture;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.core.TagElement;
@@ -17,8 +17,8 @@ import org.jspecify.annotations.Nullable;
 
 /// Document decorator that places a portable [Image] or [Picture] as the page's main above-the-fold
 /// hero image: it loads eagerly with `fetchpriority="high"` and contributes a `<link
-/// rel="preload">` to `<head>`. Preloading is a document operation, so the result is
-/// [DocumentContent]. A page allows one hero image; a second reports `duplicate-hero-image`.
+/// rel="preload">` to `<head>`. Preloading is a document operation, so the result is [Content]. A
+/// page allows one hero image; a second reports `duplicate-hero-image`.
 public final class HeroImage {
 
   private static final class HeroSlot {
@@ -32,20 +32,20 @@ public final class HeroImage {
 
   /// Places `image` as the page's hero image. Configure `image` (dimensions, element styles, ARIA)
   /// before expanding the page.
-  public static DocumentContent of(Image image) {
+  public static Content of(Image image) {
     return DocumentTree.component(
         HeroImage.class, context -> expand(image.toTagElement(), null, context));
   }
 
   /// Preload one composition per exclusive viewport range, sharing a single hero slot.
-  public static DocumentContent of(Picture picture) {
+  public static Content of(Picture picture) {
     return DocumentTree.component(
         HeroImage.class,
         context ->
             expand(picture.toTagElement(), WidgetBridge.get().fallbackMedia(picture), context));
   }
 
-  private static DocumentContent expand(
+  private static Content expand(
       TagElement root, @Nullable String fallbackMedia, DocumentContext context) {
     // Picture builds only source tags followed by a fresh image. Read the actual rendered
     // candidates here so the preload and picture cannot disagree.

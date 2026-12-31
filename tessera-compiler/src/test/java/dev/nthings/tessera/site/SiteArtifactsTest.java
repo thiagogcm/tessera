@@ -13,8 +13,6 @@ import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.document.components.Footnotes;
 import dev.nthings.tessera.document.components.SocialMeta;
@@ -83,7 +81,7 @@ class SiteArtifactsTest {
   void socialPreviewsUseCanonicalUrlAndPublishedImageOrigin() {
     var seo = SeoMetadata.defaults().withCanonicalUrl(URI.create("https://original.example/post/"));
     var body =
-        Documents.fragment(SocialMeta.of("Post").withImage("/preview.png"), main().text("Copy"));
+        Elements.fragment(SocialMeta.of("Post").withImage("/preview.png"), main().text("Copy"));
     var route =
         SiteRoute.of("/copy", PageDocument.of("Copy", body).withSeo(seo))
             .withSearch(SearchMetadata.of("Copy").withExcluded());
@@ -104,7 +102,7 @@ class SiteArtifactsTest {
     var doc =
         PageDocument.of(
                 "Architecture",
-                Documents.fragment(SocialMeta.of("Preview"), main().text("Components")))
+                Elements.fragment(SocialMeta.of("Preview"), main().text("Components")))
             .withDescription("Page summary")
             .withSeo(SeoMetadata.defaults().withNoIndex().withNoFollow());
     var site =
@@ -176,13 +174,13 @@ class SiteArtifactsTest {
 
     assertThat(index)
         .extracting(
-            entry -> site.route(entry.get("path").string()).orElseThrow().path().value(),
+            entry -> site.route(entry.get("path").string()).orElseThrow().path(),
             entry -> entry.get("title").string(),
             entry -> entry.keys().contains("description"))
         .containsExactly(
             tuple("/", "Tessera Home", true),
-            tuple("/guide", "Getting Started", false),
-            tuple("/faq", "FAQ", false));
+            tuple("/guide/", "Getting Started", false),
+            tuple("/faq/", "FAQ", false));
     assertThat(index.getFirst().get("description").string()).isEqualTo("Static HTML/CSS compiler");
     assertThat(index.get(1).get("headings").list())
         .extracting(
@@ -237,21 +235,16 @@ class SiteArtifactsTest {
   void indexesOnlyOutlinedHeadings() {
     var target = ElementRef.scoped("custom");
     var body =
-        DocumentElement.of(
-                main()
-                    .children(
-                        Heading.of(
-                                2,
-                                "Custom section",
-                                Elements.code().text("mvn"),
-                                Elements.text(" install"))
-                            .id(target)
-                            .outline(target),
-                        h2().text("Toolbar"),
-                        Card.of("Widget").headingLevel(2)))
+        main()
             .children(
-                Footnotes.of().title("Notes"),
-                DocumentElement.of(p()).child(Footnote.of("A detail.").reference()));
+                Heading.of(
+                        2, "Custom section", Elements.code().text("mvn"), Elements.text(" install"))
+                    .id(target)
+                    .outline(target),
+                h2().text("Toolbar"),
+                Card.of("Widget").headingLevel(2))
+            .children(
+                Footnotes.of().title("Notes"), p().child(Footnote.of("A detail.").reference()));
     var site =
         Compiler.forSite()
             .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Custom", body))));

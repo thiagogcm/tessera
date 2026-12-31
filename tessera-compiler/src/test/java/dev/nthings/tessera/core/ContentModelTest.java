@@ -39,13 +39,12 @@ class ContentModelTest {
     return Stream.of(
         argumentSet(
             "list",
-            (Function<Scope, IntoElement>) scope -> main().child(scope),
+            (Function<Scope, Content>) scope -> main().child(scope),
             new Hosted("items", ul().children(li().text("One"), li().text("Two"))),
             "main > ul > li"),
         argumentSet(
             "table row",
-            (Function<Scope, IntoElement>)
-                scope -> main().child(table().child(tbody().child(scope))),
+            (Function<Scope, Content>) scope -> main().child(table().child(tbody().child(scope))),
             new Hosted("row", tr().children(td().text("One"), td().text("Two"))),
             "table > tbody > tr > td"));
   }
@@ -53,7 +52,7 @@ class ContentModelTest {
   @ParameterizedTest
   @MethodSource("scopeHosts")
   @DisplayName("a scope's own element is its host, so no wrapper breaks the parent's content model")
-  void scopeHostsKeepTheContentModel(Function<Scope, IntoElement> place, Scope scope, String path) {
+  void scopeHostsKeepTheContentModel(Function<Scope, Content> place, Scope scope, String path) {
     var page = render(place.apply(scope));
 
     assertThat(page.elements(path).eachText()).containsExactly("One", "Two");

@@ -13,9 +13,9 @@ import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.core.AriaCurrent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
@@ -205,7 +205,7 @@ final class Checkout {
       String selected,
       String highlight,
       boolean longest,
-      BiFunction<String, TagElement, IntoElement> bind) {
+      BiFunction<String, TagElement, Content> bind) {
     var list = div().ariaLabel(label("Span durations")).role(Role.LIST);
     var rows = trace.rows().stream();
     if (longest) {

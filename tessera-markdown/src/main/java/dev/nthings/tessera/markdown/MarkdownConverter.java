@@ -26,13 +26,11 @@ import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.core.Component;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TextAlign;
@@ -86,8 +84,7 @@ import org.commonmark.node.StrongEmphasis;
 import org.commonmark.node.Text;
 import org.commonmark.node.ThematicBreak;
 
-/// Converts one parsed Markdown document to a portable layout. Raw HTML, footnote references and
-/// fence renderers' output are document content, placed in it with [Documents#compose].
+/// Converts one parsed Markdown document to document content.
 final class MarkdownConverter {
 
   private static final Pattern PIXELS = Pattern.compile("[1-9]\\d{0,8}");
@@ -103,7 +100,7 @@ final class MarkdownConverter {
     this.name = name;
   }
 
-  DocumentContent body(Document document) {
+  Content body(Document document) {
     var content = content(document);
     document.accept(
         new AbstractVisitor() {
@@ -119,17 +116,17 @@ final class MarkdownConverter {
     return content;
   }
 
-  private DocumentContent content(Node parent) {
-    return Documents.compose(at -> fragment().children(children(parent, at)));
+  private Content content(Node parent) {
+    return fragment().children(children(parent));
   }
 
-  private List<Element> children(Node parent, Placer<DocumentContent> at) {
+  private List<Element> children(Node parent) {
     var children = new ArrayList<Element>();
     for (var node = parent.getFirstChild(); node != null; node = node.getNext()) {
       var child = node;
       var spans = node.getSourceSpans();
       if (spans.isEmpty()) {
-        children.add(convert(child, at).intoElement());
+        children.add(convert(child).intoElement());
       } else {
         var origin =
             new SourceLocation(
@@ -138,47 +135,45 @@ final class MarkdownConverter {
                 spans.getFirst().getColumnIndex() + 1,
                 null,
                 options.origin);
-        children.add(Elements.at(origin, () -> convert(child, at)));
+        children.add(Elements.at(origin, () -> convert(child)));
       }
     }
     return children;
   }
 
-  private IntoElement convert(Node node, Placer<DocumentContent> at) {
+  private Content convert(Node node) {
     return switch (node) {
-      case org.commonmark.node.Heading heading -> heading(heading, at);
-      case Paragraph paragraph -> paragraph(paragraph, at);
-      case BlockQuote quote -> blockquote().children(children(quote, at));
-      case BulletList list -> ul().children(children(list, at));
-      case OrderedList list -> orderedList(list).children(children(list, at));
-      case ListItem item -> li().children(children(item, at));
-      case FencedCodeBlock fenced -> at.place(fence(fenced));
+      case org.commonmark.node.Heading heading -> heading(heading);
+      case Paragraph paragraph -> paragraph(paragraph);
+      case BlockQuote quote -> blockquote().children(children(quote));
+      case BulletList list -> ul().children(children(list));
+      case OrderedList list -> orderedList(list).children(children(list));
+      case ListItem item -> li().children(children(item));
+      case FencedCodeBlock fenced -> fence(fenced);
       case IndentedCodeBlock indented ->
-          at.place(
-              options.code.apply(
-                  new Fence("", "", trimEnd(indented.getLiteral()), line(indented))));
+          options.code.apply(new Fence("", "", trimEnd(indented.getLiteral()), line(indented)));
       case ThematicBreak _ -> hr();
-      case HtmlBlock html -> at.place(Documents.rawHtml(html.getLiteral()));
+      case HtmlBlock html -> Documents.rawHtml(html.getLiteral());
       // A table wider than its column scrolls on its own instead of widening the page.
       case TableBlock table ->
-          div(Elements.table().children(children(table, at))).tabIndex(0).overflowX(Overflow.AUTO);
-      case TableHead head -> thead().children(children(head, at));
-      case TableBody rows -> tbody().children(children(rows, at));
-      case TableRow row -> tr().children(children(row, at));
-      case TableCell cell -> cell(cell).children(children(cell, at));
-      case Alert alert -> alert(alert, at);
+          div(Elements.table().children(children(table))).tabIndex(0).overflowX(Overflow.AUTO);
+      case TableHead head -> thead().children(children(head));
+      case TableBody rows -> tbody().children(children(rows));
+      case TableRow row -> tr().children(children(row));
+      case TableCell cell -> cell(cell).children(children(cell));
+      case Alert alert -> alert(alert);
       case Text text -> text(smart(text));
       case SoftLineBreak _ -> text("\n");
       case HardLineBreak _ -> br();
       case Code code -> code(code.getLiteral());
-      case Emphasis emphasis -> em().children(children(emphasis, at));
-      case StrongEmphasis strong -> strong().children(children(strong, at));
-      case Strikethrough strikethrough -> del().children(children(strikethrough, at));
-      case org.commonmark.node.Link link -> link(link).children(children(link, at));
+      case Emphasis emphasis -> em().children(children(emphasis));
+      case StrongEmphasis strong -> strong().children(children(strong));
+      case Strikethrough strikethrough -> del().children(children(strikethrough));
+      case org.commonmark.node.Link link -> link(link).children(children(link));
       case org.commonmark.node.Image image -> image(image);
-      case HtmlInline html -> at.place(Documents.rawHtml(html.getLiteral()));
-      case FootnoteReference reference -> at.place(footnote(reference.getLabel()));
-      case InlineFootnote note -> at.place(Footnote.of(content(note)).reference());
+      case HtmlInline html -> Documents.rawHtml(html.getLiteral());
+      case FootnoteReference reference -> footnote(reference.getLabel());
+      case InlineFootnote note -> Footnote.of(content(note)).reference();
       // Front matter, link and footnote definitions, task markers, and an alert's title are read
       // elsewhere.
       default -> Elements.empty();
@@ -193,12 +188,12 @@ final class MarkdownConverter {
   }
 
   /// The checkbox of a task list item starts the item's first line, inside its paragraph.
-  private IntoElement paragraph(Paragraph paragraph, Placer<DocumentContent> at) {
+  private Content paragraph(Paragraph paragraph) {
     var host = isBare(paragraph) ? fragment() : p();
     if (paragraph.getPrevious() instanceof TaskListItemMarker marker) {
       host.children(taskMarker(marker), text(" "));
     }
-    return host.children(children(paragraph, at));
+    return host.children(children(paragraph));
   }
 
   /// The paragraphs of tight list items and of one-paragraph footnotes have no `<p>`.
@@ -209,10 +204,10 @@ final class MarkdownConverter {
         : parent instanceof ListItem && ((ListBlock) parent.getParent()).isTight();
   }
 
-  private IntoElement heading(org.commonmark.node.Heading heading, Placer<DocumentContent> at) {
+  private Content heading(org.commonmark.node.Heading heading) {
     var ref = ElementRef.page(headingId(plainText(heading, Text::getLiteral)));
-    return Heading.of(heading.getLevel(), plainText(heading, this::smart), new IntoElement[0])
-        .children(children(heading, at))
+    return Heading.of(heading.getLevel(), plainText(heading, this::smart), new Content[0])
+        .children(children(heading))
         .id(ref)
         .outline(ref)
         .onlyIf(options.permalinks && heading.getLevel() > 1, Heading::permalink);
@@ -233,7 +228,7 @@ final class MarkdownConverter {
     return start != null && start != 1 ? ol().attr("start", start.toString()) : ol();
   }
 
-  private DocumentContent fence(FencedCodeBlock fenced) {
+  private Content fence(FencedCodeBlock fenced) {
     var info = fenced.getInfo() == null ? "" : fenced.getInfo().strip();
     var language = info.split("\\s+", 2)[0];
     var fence = new Fence(language, info, trimEnd(fenced.getLiteral()), line(fenced) + 1);
@@ -259,8 +254,8 @@ final class MarkdownConverter {
     };
   }
 
-  private IntoElement alert(Alert alert, Placer<DocumentContent> at) {
-    var callout = Callout.of(Callout.Kind.valueOf(alert.getType())).children(children(alert, at));
+  private Content alert(Alert alert) {
+    var callout = Callout.of(Callout.Kind.valueOf(alert.getType())).children(children(alert));
     if (alert.getFirstChild() instanceof AlertTitle title) {
       callout.title(plainText(title, this::smart));
     }
@@ -272,7 +267,7 @@ final class MarkdownConverter {
         .ifPresent(link.getTitle(), TagElement::title);
   }
 
-  private IntoElement image(org.commonmark.node.Image node) {
+  private Content image(org.commonmark.node.Image node) {
     var source = options.urlResolver.apply(node.getDestination());
     if (source.isBlank()) {
       return imageProblem(

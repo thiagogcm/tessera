@@ -7,7 +7,7 @@ import static dev.nthings.tessera.css.CssColor.srgb;
 import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.css.CssLength.zero;
 
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
@@ -73,7 +73,7 @@ final class ServiceStyle {
   }
 
   /// A button that reads as a link inside a table or a list of counts.
-  static TagElement linkButton(IntoElement content) {
+  static TagElement linkButton(Content content) {
     return button(content)
         .attr("type", "button")
         .cursor(Cursor.POINTER)

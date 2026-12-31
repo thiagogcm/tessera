@@ -15,13 +15,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.ArrayList;
@@ -99,19 +98,17 @@ class KeyedIdentityTest {
                 div().id(ElementRef.scoped("left")).child(keyed("Left")),
                 div().id(ElementRef.scoped("right")).child(keyed("Right")));
     var late =
-        DocumentElement.of(main())
+        main()
             .children(
-                DocumentElement.of(div().id(ElementRef.scoped("left")))
-                    .child(Documents.late(_ -> keyed("Left"))),
-                DocumentElement.of(div().id(ElementRef.scoped("right")))
-                    .child(Documents.late(_ -> keyed("Right"))));
+                div().id(ElementRef.scoped("left")).child(Documents.late(_ -> keyed("Left"))),
+                div().id(ElementRef.scoped("right")).child(Documents.late(_ -> keyed("Right"))));
 
     for (var document : List.of(dom(render(content)), page(content), page(late))) {
       assertThat(fieldIds(document).values()).hasSize(2).doesNotHaveDuplicates();
     }
   }
 
-  private static IntoElement keyed(String label) {
+  private static Content keyed(String label) {
     return Field.of(label, Forms.input(label.toLowerCase(), InputType.TEXT))
         .hint(label + " hint")
         .key("same");

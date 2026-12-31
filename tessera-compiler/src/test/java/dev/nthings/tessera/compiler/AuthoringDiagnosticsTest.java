@@ -26,7 +26,7 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.core.AriaChecked;
 import dev.nthings.tessera.core.BuiltinCommand;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
@@ -34,8 +34,8 @@ import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.StateKey;
+import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.inspect.SourceTracking;
@@ -57,7 +57,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 @DisplayName("Page authoring diagnostics")
 class AuthoringDiagnosticsTest {
 
-  private static List<Found> diagnosticsOf(DocumentContent body) {
+  private static List<Found> diagnosticsOf(Content body) {
     return Diagnostics.of(() -> RenderedPage.render(body));
   }
 
@@ -81,10 +81,21 @@ class AuthoringDiagnosticsTest {
             "a button without a label", main().child(button()), "role-name-required", "button", 1),
         argumentSet(
             "a button that holds only a script",
-            DocumentElement.of(
-                main(), DocumentElement.of(button(), Documents.script("application/json", "{}"))),
+            main(button().child(Documents.script("application/json", "{}"))),
             "role-name-required",
             "button",
+            1),
+        argumentSet(
+            "a click handler on a page that starts no browser root",
+            main().child(button("Save").onClick(() -> {})),
+            "live-outside-root",
+            "button",
+            1),
+        argumentSet(
+            "a bound field beside a mounted view",
+            main().child(input(InputType.TEXT).ariaLabel("Name").bindValue("Ada", _ -> {})),
+            "live-outside-root",
+            "input",
             1),
         argumentSet(
             "an image with neither dimensions nor aspect-ratio",
@@ -234,7 +245,7 @@ class AuthoringDiagnosticsTest {
   @ParameterizedTest
   @MethodSource("violations")
   @DisplayName("a violation is reported under its rule at the offending element")
-  void reportsViolation(DocumentContent body, String rule, String tag, int count) {
+  void reportsViolation(Content body, String rule, String tag, int count) {
     assertThat(diagnosticsOf(body))
         .hasSize(count)
         .allSatisfy(found -> {
@@ -341,12 +352,12 @@ class AuthoringDiagnosticsTest {
             "Settings",
             new Region(
                 "settings",
-                DocumentElement.of(div())
+                div()
                     .children(
                         new Region("profile", img("/avatar.png", "Profile photo")),
                         new Region(
                             "actions",
-                            DocumentElement.of(div())
+                            div()
                                 .children(
                                     Documents.late(_ ->
                                         button()
@@ -380,11 +391,11 @@ class AuthoringDiagnosticsTest {
     }
 
     @Override
-    public DocumentElement expand(DocumentContext context) {
+    public TagElement expand(DocumentContext context) {
       context.contributeHead(
           el(HtmlTag.LINK).attr("rel", "stylesheet").attr("href", "/styles%ZZ.css"));
       context.atDocumentEnd(ACTIONS, _ -> button().id(ElementRef.scoped("subscribe")));
-      return DocumentElement.of(div());
+      return div();
     }
   }
 

@@ -1,8 +1,8 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,8 +29,7 @@ final class ActivityLog {
     }
   }
 
-  private LiveContent view(LiveContext context) {
-    return LiveContent.of(
-        Elements.section().children(Elements.h2().text("Activity"), Ui.log("Activity", entries)));
+  private Content view(LiveContext context) {
+    return Elements.section().children(Elements.h2().text("Activity"), Ui.log("Activity", entries));
   }
 }

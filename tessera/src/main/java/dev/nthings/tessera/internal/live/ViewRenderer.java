@@ -1,11 +1,14 @@
 package dev.nthings.tessera.internal.live;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
+import dev.nthings.tessera.internal.authoring.BackendContent;
+import dev.nthings.tessera.internal.authoring.Interaction;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
@@ -28,8 +31,17 @@ public final class ViewRenderer {
 
   private ViewRenderer() {}
 
-  @FunctionalInterface
-  public interface HostValidator<M> {
+  /// What the owner of a root adds to the shared expansion.
+  public interface Backend<C extends ViewContext, M> {
+    /// The context that live callbacks receive.
+    C context(ViewContext base);
+
+    /// The live placement in `content`, or null when it belongs to a document.
+    @Nullable Placement<C, M> placement(BackendContent content);
+
+    /// The payload of an element that carries `interaction` and, from its own placement, `payload`.
+    M interact(Interaction interaction, @Nullable M payload, C context);
+
     void validate(
         M payload,
         TagName tag,
@@ -43,13 +55,12 @@ public final class ViewRenderer {
   /// are not serialized again. Generated and scoped DOM ids are prefixed with `scope`, so roots on
   /// one page keep distinct ids. Authoring errors are reported together in a [ViewException].
   public static <C extends ViewContext, M> ViewSnapshot<M> render(
-      Function<C, Placement<C, M>> content,
+      Function<C, ? extends Content> content,
       String scope,
       StyleSheet previous,
-      Function<ViewContext, C> liveContext,
-      HostValidator<M> validator) {
+      Backend<C, M> backend) {
     var styles = new StyleSheet(previous);
-    var expansion = new LiveExpansion<>(styles, scope, liveContext, validator);
+    var expansion = new LiveExpansion<>(styles, scope, backend);
     var nodes = expansion.link(expansion.expandRoot(content));
     var state = expansion.state();
     ViewValidation.check(nodes, state);
@@ -61,20 +72,14 @@ public final class ViewRenderer {
   }
 
   private static final class LiveExpansion<C extends ViewContext, M> extends ViewExpansion<C, M> {
-    private final Function<ViewContext, C> liveContext;
-    private final HostValidator<M> validator;
+    private final Backend<C, M> backend;
 
-    LiveExpansion(
-        StyleSheet styles,
-        String scope,
-        Function<ViewContext, C> liveContext,
-        HostValidator<M> validator) {
+    LiveExpansion(StyleSheet styles, String scope, Backend<C, M> backend) {
       super(styles, ViewScope.host(scope));
-      this.liveContext = liveContext;
-      this.validator = validator;
+      this.backend = backend;
     }
 
-    ViewNode<M> expandRoot(Function<C, Placement<C, M>> content) {
+    ViewNode<M> expandRoot(Function<C, ? extends Content> content) {
       return expandWith("Expand", content, root);
     }
 
@@ -86,7 +91,27 @@ public final class ViewRenderer {
 
     @Override
     protected C context(ExpansionContext context) {
-      return liveContext.apply(context);
+      return backend.context(context);
+    }
+
+    @Override
+    protected ViewNode<M> backend(BackendContent content, ExpansionContext context) {
+      var placement = backend.placement(content);
+      if (placement != null) {
+        return lower(placement, context);
+      }
+      state.report(
+          context.location(),
+          "document-only-content",
+          content.describe() + " works only in a static page",
+          "Place it in the page around the browser root, or build it from portable elements.");
+      return new ViewNode.Empty<>();
+    }
+
+    @Override
+    protected M interact(
+        Interaction interaction, @Nullable M payload, Location location, ExpansionContext context) {
+      return backend.interact(interaction, payload, context(context));
     }
 
     @Override
@@ -98,7 +123,7 @@ public final class ViewRenderer {
     protected void expanded(ViewNode.Tag<M> node, TagData element, ExpansionContext context) {
       var payload = node.payload();
       if (payload != null) {
-        validator.validate(payload, node.tag(), node.attributes(), node.location(), state);
+        backend.validate(payload, node.tag(), node.attributes(), node.location(), state);
       }
     }
 

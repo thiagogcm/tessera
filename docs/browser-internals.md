@@ -18,9 +18,9 @@ The runtime calls no public type of `browser`. `BrowserRoot` gives `MountedRoot`
 
 ## Live rendering pipeline
 
-`ViewRenderer.render(...)` (qualified-exported from `dev.nthings.tessera.internal.live` only to `dev.nthings.tessera.browser`) lowers `Placement<C, M>` trees through shared `ViewExpansion`, `ReferenceLinker`, and `ViewValidation` before any DOM mutation occurs. `tessera-browser` supplies a `LiveContext` wrapper around the shared `ExpansionContext`, while portable callbacks still receive only `ViewContext`.
+`ViewRenderer.render(...)` (qualified-exported from `dev.nthings.tessera.internal.live` only to `dev.nthings.tessera.browser`) lowers `Placement<C, M>` trees through shared `ViewExpansion`, `ReferenceLinker`, and `ViewValidation` before any DOM mutation occurs. `tessera-browser` implements `ViewRenderer.Backend` in `LiveBackend`. It wraps the shared `ExpansionContext` in a `LiveContext`, while portable callbacks still receive only `ViewContext`.
 
-The browser module owns the concrete payload type `M` carrying event listeners, `ControlProperties`, widget controllers, and effect descriptors. Shared expansion carries `M` through `LinkedNode` without interpreting browser types and invokes `ViewRenderer.HostValidator` to validate live control bindings alongside shared semantic checks.
+The browser module owns the concrete payload type `M` carrying event listeners, `ControlProperties`, widget controllers, and effect descriptors. Shared expansion carries `M` through `LinkedNode` without interpreting browser types and invokes the backend to validate live control bindings alongside shared semantic checks.
 
 ## Commit phases and root lifecycle
 

@@ -45,8 +45,10 @@ public final class ExampleCheck {
               work,
               "java",
               List.of(
-                  "--class-path",
-                  libraries(guide.group(), false),
+                  "--module-path",
+                  Installation.modules("examples/common", "examples/" + guide.group()),
+                  "--add-modules",
+                  "ALL-MODULE-PATH",
                   source.toString(),
                   target.toString()));
       if (!failure.isEmpty()) {
@@ -90,16 +92,27 @@ public final class ExampleCheck {
       Files.writeString(work.resolve(filename), Packaged.source(task.path()));
       sources.add(filename);
     }
+    String[] folders = {"examples/common", "examples/" + group};
     var modes = List.of("class-path", "module-path");
     for (var mode : modes) {
       boolean modular = mode.equals("module-path");
-      var libraries = libraries(group, modular);
+      var libraries = modular ? Installation.modules(folders) : Installation.jars(folders);
+      // An `import module` needs the libraries on the module path, even in a class path
+      // application.
       var compile =
           new ArrayList<>(
-              List.of("-proc:none", "-encoding", "UTF-8", "-d", mode, "--" + mode, libraries));
-      if (modular) {
-        compile.addAll(List.of("--class-path", "empty", "module-info.java"));
-      }
+              List.of(
+                  "-proc:none",
+                  "-encoding",
+                  "UTF-8",
+                  "-d",
+                  mode,
+                  "--module-path",
+                  Installation.modules(folders),
+                  "--class-path",
+                  "empty"));
+      compile.addAll(
+          modular ? List.of("module-info.java") : List.of("--add-modules", "ALL-MODULE-PATH"));
       compile.addAll(sources);
       var failure = execute(work, "javac", compile);
       if (!failure.isEmpty()) {
@@ -132,15 +145,6 @@ public final class ExampleCheck {
       text += "\nSaved " + output;
     }
     return Reply.ok(new Checks(names, modes, output, "jvm"), text);
-  }
-
-  // Only the class path accepts wildcards. The module path takes the folders themselves.
-  private static String libraries(String group, boolean modular) {
-    var common = "examples/common";
-    var specific = "examples/" + group;
-    return modular
-        ? Installation.folder(common) + File.pathSeparator + Installation.folder(specific)
-        : Installation.jars(common, specific);
   }
 
   private static String execute(Scratch work, String tool, List<String> args)

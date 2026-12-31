@@ -14,16 +14,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Icon;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
@@ -39,7 +39,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 class BackendDiagnosticsTest {
 
   /// The rules and tags each backend reports for `content`.
-  private static void assertBothReport(IntoElement content, String rule, String tag) {
+  private static void assertBothReport(Content content, String rule, String tag) {
     assertThat(Diagnostics.of(() -> page(content)))
         .extracting(Found::rule, Found::tag)
         .containsExactly(tuple(rule, tag));
@@ -239,7 +239,9 @@ class BackendDiagnosticsTest {
   @DisplayName("a default matches options produced by late callbacks")
   void matchesLateOptions() {
     var select =
-        DocumentElement.of(Elements.select().ariaLabel("Color").initialValue("Blue sky"))
+        Elements.select()
+            .ariaLabel("Color")
+            .initialValue("Blue sky")
             .child(
                 Documents.late(_ ->
                     fragment()
@@ -249,10 +251,7 @@ class BackendDiagnosticsTest {
                                 .child(Elements.option().text("  Blue\t sky  ")),
                             Elements.option("Blue sky", "Duplicate"))));
 
-    assertThat(
-            page(DocumentElement.of(main()).child(select))
-                .select("select option[selected]")
-                .eachText())
+    assertThat(page(main().child(select)).select("select option[selected]").eachText())
         .containsExactly("Blue sky");
   }
 
@@ -272,11 +271,8 @@ class BackendDiagnosticsTest {
   @DisplayName("deferred content is checked against the body it moves to, not its SVG parent")
   void deferredContentIsCheckedWhereItMoves() {
     var deferredShape =
-        DocumentElement.of(Icon.svg(16, 16))
-            .child(Documents.deferred(Elements.el(SvgTag.PATH).attr("d", "M0 0")));
-    var deferredHtml =
-        DocumentElement.of(Icon.svg(16, 16))
-            .child(Documents.deferred(p().text("Moved to the body")));
+        Icon.svg(16, 16).child(Documents.deferred(Elements.el(SvgTag.PATH).attr("d", "M0 0")));
+    var deferredHtml = Icon.svg(16, 16).child(Documents.deferred(p().text("Moved to the body")));
 
     assertThat(Diagnostics.rules(() -> page(deferredShape))).containsExactly("svg-namespace");
     assertThat(page(deferredHtml).select("body > p").text()).isEqualTo("Moved to the body");
@@ -307,5 +303,16 @@ class BackendDiagnosticsTest {
     assertThat(Diagnostics.rules(() -> page(frame))).contains("script-url");
     assertThat(Diagnostics.rules(() -> render(frame))).contains("script-url");
     page(main().child(a("/javascript:guide").text("Guide")));
+  }
+
+  @Test
+  @DisplayName("content only a page can hold is reported in a browser root, inside its component")
+  void documentContentIsReportedInARoot() {
+    var content = Card.of("Notice").scopeId("notice").body(Documents.rawHtml("<b>Trusted</b>"));
+
+    assertThat(page(main().child(content)).select("b").text()).isEqualTo("Trusted");
+    assertThat(Diagnostics.of(() -> render(main().child(content))))
+        .extracting(Found::rule, Found::components)
+        .containsExactly(tuple("document-only-content", List.of("card[notice]")));
   }
 }

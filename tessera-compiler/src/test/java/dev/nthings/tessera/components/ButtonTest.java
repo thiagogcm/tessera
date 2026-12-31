@@ -5,7 +5,6 @@ import static dev.nthings.tessera.core.Elements.form;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.document.Documents.deferred;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.core.BuiltinCommand;
@@ -32,7 +31,7 @@ class ButtonTest {
     var dialog = Modal.of("Confirm").scopeId("confirm");
     var hint = ElementRef.scoped("hint");
     var page =
-        renderDocumentMain(
+        renderMain(
             Button.of("Review").command(dialog.dialogRef(), BuiltinCommand.SHOW_MODAL),
             Button.of("Review later")
                 .command(dialog.dialogRef(), BuiltinCommand.SHOW_MODAL)

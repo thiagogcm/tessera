@@ -4,12 +4,10 @@ import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.visualization.LinkedMarks;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.visualization.LinkedSelection;
 import dev.nthings.tessera.visualization.TimeNavigation;
@@ -28,7 +26,7 @@ final class WaterfallDemo {
     selection = links.selection;
   }
 
-  static IntoElement fallback(String host) {
+  static Content fallback(String host) {
     var data = new Checkout(host);
     var panel =
         data.panel()
@@ -44,7 +42,7 @@ final class WaterfallDemo {
     return BrowserRoot.mount(host, new WaterfallDemo(host)::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var marks = new LinkedMarks<>(root, selection);
     var window = navigation.viewport().window();
@@ -59,33 +57,34 @@ final class WaterfallDemo {
               .textColor(Checkout.Service.STOCK.color));
     }
     var inspector = Elements.aside(links.anchors(), card).ariaLabel(checkout.label("Span details"));
-    return LiveElement.of(checkout.panel())
+    return checkout
+        .panel()
         .child(checkout.services(selected))
         .child(brush.view(root))
         .child(
-            LiveElement.of(Elements.div().flex().flexWrap().gap(px(8)))
+            Elements.div()
+                .flex()
+                .flexWrap()
+                .gap(px(8))
                 .child(
                     Ui.button(
                         "Zoom to span",
-                        root.update(() ->
+                        () ->
                             navigation.navigate(
-                                navigation.viewport().brush(pinned.start(), pinned.end())))))
+                                navigation.viewport().brush(pinned.start(), pinned.end()))))
                 .child(
                     Ui.button(
-                        "Reset range",
-                        root.update(() -> navigation.navigate(navigation.viewport().reset()))))
+                        "Reset range", () -> navigation.navigate(navigation.viewport().reset())))
                 .child(
                     Ui.button(
-                        longest ? "Order by start" : "Longest first",
-                        root.update(() -> longest = !longest))))
+                        longest ? "Order by start" : "Longest first", () -> longest = !longest)))
         .child(
-            Live.compose(at ->
-                checkout.rows(
-                    window,
-                    selected,
-                    selection.highlighted(),
-                    longest,
-                    (key, link) -> at.place(marks.bind(link, key)))))
+            checkout.rows(
+                window,
+                selected,
+                selection.highlighted(),
+                longest,
+                (key, link) -> marks.bind(link, key)))
         .child(inspector)
         .child(Live.effect("selection", services -> links.follow(root, services)));
   }

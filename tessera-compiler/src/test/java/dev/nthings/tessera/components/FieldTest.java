@@ -4,8 +4,8 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import java.util.List;
 import java.util.stream.Stream;
 import org.jsoup.nodes.Element;
@@ -73,7 +73,7 @@ class FieldTest {
   @ParameterizedTest
   @MethodSource("labelledControls")
   @DisplayName("the visible label names its control")
-  void labelsItsControl(IntoElement field) {
+  void labelsItsControl(Content field) {
     var page = renderMain(field);
 
     assertThat(page.target(page.element("label"), "for")).isSameAs(page.element("[name=username]"));
@@ -130,7 +130,7 @@ class FieldTest {
   @ParameterizedTest
   @MethodSource("switches")
   @DisplayName("a switch field starts in its declared state")
-  void switchStartsInDeclaredState(IntoElement field, boolean checked) {
+  void switchStartsInDeclaredState(Content field, boolean checked) {
     var input = renderMain(field).element("input[name=updates]");
 
     assertThat(input).hasAttribute("role", "switch");

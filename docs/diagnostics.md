@@ -21,15 +21,9 @@ tessera diagnose '[missing-route-fragment] Route "/manual"'
 
 ## Warn on imported content
 
-Every rule is an error by default. To publish a handbook while its imported chapters still skip heading levels, give the importer and compiler the same `ContentOrigin` handle.
+Every rule is an error by default, except [`wasm-policy`](rules.md#wasm-policy), which is always a warning. To publish a handbook while its imported chapters still skip heading levels, give the importer and compiler the same `ContentOrigin` handle.
 
 ```java
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.diagnostic.ContentOrigin;
-import dev.nthings.tessera.diagnostic.EditorialRule;
-import dev.nthings.tessera.markdown.Markdown;
-import dev.nthings.tessera.page.PageDocument;
-
 var archive = ContentOrigin.named("Handbook archive");
 var imported = Markdown.of().withOrigin(archive).parse("reader.md", "# Reader\n\n### Install");
 var compiler = Compiler.forPage().withWarning(archive, EditorialRule.HEADING_LEVEL_SKIP);
@@ -44,9 +38,9 @@ A custom importer can mark each element as it builds it with `Elements.at(archiv
 An imported component also marks elements created during expansion. Prebuilt children keep their own origins.
 Java source tracking has no effect on the permission. Raw HTML still bypasses validation, so import only trusted documents.
 
-`EditorialRule.HEADING_LEVEL_SKIP` is the only eligible rule. Broken local links, unsafe URLs, duplicate IDs and missing accessible names still block publication. Use `tessera diagnose heading-level-skip` to see the rule and its eligibility.
+`EditorialRule.HEADING_LEVEL_SKIP` is the only rule an origin can turn into a warning. Broken local links, unsafe URLs, duplicate IDs and missing accessible names still block publication. Use `tessera diagnose heading-level-skip` to see the rule and its eligibility.
 
-Successful page and site builds expose `warnings()`. Site warnings follow route declaration order. Use `site.page(path).warnings()` for one route.
+Successful page and site builds expose `warnings()`. Site warnings follow route declaration order, then come those about the site itself. Use `site.page(path).warnings()` for one route.
 If another issue blocks the build, `CompilationException.diagnostics()` includes the warnings collected so far alongside the errors.
 
 ## Read a diagnostic
@@ -105,7 +99,7 @@ The theme is checked before any stage, when the `Compiler` is created. The compi
 
 Ambiguous duplicate bindings and unresolved references are excluded from target-dependent checks to prevent cascading noise. Cross-route link diagnostics report the first location where a broken URL appears on a page. See [Compiler internals](compiler.md#coordinate-a-site) for the complete stage machine.
 
-Exceptions thrown inside application callbacks (`expand`, `configureScope`, `late`, `atDocumentEnd`) propagate directly with a suppressed `CompilationException`, or `ViewException` in a browser root, adding component context. Trusted [`Documents.rawHtml(...)`](documents.md#mix-portable-and-document-content) bypasses validation.
+Exceptions thrown inside application callbacks (`expand`, `configureScope`, `late`, `atDocumentEnd`) propagate directly with a suppressed `CompilationException`, or `ViewException` in a browser root, adding component context. Trusted [`Documents.rawHtml(...)`](documents.md#placement-order-and-trust-boundaries) bypasses validation.
 
 ## Rule reference
 
@@ -179,7 +173,7 @@ Wrap authoring and compilation in `SourceTracking.run(enabled, work)` to record 
 var page =
     SourceTracking.run(
         true,
-        () -> Compiler.forPage().withSources(true).compile(PageDocument.of("Home", Elements.main(Elements.h1("Home")))));
+        () -> Compiler.forPage().withSources(true).compile(PageDocument.of("Home", main(h1("Home")))));
 ```
 
 Tracking adds authoring locations to diagnostics. Only `withSources(true)` includes the captured Java locations in compiled HTML. Application attributes such as `data-src` are preserved in either mode. Elements constructed inside built-in components attribute themselves to the caller line that placed the component. Site compilation propagates tracking automatically to its virtual threads.
@@ -217,8 +211,8 @@ Drop `--overrides` to see all writes to that property. Use `--key` with a utilit
 
 ```java
 var report = Inspector.of(Compiler.forPage()).styles(() ->
-    PageDocument.of("Spacing", Elements.main(
-        Elements.p("Note").pt(CssLength.px(6)).py(CssLength.px(9)))));
+    PageDocument.of("Spacing", main(
+        p("Note").pt(px(6)).py(px(9)))));
 System.out.print(report.forProperty("padding-block-start").toText());
 ```
 

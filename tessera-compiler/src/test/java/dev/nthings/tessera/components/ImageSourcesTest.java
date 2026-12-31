@@ -3,7 +3,6 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.components.ImageSources.Density;
@@ -27,7 +26,7 @@ class ImageSourcesTest {
             .sources(PHOTOS)
             .element(
                 el -> el.attr("crossorigin", "anonymous").attr("referrerpolicy", "no-referrer"));
-    var page = renderDocumentMain(HeroImage.of(image));
+    var page = renderMain(HeroImage.of(image));
     var hero = page.element("img");
     assertThat(hero)
         .hasAttribute("src", "/full.webp")
@@ -54,7 +53,7 @@ class ImageSourcesTest {
             .sources(
                 ImageSources.densities(
                     new Density("/medium.svg", 1.5), new Density("/large.svg", 2)));
-    var page = renderDocumentMain(HeroImage.of(image));
+    var page = renderMain(HeroImage.of(image));
     assertThat(page.element("img"))
         .hasAttribute("srcset", "/medium.svg 1.5x, /large.svg 2x")
         .doesNotHaveAttribute("sizes");

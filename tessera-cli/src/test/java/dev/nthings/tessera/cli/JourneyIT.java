@@ -19,6 +19,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.page.PageDocument;
@@ -30,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -318,7 +320,7 @@ class JourneyIT extends CommandLineSuite {
       return SiteDefinition.of(
           SiteRoute.of("/", PageDocument.of("Home", Elements.h1("Home"))),
           SiteRoute.of(
-              "/search", PageDocument.of("Search", Documents.fragment(host, Elements.output()))));
+              "/search", PageDocument.of("Search", Elements.fragment(host, Elements.output()))));
     }
   }
 
@@ -357,6 +359,178 @@ class JourneyIT extends CommandLineSuite {
     assertThat(integer(failure, "startedStep")).isBetween(2, 3);
     assertThat(integer(failure, "completedStep")).isBetween(integer(failure, "startedStep"), 3);
     assertThat(images.getLast().get("encodedBodyBytes").getAsInt()).isEqualTo(8);
+  }
+
+  public static final class Total implements SiteProject {
+    // (module (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))
+    private static final String ADD =
+        "0061736d0100000001070160027f7f017f030201000707010361646400000a09010700200020016a0b";
+
+    @Override
+    public SiteDefinition definition() {
+      var worker =
+          ScriptModule.of(
+              "sum",
+              "/job.js",
+              List.of(
+                  Asset.text(
+                      "/job.js",
+                      """
+                      const url = new URL('./lib/add.wasm', import.meta.url);
+                      const {instance} = await WebAssembly.instantiateStreaming(fetch(url));
+                      self.onmessage = event => postMessage(instance.exports.add(...event.data));
+                      """),
+                  Asset.of("/lib/add.wasm", HexFormat.of().parseHex(ADD))));
+      var client =
+          PageScript.of(
+              "total",
+              """
+              import {startWorker} from 'tessera:workers';
+              const output = document.querySelector('output');
+              document.querySelector('button').onclick = async () => {
+                const task = startWorker('sum');
+                task.worker.onmessage = event => { output.textContent = 'Total ' + event.data; };
+                try {
+                  await task.ready;
+                  task.worker.postMessage([2, 3]);
+                } catch {
+                  output.textContent = 'Try again';
+                }
+              };
+              """);
+      DocumentComponent page =
+          context -> {
+            context.contributeWorker(worker);
+            context.contributeScript(client);
+            return Elements.main(Elements.button("Add"), Elements.output());
+          };
+      return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Total", page)));
+    }
+  }
+
+  @BothEngines
+  @DisplayName("a file of a worker fails once under its name and the page recovers")
+  void retriesAFileOfAWorker(String engine) throws Exception {
+    project(Total.class);
+    var built = object(run(0, "build", "--reuse", "--sizes"), "data");
+    var plan =
+        """
+        {"steps":[
+          {"action":"failOnce","resource":"sum:lib/add.wasm","status":503},
+          {"action":"activate","selector":"button"},
+          {"action":"waitText","selector":"output","text":"Try again"},
+          {"action":"activate","selector":"button"},
+          {"action":"waitRequest","resource":"sum:lib/add.wasm","status":200},
+          {"action":"waitText","selector":"output","text":"Total 5"}]}
+        """;
+    var id = text(built, "snapshot.id");
+    var report = object(journey(0, id, "/", plan, "--engine", engine, "--run"), "data");
+    assertThat(strings(list(report, "resources"))).contains("sum:job.js", "sum:lib/add.wasm");
+    assertThat(object(built, "sizes.workers.0.resources").keySet())
+        .containsExactlyInAnyOrder("sum:job.js", "sum:lib/add.wasm");
+    assertThat(list(report, "network").asList())
+        .filteredOn(event -> strings(list(event, "resources")).contains("sum:lib/add.wasm"))
+        .extracting(event -> integer(event, "status"))
+        .containsExactly(503, 200);
+  }
+
+  public static final class Brush implements SiteProject {
+    @Override
+    public SiteDefinition definition() {
+      var script =
+          PageScript.of(
+              "brush",
+              """
+              const main = document.querySelector('main');
+              main.innerHTML = `
+                <div id="surface" style="touch-action:none;height:200px"><b>From</b>
+                  <i style="position:absolute;right:20px">To</i></div>
+                <p style="height:900px"><u>Up</u>
+                  <s style="position:relative;top:300px">Down</s></p>
+                <output>Idle</output>`;
+              const surface = main.firstElementChild;
+              const output = main.querySelector('output');
+              let active = null;
+              let commits = 0;
+              surface.onpointerdown = event => {
+                active = event.pointerId;
+                surface.setPointerCapture(active);
+              };
+              surface.onpointermove = event => {
+                if (event.pointerId === active) output.textContent = 'Preview ' + event.pointerType;
+              };
+              surface.onpointerup = event => {
+                if (event.pointerId !== active) return;
+                active = null;
+                output.textContent = 'Committed ' + ++commits + ' at ' + innerWidth;
+              };
+              surface.onpointercancel = () => { active = null; output.textContent = 'Cleared'; };
+              main.querySelector('p').onpointercancel = () => { output.textContent = 'Scrolled'; };
+              """);
+      DocumentComponent page =
+          context -> {
+            context.contributeScript(script);
+            return Elements.main(Elements.h1("Loading"));
+          };
+      return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Brush", page)));
+    }
+  }
+
+  @Test
+  @DisplayName("a touch survives a rotation until it is cancelled or released")
+  void rotatesDuringATouch() throws Exception {
+    project(Brush.class);
+    var id = text(run(0, "prepare", "--reuse"), "data.snapshot.id");
+    var plan =
+        """
+        {"width":390,"height":844,"steps":[
+          {"action":"pointerDown","selector":"b","pointer":"touch"},
+          {"action":"pointerMove","selector":"i"},
+          {"action":"waitText","selector":"output","text":"Preview touch"},
+          {"action":"viewport","width":844,"height":390},
+          {"action":"pointerCancel"},
+          {"action":"waitText","selector":"output","text":"Cleared"},
+          {"action":"pointerDown","selector":"b","pointer":"touch"},
+          {"action":"viewport","width":390,"height":844},
+          {"action":"pointerMove","selector":"i"},
+          {"action":"pointerUp"},
+          {"action":"waitText","selector":"output","text":"Committed 1 at 390"},
+          {"action":"pointerDown","selector":"s","pointer":"touch"},
+          {"action":"pointerMove","selector":"u"},
+          {"action":"waitText","selector":"output","text":"Scrolled"}
+        ]}
+        """;
+    var refused = journey(2, id, "/", plan, "--engine", "firefox");
+    assertThat(text(refused, "error.message")).contains("chromium");
+
+    var data = object(journey(0, id, "/", plan, "--run"), "data");
+    var steps = list(data, "steps");
+    assertThat(integer(data, "width")).isEqualTo(390);
+    assertThat(integer(steps, "2.viewport.width")).isEqualTo(390);
+    assertThat(integer(steps, "3.viewport.width")).isEqualTo(844);
+    assertThat(text(measurement(steps, 1), "pointer")).isEqualTo("touch");
+  }
+
+  @BothEngines
+  @DisplayName("a mouse stays pressed while the viewport changes and releases once")
+  void resizesDuringADrag(String engine) throws Exception {
+    project(Brush.class);
+    var id = text(run(0, "prepare", "--reuse"), "data.snapshot.id");
+    var plan =
+        """
+        {"width":390,"height":844,"steps":[
+          {"action":"pointerDown","selector":"b","pointer":"mouse"},
+          {"action":"pointerMove","selector":"i"},
+          {"action":"waitText","selector":"output","text":"Preview mouse"},
+          {"action":"viewport","width":844,"height":390},
+          {"action":"pointerUp"},
+          {"action":"waitText","selector":"output","text":"Committed 1 at 844"},
+          {"action":"pointerDown","selector":"b","pointer":"mouse"},
+          {"action":"pointerMove","selector":"output"}
+        ]}
+        """;
+    var failed = journey(4, id, "/", plan, "--engine", engine, "--run");
+    assertThat(text(failed, "error.message")).contains("step 8", "844x390", "visible target");
   }
 
   @Test

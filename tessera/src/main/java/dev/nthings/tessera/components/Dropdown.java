@@ -8,10 +8,10 @@ import static dev.nthings.tessera.core.Elements.span;
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.Command;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -184,7 +184,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   }
 
   /// Adds a custom item. Give it the `dropdown-item` class to get the menu item styling.
-  public Dropdown item(IntoElement customItem) {
+  public Dropdown item(Content customItem) {
     var element = customItem.intoElement();
     items.add(() -> element);
     opensDialogs = true;

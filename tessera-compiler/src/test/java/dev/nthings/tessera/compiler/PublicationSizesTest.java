@@ -1,9 +1,9 @@
 package dev.nthings.tessera.compiler;
 
+import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
-import static dev.nthings.tessera.document.Documents.fragment;
 import static dev.nthings.tessera.document.Documents.wasmMount;
 import static dev.nthings.tessera.document.Documents.wasmStart;
 import static dev.nthings.tessera.document.WasmActivation.LOAD;

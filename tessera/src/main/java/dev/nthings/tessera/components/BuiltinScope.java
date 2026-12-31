@@ -1,7 +1,7 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 /// off the public component types. The scope is named after the component's class.
 ///
 /// @param <B> the concrete component type, returned by the setters for chaining
-abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, FluentBuilder<B> {
+abstract class BuiltinScope<B extends BuiltinScope<B>> implements Content, FluentBuilder<B> {
 
   private final ComponentStyle.@Nullable Block<B> shared;
 

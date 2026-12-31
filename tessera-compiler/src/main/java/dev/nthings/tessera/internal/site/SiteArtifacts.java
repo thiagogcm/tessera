@@ -103,7 +103,7 @@ final class SiteArtifacts {
     var entry = new StringJoiner(",\n    ", "  {\n    ", "\n  }");
     entry.add("\"path\": " + Json.string(page.path()));
     entry.add("\"title\": " + Json.string(search.title()));
-    entry.add("\"url\": " + Json.string(basePath.url(route.documentUri().toASCIIString())));
+    entry.add("\"url\": " + Json.string(basePath.url(route.path())));
     entry.add("\"text\": " + Json.string(text.introduction()));
     entry.add("\"keywords\": " + array(search.keywords(), Json::string));
     var category = search.category();

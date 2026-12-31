@@ -17,15 +17,15 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.ImageSources;
 import dev.nthings.tessera.components.SearchPalette;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.Background;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssImage;
 import dev.nthings.tessera.css.ImageLayer;
 import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmBundle;
@@ -99,7 +99,7 @@ class BasePathTest {
                           CssColor.white(), ImageLayer.of(CssImage.url("/texture.png")))));
         };
     var guide =
-        Documents.fragment(
+        Elements.fragment(
             SocialMeta.of("Guide").withImage("/og.png"),
             main(p("Guide")),
             wasmMount(
@@ -274,7 +274,7 @@ class BasePathTest {
         .isEqualTo("/guide/?tab=2#top");
   }
 
-  private static List<Tuple> problems(IntoElement... links) {
+  private static List<Tuple> problems(Content... links) {
     var definition =
         SiteDefinition.of(
                 SiteRoute.of("/", PageDocument.of("Home", main().children(links))),

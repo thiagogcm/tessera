@@ -6,9 +6,9 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.core.Elements.span;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
@@ -31,9 +31,6 @@ import org.jspecify.annotations.Nullable;
 /// that same id. Two sections with one id on a page report `duplicate-id`, and placing one instance
 /// twice on a page reports `duplicate-reference-binding`. The heading is a [Heading]. Levels are 2
 /// through 4. Use [Heading] directly for levels 1 through 6 or a rich title.
-///
-/// To append document-only children such as footnotes to a section, wrap it with
-/// `DocumentSection.of(section, ...)` from `dev.nthings.tessera.document.components`.
 public final class Section extends BuiltinComponent
     implements ParentElement<Section>, FluentBuilder<Section> {
 
@@ -102,13 +99,13 @@ public final class Section extends BuiltinComponent
   }
 
   @Override
-  public Section child(IntoElement child) {
+  public Section child(Content child) {
     children.add(child.intoElement());
     return this;
   }
 
   @Override
-  IntoElement expand(ViewContext context) {
+  Content expand(ViewContext context) {
     var parts = render();
     return parts.section().child(parts.body());
   }

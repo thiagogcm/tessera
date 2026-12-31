@@ -6,8 +6,8 @@ import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Picture;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -72,7 +72,7 @@ public abstract class WidgetBridge {
   public abstract String fallbackMedia(Picture picture);
 
   /// The scope of a portable built-in scope such as a dialog, field, tabs or search palette.
-  public static Scope scope(IntoElement source) {
+  public static Scope scope(Content source) {
     var placement = AuthoringAccess.get().portable(source.intoElement());
     return ((PortableNode.ScopePlacement) placement).scope();
   }

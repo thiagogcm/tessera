@@ -3,10 +3,10 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -29,7 +29,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// In-page tabs that switch between panels of content, following the ARIA tabs pattern. Create one
-/// with [#of(String)] and add tabs with [#tab(String, String, IntoElement)]; the first enabled tab
+/// with [#of(String)] and add tabs with [#tab(String, String, Content)]; the first enabled tab
 /// starts selected unless you call [#initialSelected(String)]. All panels are in the page. Arrow,
 /// Home and End keys move between tabs, which HTML does not do on its own, so a static document
 /// loads the `tessera-tabs` page script. Until that script loads, and in a browser root, which does
@@ -112,23 +112,23 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
 
   /// Adds a tab with the stable id suffix `key`, showing `label`, whose panel holds `content`.
   /// Throws IllegalArgumentException if `key` is blank.
-  public ContentTabs tab(String key, String label, IntoElement content) {
+  public ContentTabs tab(String key, String label, Content content) {
     return add(key, label, null, content, false);
   }
 
   /// Places a decorative icon before the visible label. Supply non-interactive phrasing content,
   /// such as an [Icon] SVG or an [Image]. The label alone names the tab and its panel.
-  public ContentTabs tab(String key, String label, IntoElement icon, IntoElement content) {
+  public ContentTabs tab(String key, String label, Content icon, Content content) {
     return add(key, label, icon.intoElement(), content, false);
   }
 
   /// Adds a disabled tab, which cannot be selected or receive roving keyboard focus.
-  public ContentTabs disabledTab(String key, String label, IntoElement content) {
+  public ContentTabs disabledTab(String key, String label, Content content) {
     return add(key, label, null, content, true);
   }
 
   /// Adds a disabled tab with a decorative icon before its label.
-  public ContentTabs disabledTab(String key, String label, IntoElement icon, IntoElement content) {
+  public ContentTabs disabledTab(String key, String label, Content icon, Content content) {
     return add(key, label, icon.intoElement(), content, true);
   }
 
@@ -145,7 +145,7 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
   }
 
   private ContentTabs add(
-      String key, String label, @Nullable Element icon, IntoElement content, boolean disabled) {
+      String key, String label, @Nullable Element icon, Content content, boolean disabled) {
     if (key.isBlank()) {
       throw new IllegalArgumentException("A tab key must not be blank");
     }

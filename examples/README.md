@@ -2,7 +2,7 @@
 
 Run `tessera examples create checkout` to edit the [latency investigation](investigation/README.md), compile a Web Image and trace a failed request back to a Java view.
 
-Use the [installed CLI](../docs/cli.md) with JDK 25. Check one example with its name in lowercase, as in `tessera examples check guide`. Use `tessera examples check live` or `tessera examples check static` for a whole group. For Inspect, add `--output inspect-example.html` to keep the page it writes. Each example is a standalone Java program. Copy the imports and the code above its `main` method into your application.
+Use the [installed CLI](../docs/cli.md) with JDK 25. Check one example with its name in lowercase, as in `tessera examples check guide`. Use `tessera examples check live` or `tessera examples check static` for a whole group. For Inspect, add `--output inspect-example.html` to keep the page it writes. Each example is a standalone Java program. Copy the imports and the code above its `main` method into your application. The `import module` lines need a [module descriptor](../docs/getting-started.md#add-tessera-to-a-maven-project) in a Maven project.
 
 | Task                                                            | Source |
 | --------------------------------------------------------------- | ------ |
@@ -24,7 +24,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Check one example with its 
 | Copy and wrap annotated code                                    | [Listing](static/example/Listing.java) |
 | Generate responsive image files and preload a hero              | [Images](static/example/Images.java) |
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java) |
-| See which edits affect a wrapped host                           | [Capture](static/example/Capture.java) |
+| Keep a version of an element while its host changes             | [Capture](static/example/Capture.java) |
 | Sort records and style a cell from its value                    | [Columns](static/example/Columns.java) |
 | Distinguish zero requests from a missing report in a table      | [Samples](static/example/Samples.java) |
 | Draw overlapping build tasks on one time scale                  | [Waterfall](static/example/Waterfall.java) |
@@ -73,8 +73,8 @@ For the last check, open the generated `inspect-example.html` and switch tabs wi
 ## Choose a parent and a backend
 
 - Use `div("Total")` or `output("42")` for escaped text. Pass elements to compose markup, as in `div(span("Total"), output("42"))`.
-- A portable parent accepts portable children. For an automatic outline, pass the outline alongside its host with `DocumentElement.of(host, outline)`. Use `Section.of(id, title)` to register each destination. A plain heading alone does not register an outline entry.
-- For a native dialog command, use the drawer's `triggerButton`. For a Java click handler, wrap the button with `LiveElement.of(...)` and call `onClick`. Use `root.update(change)` when the change should trigger another render.
+- Any parent accepts any content. For an automatic outline, place a `TableOfContents` in the page. Use `Section.of(id, title)` to register each destination. A plain heading alone does not register an outline entry.
+- For a native dialog command, use the drawer's `triggerButton`. For a Java click handler, call `onClick(action)` on the button or any element. The root renders again after the action. For another event, use `LiveElement.of(element).on(event, handler)`.
 - Use a part published by the component you are styling. For example, `ContentTabs.SELECTED_TAB` belongs to `ContentTabs`. The compiler rejects a `CodeBlock` part in that scope.
 - Keep the value returned by `withCategory` or `withDescription`. Each call creates a changed copy.
 

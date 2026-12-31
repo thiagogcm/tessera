@@ -6,10 +6,9 @@ import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.visualization.TimeBrush;
 import dev.nthings.tessera.browser.visualization.TimeControls;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.css.CssNumber;
@@ -25,7 +24,7 @@ final class RangeBrush {
     this.navigation = navigation;
   }
 
-  LiveContent view(BrowserRoot root) {
+  Content view(BrowserRoot root) {
     var window = navigation.viewport().window();
     var range =
         Elements.div()
@@ -43,7 +42,8 @@ final class RangeBrush {
                     .ms(pct(100).times(CssNumber.property(TimeBrush.START)))
                     .inlineSize(pct(100).times(CssNumber.property(TimeBrush.WIDTH))));
     var surface = brush.bind(root, range, navigation);
-    return LiveElement.of(Elements.div().my(px(12)))
+    return Elements.div()
+        .my(px(12))
         .child(Elements.strong("Showing " + window.start() + "–" + window.end() + " ms"))
         .child(
             Elements.small(
@@ -52,8 +52,9 @@ final class RangeBrush {
                 .my(px(6)))
         .child(surface)
         .child(
-            LiveElement.of(Elements.div().my(px(8)).accentColor(Checkout.Service.CHECKOUT.color))
-                .child(
-                    new TimeControls(root, navigation, n -> n + " ms").endpoints("Start", "End")));
+            Elements.div()
+                .my(px(8))
+                .accentColor(Checkout.Service.CHECKOUT.color)
+                .child(new TimeControls(navigation, n -> n + " ms").endpoints("Start", "End")));
   }
 }

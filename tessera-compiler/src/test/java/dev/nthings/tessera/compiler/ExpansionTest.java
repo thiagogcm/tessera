@@ -14,14 +14,13 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.core.Component;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
@@ -29,7 +28,6 @@ import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
 import dev.nthings.tessera.support.Region;
 import dev.nthings.tessera.support.RenderedPage;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -41,7 +39,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 @DisplayName("Document expansion")
 class ExpansionTest {
 
-  private record Box(String name, IntoElement content) implements Scope {
+  private record Box(String name, Content content) implements Scope {
     @Override
     public String scopeId() {
       return name;
@@ -59,7 +57,7 @@ class ExpansionTest {
   }
 
   /// A scope that leaves `scopeId` unset, so the compiler numbers it.
-  private record Open(IntoElement content) implements Scope {
+  private record Open(Content content) implements Scope {
     @Override
     public TagElement expand(ViewContext context) {
       return div().child(content);
@@ -70,8 +68,7 @@ class ExpansionTest {
   @DisplayName("portable content goes into document builders as it is, keyed or not")
   void placesPortableContentDirectly() {
     var page =
-        RenderedPage.renderDocumentMain(
-            DocumentElement.of(div()).child(p().text("Plain")).child(p().text("Keyed").key("k")));
+        RenderedPage.renderMain(div().child(p().text("Plain")).child(p().text("Keyed").key("k")));
 
     assertThat(page.elements("main p")).extracting(p -> p.text()).containsExactly("Plain", "Keyed");
   }
@@ -103,22 +100,22 @@ class ExpansionTest {
   }
 
   static Stream<Arguments> callbackFailures() {
-    IntoElement total = () -> p("Total " + Integer.parseInt("unknown"));
+    Content total = () -> p("Total " + Integer.parseInt("unknown"));
     return Stream.of(
         argumentSet(
             "a product with invalid stock",
-            DocumentElement.of(main()).child(new Box("product", new Stock("unknown"))),
+            main().child(new Box("product", new Stock("unknown"))),
             List.of("box[product]", "Stock")),
         argumentSet(
             "a deferred inventory total",
-            DocumentElement.of(main()).child(new Region("summary", Documents.late(_ -> total))),
+            main().child(new Region("summary", Documents.late(_ -> total))),
             List.of("region[summary]")));
   }
 
   @ParameterizedTest
   @MethodSource("callbackFailures")
   @DisplayName("a failing callback keeps its exception and names its page and component path")
-  void reportsCallbackFailureContext(DocumentElement body, List<String> components) {
+  void reportsCallbackFailureContext(Content body, List<String> components) {
     var failure =
         catchThrowable(() -> Compiler.forPage().compile(PageDocument.of("Inventory", body)));
 
@@ -349,32 +346,16 @@ class ExpansionTest {
   @DisplayName("composed document content expands in the scope and order of its place")
   void composesDocumentContent() {
     var content =
-        Documents.compose(at ->
-            new Box(
-                "outer",
-                fragment()
-                    .children(
-                        p("Before"),
-                        at.place(new Region("inner", p("Nested").id(ElementRef.scoped("note")))),
-                        at.place(Documents.rawHtml("<b>Trusted</b>")))));
-    var page = RenderedPage.renderDocumentMain(content);
+        new Box(
+            "outer",
+            fragment()
+                .children(
+                    p("Before"),
+                    new Region("inner", p("Nested").id(ElementRef.scoped("note"))),
+                    Documents.rawHtml("<b>Trusted</b>")));
+    var page = RenderedPage.renderMain(content);
 
     assertThat(page.element("main").text()).isEqualTo("Before Nested Trusted");
     assertThat(page.element("p[id]").id()).isEqualTo("outer--inner--note");
-  }
-
-  @Test
-  @DisplayName("a place used outside its composition is reported")
-  void reportsForeignPlacement() {
-    var leaked = new ArrayList<IntoElement>();
-    var composed =
-        Documents.compose(at -> {
-          leaked.add(at.place(p("Placed")));
-          return p("Layout");
-        });
-    var body = DocumentElement.of(main()).child(composed).child(leaked.getFirst());
-
-    assertThat(Diagnostics.rules(() -> RenderedPage.render(body)))
-        .containsExactly("foreign-placement");
   }
 }

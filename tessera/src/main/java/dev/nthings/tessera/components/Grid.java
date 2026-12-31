@@ -1,8 +1,8 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -38,13 +38,13 @@ public final class Grid extends BuiltinComponent
 
   /// Creates a grid with as many columns as fit, each at least `minColumnWidth` wide, holding
   /// `items`. A grid narrower than `minColumnWidth` gets one full-width column.
-  public static Grid autoFit(CssLength minColumnWidth, IntoElement... items) {
+  public static Grid autoFit(CssLength minColumnWidth, Content... items) {
     return new Grid(s -> s.gridAutoFit(minColumnWidth)).children(items);
   }
 
   /// Creates a grid of `count` equal columns holding `items`, which stacks into one column while
   /// the grid is narrower than 36rem. Throws IllegalArgumentException if `count` is less than 1.
-  public static Grid columns(int count, IntoElement... items) {
+  public static Grid columns(int count, Content... items) {
     var columns = TrackList.of(GridTrack.repeat(count, GridTrack.flexible()));
     return new Grid(s ->
         s.gridColumns(TrackList.of(GridTrack.flexible()))
@@ -54,7 +54,7 @@ public final class Grid extends BuiltinComponent
 
   /// Wraps `content` in a cell spanning `colSpan` columns and `rowSpan` rows. Spans apply only when
   /// the enclosing grid is 36rem or wider; otherwise the cell takes one column and row.
-  public static TagElement cell(int colSpan, int rowSpan, IntoElement content) {
+  public static TagElement cell(int colSpan, int rowSpan, Content content) {
     return Elements.div().on(MULTI_COLUMN, s -> s.colSpan(colSpan).rowSpan(rowSpan)).child(content);
   }
 
@@ -64,7 +64,7 @@ public final class Grid extends BuiltinComponent
   }
 
   @Override
-  public Grid child(IntoElement child) {
+  public Grid child(Content child) {
     items.add(child.intoElement());
     return this;
   }
@@ -76,7 +76,7 @@ public final class Grid extends BuiltinComponent
   }
 
   @Override
-  IntoElement expand(ViewContext context) {
+  Content expand(ViewContext context) {
     return Elements.div()
         .container(GRID_CONTAINER)
         .child(Elements.div().grid().styles(columns).gap(gap).children(items));

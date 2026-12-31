@@ -7,6 +7,7 @@ import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.EmbeddedResource;
 import dev.nthings.tessera.page.PublicationSizes;
 import dev.nthings.tessera.page.PublishedBundle;
+import dev.nthings.tessera.page.PublishedWorker;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -30,8 +31,9 @@ import org.jspecify.annotations.Nullable;
 /// - `siteHeaders`: the [SiteDefinition#headers()] every response gets.
 /// - `redirects`: the declared redirects, each source path mapped to its target.
 /// - `bundles`: Web Image resources and triggers in page and mount order.
+/// - `workers`: the files of each dedicated worker, in page and declaration order.
 /// - `embedded`: the payloads that the pages hold in their HTML, in page order.
-/// - `warnings`: the editorial diagnostics in route declaration order.
+/// - `warnings`: the editorial diagnostics in route declaration order, then those of the site.
 ///
 /// The `/_headers` asset holds every rule in the format Cloudflare Pages and Netlify read: the site
 /// headers for `/*`, `Cache-Control: public, max-age=31536000, immutable` for the content-hashed
@@ -49,6 +51,7 @@ public record CompiledSite(
     SequencedMap<String, String> siteHeaders,
     Map<String, String> redirects,
     List<PublishedBundle> bundles,
+    List<PublishedWorker> workers,
     List<EmbeddedResource> embedded,
     List<Diagnostic> warnings) {
   public static final String SITEMAP_PATH = "/sitemap.xml";
@@ -80,6 +83,7 @@ public record CompiledSite(
     siteHeaders = copy(siteHeaders);
     redirects = copy(redirects);
     bundles = List.copyOf(bundles);
+    workers = List.copyOf(workers);
     embedded = List.copyOf(embedded);
     warnings = List.copyOf(warnings);
   }
@@ -141,6 +145,7 @@ public record CompiledSite(
         List.of(),
         headers.getOrDefault(path, Map.of()),
         bundles.stream().filter(bundle -> file.equals(bundle.page())).toList(),
+        workers.stream().filter(worker -> file.equals(worker.page())).toList(),
         embedded.stream().filter(payload -> file.equals(payload.page())).toList(),
         warningsFor(path));
   }
@@ -150,7 +155,7 @@ public record CompiledSite(
     var files = new ArrayList<PublicationSizes.File>();
     pages.forEach((route, html) -> files.add(PublicationSizes.File.page(outputPath(route), html)));
     assets.values().forEach(asset -> files.add(PublicationSizes.File.asset(asset)));
-    return PublicationSizes.of(files, embedded, bundles);
+    return PublicationSizes.of(files, embedded, bundles, workers);
   }
 
   private static String outputPath(String route) {

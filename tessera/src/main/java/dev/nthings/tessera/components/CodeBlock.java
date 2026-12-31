@@ -6,8 +6,8 @@ import static dev.nthings.tessera.core.Elements.pre;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.text;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
@@ -301,7 +301,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
   TagElement listing(@Nullable TagElement toolbar, boolean separate, @Nullable ElementRef target) {
     var wrapper = div().attr("class", "code-block-wrapper");
-    var header = new ArrayList<IntoElement>();
+    var header = new ArrayList<Content>();
     if (filename != null) {
       header.add(span().attr("class", "code-filename").text(filename));
     }

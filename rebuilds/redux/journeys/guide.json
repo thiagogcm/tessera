@@ -30,6 +30,13 @@
     {"action": "press", "key": "Space"},
     {"action": "waitAccessible", "selector": "header tessera-color-scheme button", "role": "button", "name": "Switch to dark theme"},
     {"action": "compare", "name": "theme"},
-    {"action": "measure", "selector": "header tessera-color-scheme button"}
+    {"action": "press", "key": "Control+k"},
+    {"action": "fill", "selector": "dialog:modal input[type=search]", "value": "Redux Essentials Tutorial"},
+    {"action": "waitRequest", "path": "/search-index.json", "status": 200},
+    {"action": "waitVisible", "selector": "dialog:modal a[href$='#redux-essentials-tutorial']"},
+    {"action": "focus", "selector": "dialog:modal a[href$='#redux-essentials-tutorial']"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitState", "selector": "#redux-essentials-tutorial", "state": "inViewport", "value": "true"},
+    {"action": "measure", "selector": "#redux-essentials-tutorial"}
   ]
 }

@@ -18,6 +18,7 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.ScrollbarGutter;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -54,9 +55,11 @@ public final class ReduxSite implements SiteProject {
                             .child(p().child(a("/", "Go to homepage"))))))
                 .withSearch(
                     dev.nthings.tessera.site.SearchMetadata.of("Page Not Found").withExcluded()));
-    return SiteDefinition.of(routes)
+    var site = SiteDefinition.of(routes)
         .withIcon(image("redux.svg"))
         .withAssets(image("netlify.svg"), image("learn-modern-redux.jpg"));
+    var url = System.getenv("RECONSTRUCTION_URL");
+    return url == null ? site : site.withBaseUrl(URI.create(url));
   }
 
   private static Asset image(String name) {

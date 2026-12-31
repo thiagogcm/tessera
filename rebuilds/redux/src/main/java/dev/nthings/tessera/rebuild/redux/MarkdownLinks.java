@@ -2,69 +2,31 @@ package dev.nthings.tessera.rebuild.redux;
 
 import java.net.URI;
 
+/// Resolve the guide's relative Markdown links before Tessera applies the publication path.
 final class MarkdownLinks {
+  private static final URI GUIDE = URI.create(Catalog.GETTING_STARTED + ".md");
+
   private MarkdownLinks() {}
 
   static String resolve(String url) {
-    if (url.startsWith("http://")
-        || url.startsWith("https://")
-        || url.startsWith("mailto:")
-        || url.startsWith("#")
+    var link = URI.create(url);
+    if (link.isAbsolute() || link.getRawAuthority() != null || link.getRawPath().isEmpty()
         || url.startsWith("/img/")) {
       return url;
     }
-    var hash = "";
-    var path = url;
-    var hashAt = url.indexOf('#');
-    if (hashAt >= 0) {
-      hash = url.substring(hashAt);
-      path = url.substring(0, hashAt);
+    var path = GUIDE.resolve(link).getRawPath().replaceFirst("\\.mdx?$", "");
+    path = Catalog.normalize(path.replaceFirst("/index$", "/"));
+    var query = link.getRawQuery() == null ? "" : "?" + link.getRawQuery();
+    var fragment = link.getRawFragment() == null ? "" : "#" + link.getRawFragment();
+    var local = Catalog.page(path);
+    if (local.isEmpty()) {
+      return Catalog.LIVE + path + query + fragment;
     }
-    if (path.isEmpty()) {
-      return url;
-    }
-    var resolved = resolvePath(path);
-    var match = Catalog.page(resolved);
-    if (match.isPresent()) {
-      resolved = match.get().path();
-      var local = Catalog.href(resolved);
-      if (!hash.isEmpty() && !resolved.equals(Catalog.GETTING_STARTED)) {
-        return Catalog.LIVE + local.replaceAll("/$", "") + hash;
-      }
-      return local + hash;
-    }
-    if (resolved.startsWith("/")) {
-      return Catalog.LIVE + resolved + hash;
-    }
-    return url;
-  }
-
-  private static String resolvePath(String path) {
-    var cleaned = path;
-    if (cleaned.endsWith(".md") || cleaned.endsWith(".mdx")) {
-      cleaned = cleaned.substring(0, cleaned.lastIndexOf('.'));
-    }
-    if (cleaned.startsWith("/")) {
-      return Catalog.normalize(cleaned);
-    }
-    var base = URI.create("/introduction/getting-started.md");
-    var joined = base.resolve(cleaned).getPath();
-    if (joined.endsWith("/index")) {
-      joined = joined.substring(0, joined.length() - "/index".length());
-      if (joined.isEmpty()) {
-        joined = "/";
-      }
-    }
-    if (joined.endsWith("/FAQ") || joined.equals("/FAQ")) {
-      return "/faq";
-    }
-    if (joined.startsWith("/faq/")) {
-      var rest = joined.substring("/faq/".length());
-      return "/faq/" + rest.toLowerCase();
-    }
-    if (joined.equals("/usage") || joined.equals("/usage/index")) {
-      return "/usage";
-    }
-    return Catalog.normalize(joined);
+    // Only the rebuilt article contains the headings targeted by deep links.
+    var target = local.get().path();
+    var destination = fragment.isEmpty() || target.equals(Catalog.GETTING_STARTED)
+        ? Catalog.href(target)
+        : Catalog.LIVE + target;
+    return destination + query + fragment;
   }
 }

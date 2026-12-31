@@ -26,19 +26,32 @@ Open `http://localhost:8088/` and `http://localhost:8088/introduction/getting-st
 
 Search uses Tessera's palette (`Ctrl+K` or `/`). Color mode cycles system, light, and dark.
 
+## Preview under a path
+
+Set `RECONSTRUCTION_URL` on the build to publish this draft under a project path. Keep application routes and CLI journey arguments relative to the site root. Tessera adds the prefix when it publishes links and serves the snapshot.
+
+```sh
+RECONSTRUCTION_URL=https://example.org/demos/redux \
+  tessera --json build --resolve --sizes --output target/site-prefix > target/preview.json
+id=$(jq -er '.data.snapshot.id' target/preview.json)
+tessera serve --snapshot "$id" --port 8088
+```
+
+Open `http://localhost:8088/demos/redux/`. To replay the plans on this build, read the ID from `target/preview.json` in the commands below.
+
 ## Guide styles and sources
 
 The Getting Started article owns the heading spacing, lists and livestream thumbnail crop in a `DocumentScope`. Route styles keep those rules out of the homepage and the placeholder pages. A keyboard-focused article link uses its current text color for the underline.
 
-Tessera reads the guide as an imported Markdown document. Diagnostics point to `src/main/resources/content/getting-started.md` and the source line. Validation stays strict.
+Tessera reads the guide as an imported Markdown document. Diagnostics point to `src/main/resources/content/getting-started.md` and the source line. Validation stays strict. The guide resolves relative Markdown links against its source path. Links to headings that exist only on the live site stay external.
 
 ## Browser journeys
 
-Dismiss the mobile drawer, then expand and collapse the guide outline. Change the system appearance and press Space on the theme control. Its accessible name must announce the next action and focus must remain on the button.
+Dismiss the mobile drawer, then expand and collapse the guide outline. Change the system appearance and press Space on the theme control. Its accessible name must announce the next action and focus must remain on the button. Search for Redux Essentials Tutorial, then press Enter on the indexed result to jump to its heading.
 
 Use the ID in `target/release.json` for both engines. Stop the preview with Ctrl+C or open another terminal in the project directory.
 
-Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate a plan without starting a browser.
+Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate the plan and snapshot without installing browser tools.
 
 ```sh
 id=$(jq -er '.data.snapshot.id' target/release.json)

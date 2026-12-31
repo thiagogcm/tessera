@@ -143,6 +143,24 @@ Across built-in components, shared conventions apply:
 - Bundled icons are structured SVG; pass portable icons such as `Icon.stroked(...)` to slots like `Badge.icon(...)`.
 - Components that own a tag, such as `Image`, expose it through `element(...)` for custom styles, ARIA, or references.
 
+### Translate built-in texts
+
+Components that add text of their own use English. Replace it where the page is in another language:
+
+| Component | Methods |
+| --- | --- |
+| `Callout` | `title(...)` |
+| `Breadcrumbs`, `DocPager` | `label(...)`, and `linkContent(...)` for the hints of the pager |
+| `Heading` | `permalink(name)` |
+| `Carousel` | `controlLabels(previous, next, slide)`, before `previousButton()` and `nextButton()` |
+| `SearchPalette` | `label`, `inputLabel`, `resultsLabel`, `closeLabel`, `placeholder`, `triggerLabel`, `emptyContent`, `footerContent` |
+| `CopyButton` | `label`, `copiedLabel`, `failedLabel` |
+| `ColorSchemeSelect` | `labels(system, light, dark)` |
+| `CodeControls` | `copyButton(copy -> copy.label(...))`, `wrapButton(label)` |
+| `Footnotes` | `title(...)`, `referenceLabels(...)`, `backlinkLabels(...)` |
+
+Markdown has [settings for the texts it adds](markdown.md#typography-and-added-texts).
+
 ### Customize a scoped component
 
 Call `scopeStyles` on a scoped built-in to adjust one instance. Use a `ComponentStyle.Block<C>` to share one treatment across instances of component `C`. For example, a compact tab set can show icons and place a command directly below its tab list.

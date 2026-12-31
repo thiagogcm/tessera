@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
@@ -726,6 +727,24 @@ class MarkdownTest {
     void facesQuotes(String source, String expected) {
       assertThat(render(MARKDOWN.withSmartPunctuation(), source).select("main > p").text())
           .isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("the texts added to a document can be in its language")
+    void translatesAddedTexts() {
+      var markdown =
+          MARKDOWN
+              .withHeadingPermalinks(title -> "Link para " + title)
+              .withTaskLabels("Feito", "A fazer")
+              .withAlertTitles(kind -> kind == Callout.Kind.NOTE ? "Nota" : "Atenção");
+      var dom =
+          render(
+              markdown,
+              "## Início\n\n- [x] Um\n- [ ] Dois\n\n> [!NOTE]\n> Um\n\n> [!TIP] Dica\n> Dois");
+
+      assertThat(first(dom, "h2 a").attr("aria-label")).isEqualTo("Link para Início");
+      assertThat(dom.select("input").eachAttr("aria-label")).containsExactly("Feito", "A fazer");
+      assertThat(dom.select(".callout-title").eachText()).containsExactly("Nota", "Dica");
     }
 
     @Test

@@ -37,7 +37,9 @@ public final class Heading extends BuiltinComponent
   private final String label;
   private final TagElement heading;
   private @Nullable ElementRef anchor;
-  private boolean permalink;
+
+  /// The accessible name of the permalink, or `null` without one.
+  private @Nullable String permalink;
 
   private static final Group PERMALINK = Group.named("heading-permalink");
 
@@ -75,7 +77,12 @@ public final class Heading extends BuiltinComponent
   /// readers can copy the section's URL. It is shown while the heading is hovered or the link has
   /// focus. A heading without an anchor reports `heading-permalink`.
   public Heading permalink() {
-    this.permalink = true;
+    return permalink("Link to " + label);
+  }
+
+  /// As [#permalink()], with `name` as the accessible name of the link.
+  public Heading permalink(String name) {
+    this.permalink = name;
     return this;
   }
 
@@ -116,7 +123,7 @@ public final class Heading extends BuiltinComponent
     if (anchor != null) {
       tag.id(anchor);
     }
-    if (permalink) {
+    if (permalink != null) {
       if (anchor == null) {
         context.report(
             "heading-permalink",
@@ -126,7 +133,7 @@ public final class Heading extends BuiltinComponent
         tag.group(PERMALINK)
             .child(
                 Elements.a(anchor, Icons.link(16))
-                    .ariaLabel("Link to " + label)
+                    .ariaLabel(permalink)
                     .ms(Tokens.SPACE_2)
                     .inlineFlex()
                     .textColor(Tokens.TEXT_MUTED)

@@ -221,6 +221,10 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   private List<Shortcut> shortcuts = List.of(Shortcut.MOD_K, Shortcut.SLASH);
   private String placeholder = "Search documentation, routes, and sections...";
   private String triggerLabel = "Search docs...";
+  private String label = "Quick open command palette";
+  private String inputLabel = "Search query";
+  private String resultsLabel = "Search navigation links";
+  private String closeLabel = "Esc, close search palette";
   private final Map<String, List<Item>> groupedItems = new LinkedHashMap<>();
 
   private SearchPalette() {}
@@ -239,6 +243,31 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   /// Sets the visible text of the [#triggerButton()]. The default is `Search docs...`.
   public SearchPalette triggerLabel(String label) {
     this.triggerLabel = label;
+    return this;
+  }
+
+  /// Sets the accessible name of the dialog. The default is `Quick open command palette`.
+  public SearchPalette label(String label) {
+    this.label = label;
+    return this;
+  }
+
+  /// Sets the accessible name of the search field. The default is `Search query`.
+  public SearchPalette inputLabel(String label) {
+    this.inputLabel = label;
+    return this;
+  }
+
+  /// Sets the accessible name of the list of links. The default is `Search navigation links`.
+  public SearchPalette resultsLabel(String label) {
+    this.resultsLabel = label;
+    return this;
+  }
+
+  /// Sets the accessible name of the close button, which shows `Esc`. Start with that text, so
+  /// speech input finds the button by what it shows. The default is `Esc, close search palette`.
+  public SearchPalette closeLabel(String label) {
+    this.closeLabel = label;
     return this;
   }
 
@@ -344,11 +373,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     var input = ElementRef.scoped("input");
     var empty = ElementRef.scoped("empty");
     var results = new ArrayList<SearchResult>();
-    var list =
-        div()
-            .attr("class", "palette-results")
-            .role(Role.REGION)
-            .ariaLabel("Search navigation links");
+    var list = div().attr("class", "palette-results").role(Role.REGION).ariaLabel(resultsLabel);
     groupedItems.forEach((title, items) -> {
       var group =
           div()
@@ -373,7 +398,6 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     var status =
         Elements.p().id(empty).attr("class", "palette-empty").boolAttr("hidden").role(Role.STATUS);
     list.child(emptySlot == null ? status.text(message) : status.child(emptySlot.render(message)));
-    var close = "Esc, close search palette";
     var footer = footer().attr("class", "palette-footer");
     if (footerContent != null) {
       footer.child(footerContent);
@@ -384,7 +408,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
         Elements.dialog()
             .id(dialog)
             .closedBy(ClosedBy.ANY)
-            .ariaLabel("Quick open command palette")
+            .ariaLabel(label)
             .children(
                 Elements.search()
                     .attr("class", "palette-header")
@@ -396,10 +420,10 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                             .attr("placeholder", placeholder)
                             .attr("autocomplete", "off")
                             .boolAttr("autofocus")
-                            .ariaLabel("Search query"),
+                            .ariaLabel(inputLabel),
                         (styled()
-                                ? Button.of(close, Formatting.keybinding("Esc"))
-                                : Button.of(close, span("Esc")).unstyled())
+                                ? Button.of(closeLabel, Formatting.keybinding("Esc"))
+                                : Button.of(closeLabel, span("Esc")).unstyled())
                             .tone(Tone.NEUTRAL)
                             .variant(Variant.GHOST)
                             .size(Size.SM)

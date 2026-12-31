@@ -56,9 +56,6 @@ public final class Carousel extends BuiltinScope<Carousel> {
   /// Custom invoker command scrolling the carousel track one slide forward.
   public static final Command NEXT = Command.custom("tessera-carousel", "next");
 
-  private static final String PREVIOUS_LABEL = "Previous slide";
-  private static final String NEXT_LABEL = "Next slide";
-
   private static final Counter ITEM_COUNTER = Counter.named("carousel-item");
 
   /// Each slide is a scroll-state container, so its card can react while it is snapped.
@@ -66,6 +63,9 @@ public final class Carousel extends BuiltinScope<Carousel> {
 
   private final String label;
   private final List<Element> slides = new ArrayList<>();
+  private String previousLabel = "Previous slide";
+  private String nextLabel = "Next slide";
+  private String slideLabel = "Slide";
 
   /// The ref bound to the track, or `null` while no external control needs one.
   private @Nullable ElementRef track;
@@ -98,14 +98,24 @@ public final class Carousel extends BuiltinScope<Carousel> {
     return this;
   }
 
+  /// Names the controls: the previous and next buttons, and each marker, whose name is `slide` and
+  /// its number. The defaults are `Previous slide`, `Next slide` and `Slide`. Call it before
+  /// [#previousButton()] and [#nextButton()].
+  public Carousel controlLabels(String previous, String next, String slide) {
+    previousLabel = previous;
+    nextLabel = next;
+    slideLabel = slide;
+    return this;
+  }
+
   /// Returns a button wired via [#PREVIOUS] to scroll this carousel one slide backward.
   public Button previousButton() {
-    return control(PREVIOUS_LABEL, "←", PREVIOUS);
+    return control(previousLabel, "←", PREVIOUS);
   }
 
   /// Returns a button wired via [#NEXT] to scroll this carousel one slide forward.
   public Button nextButton() {
-    return control(NEXT_LABEL, "→", NEXT);
+    return control(nextLabel, "→", NEXT);
   }
 
   private Button control(String label, String arrow, Command command) {
@@ -194,7 +204,7 @@ public final class Carousel extends BuiltinScope<Carousel> {
                 s.content(
                         CssContent.withAlternative(
                             CssContent.empty(),
-                            CssContent.text("Slide "),
+                            CssContent.text(slideLabel + " "),
                             CssContent.counter(ITEM_COUNTER)))
                     .inlineSize(CssLength.rem(0.625))
                     .blockSize(CssLength.rem(0.625))
@@ -233,13 +243,13 @@ public final class Carousel extends BuiltinScope<Carousel> {
           .select(
               ":scope::scroll-button(inline-start)",
               s ->
-                  s.content(CssContent.labelled("‹", PREVIOUS_LABEL))
+                  s.content(CssContent.labelled("‹", previousLabel))
                       .insetInlineStart(
                           CssLength.anchor(CssLength.AnchorSide.INSIDE).plus(CssLength.rem(0.5))))
           .select(
               ":scope::scroll-button(inline-end)",
               s ->
-                  s.content(CssContent.labelled("›", NEXT_LABEL))
+                  s.content(CssContent.labelled("›", nextLabel))
                       .insetInlineEnd(
                           CssLength.anchor(CssLength.AnchorSide.INSIDE).plus(CssLength.rem(0.5))))
           .select(":scope::scroll-button(*):disabled", s -> s.opacity(0.35).cursor(Cursor.DEFAULT));

@@ -142,9 +142,9 @@ static MarkdownPage parse(Path root, Path file) throws IOException {
 
 The resolver receives the URL as written, so this method resolves it against the file that holds it. In `docs/guide.md`, `setup.md#install` becomes `/docs/setup/#install`. Links to other sites stay as they are.
 
-## Typography
+## Typography and added texts
 
-Two options adjust how prose renders:
+These options adjust how prose renders:
 
 ```java
 var markdown = Markdown.of().withHeadingPermalinks().withSmartPunctuation();
@@ -152,3 +152,15 @@ var markdown = Markdown.of().withHeadingPermalinks().withSmartPunctuation();
 
 - `withHeadingPermalinks()` calls `Heading.permalink()` on every heading from level 2 down, so each one ends with a link to its own anchor.
 - `withSmartPunctuation()` turns straight quotes into curly ones, `--` into an en dash, `---` into an em dash, and `...` into an ellipsis. Code spans, code blocks, bare URLs, and raw code elements such as `<kbd>` keep the source text. Heading ids come from the source text, so `## Don't panic` keeps the id `dont-panic`.
+
+Three more options put the texts that the module adds in the language of the page:
+
+```java
+var markdown =
+    Markdown.of()
+        .withHeadingPermalinks(title -> "Link para " + title)
+        .withTaskLabels("Feito", "A fazer")
+        .withAlertTitles(kind -> titles.get(kind));
+```
+
+Alerts with a title of their own keep it. To name the footnote links, place a [`Footnotes` list](documents.md#place-footnotes) on the page.

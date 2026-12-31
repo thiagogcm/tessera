@@ -45,7 +45,7 @@ class MotionIT {
     Session.waitUntil(label, "el => getComputedStyle(el).transitionProperty === 'color'");
     assertThat(label.evaluate("el => getComputedStyle(el).transitionDelay")).isEqualTo("0s");
     assertThat(translate(label)).isEqualTo("6px");
-    assertThat(opacity(session.button("Rename notes.md"))).isEqualTo(1);
+    assertThat(session.button("Rename notes.md")).hasCSS("opacity", "1");
   }
 
   @BrowserTest
@@ -180,7 +180,7 @@ class MotionIT {
     assertThat(sample).isEqualTo(List.of(3, -12, 0.7));
     session.reducedMotion();
     Session.waitUntil(jump, "el => el.getAnimations().length === 0");
-    assertThat(opacity(jump)).isEqualTo(1);
+    assertThat(jump).hasCSS("opacity", "1");
   }
 
   @BrowserTest
@@ -198,11 +198,13 @@ class MotionIT {
     page.keyboard().press("Escape");
 
     session.open("/navigation/");
-    DisclosureIT.summary(session, "Can several items be open?").click();
+    session.summary("Can several items be open?").click();
     assertStill(page, "switching accordion items");
     session.role(AriaRole.TAB, "HTML").click();
     assertStill(page, "switching tabs");
     var track = session.role(AriaRole.REGION, "Platform highlights");
+    // A smooth scroll is not an animation that the check below can see.
+    assertThat(track).hasCSS("scroll-behavior", "auto");
     track.focus();
     page.keyboard().press("ArrowRight");
     assertStill(page, "scrolling a carousel");
@@ -219,7 +221,7 @@ class MotionIT {
     assertThat(translate(spring)).isEqualTo("0px -12px");
 
     session.open("/docs/");
-    var contents = DisclosureIT.summary(session, "On this page");
+    var contents = session.summary("On this page");
     contents.click();
     assertStill(page, "collapsing the table of contents");
     contents.click();
@@ -233,7 +235,7 @@ class MotionIT {
     session.open("/motion/");
 
     for (var tile : tiles(session)) {
-      assertThat(opacity(tile)).as(tile.textContent()).isEqualTo(1);
+      assertThat(tile).hasCSS("opacity", "1");
     }
   }
 
@@ -243,7 +245,7 @@ class MotionIT {
     session.open("/motion/");
 
     for (var element : tiles(session)) {
-      element.evaluate("el => el.scrollIntoView({ block: 'center' })");
+      Session.center(element);
       Session.waitUntil(element, "el => parseFloat(getComputedStyle(el).opacity) > 0.99");
       assertThat(element).isInViewport();
     }
@@ -286,17 +288,17 @@ class MotionIT {
     var rename = session.button("Rename draft.md");
     var other = session.button("Rename notes.md");
     rename.scrollIntoViewIfNeeded();
-    assertThat(opacity(rename)).isZero();
+    assertThat(rename).hasCSS("opacity", "0");
 
     session.text("draft.md").hover();
-    assertThat(opacity(rename)).isEqualTo(1);
-    assertThat(opacity(other)).isZero();
+    assertThat(rename).hasCSS("opacity", "1");
+    assertThat(other).hasCSS("opacity", "0");
 
     page.mouse().move(0, 0);
-    assertThat(opacity(rename)).isZero();
+    assertThat(rename).hasCSS("opacity", "0");
     rename.focus();
-    assertThat(opacity(rename)).isEqualTo(1);
-    assertThat(opacity(other)).isZero();
+    assertThat(rename).hasCSS("opacity", "1");
+    assertThat(other).hasCSS("opacity", "0");
   }
 
   @BrowserTest
@@ -305,6 +307,8 @@ class MotionIT {
     var page = session.open("/docs/");
     page.evaluate("scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2)");
     page.waitForFunction("() => scrollY > 0");
+    // The header fades to its stuck surface.
+    session.waitForTransitions();
     var width = Session.DESKTOP_WIDTH;
 
     var start = Screenshots.meanColor(page, width * 0.05, 0, width * 0.15, 2);
@@ -327,9 +331,5 @@ class MotionIT {
 
   private static String translate(Locator element) {
     return String.valueOf(element.evaluate("el => getComputedStyle(el).translate"));
-  }
-
-  private static double opacity(Locator element) {
-    return Session.number(element.evaluate("el => parseFloat(getComputedStyle(el).opacity)"));
   }
 }

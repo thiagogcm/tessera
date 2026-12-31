@@ -107,7 +107,7 @@ class DisclosureIT {
   @BrowserTest
   @DisplayName("in right-to-left content, arrow keys follow the visual order")
   void tabsInRightToLeft(Session session) {
-    var page = session.open("/fixtures/rtl/");
+    var page = session.reducedMotion().open("/fixtures/rtl/");
     var first = tab(session, "First");
     first.focus();
 
@@ -116,27 +116,27 @@ class DisclosureIT {
     assertThat(session.text("Second stage.")).isVisible();
     page.keyboard().press("ArrowRight");
     assertThat(first).isFocused();
-    assertUnderlined(page, first, tab(session, "Second"));
+    Screenshots.assertUnderlined(page, first, tab(session, "Second"));
   }
 
   @BrowserTest
   @DisplayName("each tab bar underlines its own active item")
   void tabBarsUnderlineTheirActiveItem(Session session) {
-    var page = session.open("/navigation/");
+    var page = session.reducedMotion().open("/navigation/");
     var primary = session.role(AriaRole.NAVIGATION, "Primary navigation");
-    assertUnderlined(page, Session.link(primary, "Navigation"), Session.link(primary, "Forms"));
+    Screenshots.assertUnderlined(
+        page, Session.link(primary, "Navigation"), Session.link(primary, "Forms"));
     var section = session.role(AriaRole.NAVIGATION, "Section navigation");
     section.scrollIntoViewIfNeeded();
-    assertUnderlined(page, Session.link(section, "Navigation"), Session.link(section, "Layout"));
+    Screenshots.assertUnderlined(
+        page, Session.link(section, "Navigation"), Session.link(section, "Layout"));
 
     var java = tab(session, "Java");
     var html = tab(session, "HTML");
     java.scrollIntoViewIfNeeded();
-    assertUnderlined(page, java, html);
+    Screenshots.assertUnderlined(page, java, html);
     html.click();
-    Session.waitUntil(
-        html, "el => el.closest('[role=tablist]').getAnimations({ subtree: true }).length === 0");
-    assertUnderlined(page, html, java);
+    Screenshots.assertUnderlined(page, html, java);
   }
 
   @BrowserTest
@@ -148,11 +148,11 @@ class DisclosureIT {
     assertThat(first).isVisible();
     assertThat(second).isHidden();
 
-    summary(session, "Can several items be open?").click();
+    session.summary("Can several items be open?").click();
     assertThat(second).isVisible();
     assertThat(first).isHidden();
 
-    var question = summary(session, "Does it need JavaScript?");
+    var question = session.summary("Does it need JavaScript?");
     question.focus();
     page.keyboard().press("Enter");
     assertThat(first).isVisible();
@@ -170,7 +170,7 @@ class DisclosureIT {
     assertThat(gettingStarted).isVisible();
     assertThat(styling).isVisible();
 
-    summary(session, "Does it animate?").click();
+    session.summary("Does it animate?").click();
 
     assertThat(session.text("Only when motion is allowed.")).isVisible();
     assertThat(styling).isHidden();
@@ -183,8 +183,7 @@ class DisclosureIT {
     var page = session.width(Session.PHONE_WIDTH).open("/navigation/");
     var track = session.role(AriaRole.REGION, "Platform highlights");
     track.scrollIntoViewIfNeeded();
-    var second =
-        track.getByRole(AriaRole.HEADING, new Locator.GetByRoleOptions().setName("Scroll markers"));
+    var second = Session.role(track, AriaRole.HEADING, "Scroll markers");
 
     track.focus();
     page.keyboard().press("ArrowRight");
@@ -199,7 +198,7 @@ class DisclosureIT {
     var page = session.open("/navigation/");
     var platform = session.role(AriaRole.REGION, "Platform highlights");
     var specials = session.role(AriaRole.REGION, "Café specials");
-    specials.evaluate("el => el.scrollIntoView({ block: 'center' })");
+    Session.center(specials);
 
     for (var track : List.of(specials, platform)) {
       var next = scrollButton(track, "inline-end");
@@ -220,7 +219,7 @@ class DisclosureIT {
   void carouselButtonsInRightToLeft(Session session) {
     var page = session.open("/fixtures/rtl/");
     var track = session.role(AriaRole.REGION, "Highlights");
-    track.evaluate("el => el.scrollIntoView({ block: 'center' })");
+    Session.center(track);
     var box = Session.box(track);
     var previous = scrollButton(track, "inline-start");
     var next = scrollButton(track, "inline-end");
@@ -230,8 +229,7 @@ class DisclosureIT {
     assertThat(next[0]).as("next button on the left in right-to-left").isLessThan(previous[0]);
     page.mouse().click(next[0], next[1]);
     Session.waitUntil(track, "el => el.scrollLeft < 0");
-    assertThat(track.getByRole(AriaRole.HEADING, new Locator.GetByRoleOptions().setName("Slide 2")))
-        .isInViewport();
+    assertThat(Session.role(track, AriaRole.HEADING, "Slide 2")).isInViewport();
   }
 
   @BrowserTest
@@ -265,22 +263,6 @@ class DisclosureIT {
 
   private static Locator tab(Session session, String name) {
     return session.role(AriaRole.TAB, name);
-  }
-
-  static Locator summary(Session session, String question) {
-    return session
-        .page()
-        .locator("summary")
-        .filter(new Locator.FilterOptions().setHasText(question));
-  }
-
-  /// Fails unless a line is drawn under `active` and not under `other`.
-  static void assertUnderlined(Page page, Locator active, Locator other) {
-    var under = Screenshots.bottomEdge(page, active);
-    var notUnder = Screenshots.bottomEdge(page, other);
-    assertThat(Screenshots.difference(under, notUnder))
-        .as("line under %s and not under %s", active, other)
-        .isGreaterThan(40);
   }
 
   /// The window coordinates of the centre of the carousel's `::scroll-button(<direction>)`.

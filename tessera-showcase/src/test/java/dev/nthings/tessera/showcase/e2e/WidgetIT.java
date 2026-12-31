@@ -15,7 +15,7 @@ class WidgetIT {
 
   @BrowserTest(cases = "modes")
   void keyboardPath(Session session, String mode) {
-    var page = session.width(390).open("/fixtures/widgets-" + mode + "/");
+    var page = session.width(Session.PHONE_WIDTH).open("/fixtures/widgets-" + mode + "/");
     var keys = page.keyboard();
     keys.press("Tab");
     var first = session.role(AriaRole.TAB, "First");
@@ -43,8 +43,7 @@ class WidgetIT {
       assertThat(dialog).isVisible();
       assertThat(dialog.getByRole(AriaRole.BUTTON)).hasAccessibleName("Close");
       if (name.equals("Options")) {
-        Session.waitUntil(
-            dialog, "el => el.getAnimations().every(a => a.playState === 'finished')");
+        Session.waitForAnimations(dialog);
         assertThat(Session.box(dialog).x).isCloseTo(0, within(1.0));
       }
       keys.press("Escape");
@@ -60,7 +59,7 @@ class WidgetIT {
     assertThat(query).not().hasCSS("outline-style", "none");
     keys.type("second");
     keys.press("ArrowDown");
-    assertThat(session.role(AriaRole.LINK, "Second result")).isFocused();
+    assertThat(session.link("Second result")).isFocused();
     assertThat(page.getByRole(AriaRole.LINK)).hasCount(1);
     keys.press("Escape");
     assertThat(find).isFocused();

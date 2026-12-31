@@ -4,7 +4,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
-import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -17,7 +16,7 @@ class SearchIT {
   @DisplayName("typing filters the results, and the keyboard opens one")
   void filtersAndOpensByKeyboard(Session session) {
     var page = session.open("/");
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     assertThat(query).isFocused();
 
@@ -36,7 +35,7 @@ class SearchIT {
   @DisplayName("a query without matches says so, and Enter opens the first match")
   void emptyResultsAndEnter(Session session) {
     var page = session.open("/");
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
 
     query.fill("not-a-real-component");
@@ -90,7 +89,7 @@ class SearchIT {
   @DisplayName("arrow keys wrap around the results")
   void arrowKeysWrap(Session session) {
     var page = session.open("/");
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     query.fill("drawer");
     var results = dialog.getByRole(AriaRole.LINK);
@@ -106,7 +105,7 @@ class SearchIT {
   @DisplayName("clicking a result closes search and opens the page")
   void clickOpensResult(Session session) {
     var page = session.open("/");
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     dialog.getByRole(AriaRole.SEARCHBOX).fill("pager");
 
     result(dialog, "Pager").click();
@@ -145,15 +144,14 @@ class SearchIT {
 
     assertThat(page).hasURL(Pattern.compile("#forms$"));
     assertThat(other).isHidden();
-    assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Forms guide")))
-        .isInViewport();
+    assertThat(session.role(AriaRole.HEADING, "Forms guide")).isInViewport();
   }
 
   @BrowserTest
   @DisplayName("indexed results rank headings, match tags, and display prose as text")
   void searchesSections(Session session) {
     session.open("/fixtures/indexed/");
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     var links = dialog.getByRole(AriaRole.LINK);
     assertThat(links.first()).hasText("Local Fallback");
@@ -186,7 +184,7 @@ class SearchIT {
           window.fetch = async () => new Response(JSON.stringify(pages));
         }
         """);
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     query.fill("needle");
     var links = dialog.getByRole(AriaRole.LINK);
@@ -208,7 +206,7 @@ class SearchIT {
           });
         }
         """);
-    var dialog = openSearch(session);
+    var dialog = session.openSearch();
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     query.fill("fall");
     query.press("ArrowDown");
@@ -218,14 +216,6 @@ class SearchIT {
     assertThat(dialog.getByRole(AriaRole.LINK)).hasCount(0);
     query.fill("");
     assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName("Fallback");
-  }
-
-  /// Opens the page's search palette from its button.
-  static Locator openSearch(Session session) {
-    session.button("Search").click();
-    var dialog = session.page().getByRole(AriaRole.DIALOG);
-    assertThat(dialog).isVisible();
-    return dialog;
   }
 
   private static Locator result(Locator dialog, String title) {

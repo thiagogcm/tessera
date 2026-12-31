@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
@@ -22,10 +23,12 @@ final class PublishedSite implements AutoCloseable {
       ExtensionContext.Namespace.create(PublishedSite.class);
 
   private final HttpServer server;
+  private final Path root;
   private final String baseUrl;
 
-  private PublishedSite(HttpServer server) {
+  private PublishedSite(HttpServer server, Path root) {
     this.server = server;
+    this.root = root;
     this.baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
   }
 
@@ -67,14 +70,19 @@ final class PublishedSite implements AutoCloseable {
       // stall every later request. Serve each exchange on its own thread instead.
       server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
       server.start();
-      return new PublishedSite(server);
+      return new PublishedSite(server, root);
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot publish the showcase", e);
     }
   }
 
   @Override
-  public void close() {
+  public void close() throws IOException {
     server.stop(0);
+    try (var files = Files.walk(root)) {
+      for (var file : files.sorted(Comparator.reverseOrder()).toList()) {
+        Files.delete(file);
+      }
+    }
   }
 }

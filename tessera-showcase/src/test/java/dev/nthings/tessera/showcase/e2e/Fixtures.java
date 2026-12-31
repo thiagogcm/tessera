@@ -29,7 +29,6 @@ import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
-import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
@@ -354,7 +353,7 @@ final class Fixtures {
     var content =
         main()
             .children(
-                h1().text("Search examples"),
+                h1("Search examples"),
                 articles.triggerButton(),
                 guides.triggerButton(),
                 tallSection(ElementRef.page("cafe"), "Café guide"),
@@ -371,7 +370,7 @@ final class Fixtures {
         Drawer.of("Filters")
             .scopeId("filters")
             .side(Drawer.Side.INLINE_START)
-            .body(p().text("Status, owner and region."));
+            .body(p("Status, owner and region."));
     var carousel = Carousel.of("Highlights").scopeId("highlights");
     for (var i = 1; i <= 5; i++) {
       carousel.slide("Slide " + i, "Highlight number " + i + ".");
@@ -380,15 +379,15 @@ final class Fixtures {
         main()
             .attr("dir", "rtl")
             .children(
-                h1().text("Right to left"),
+                h1("Right to left"),
                 ContentTabs.of("Stages")
                     .scopeId("stages")
-                    .tab("first", "First", p().text("First stage."))
-                    .tab("second", "Second", p().text("Second stage."))
-                    .tab("third", "Third", p().text("Third stage.")),
-                h2().text("Highlights"),
+                    .tab("first", "First", p("First stage."))
+                    .tab("second", "Second", p("Second stage."))
+                    .tab("third", "Third", p("Third stage.")),
+                h2("Highlights"),
                 carousel,
-                Button.of("Open filters").command(drawer.dialogRef(), BuiltinCommand.SHOW_MODAL),
+                drawer.triggerButton("Open filters"),
                 drawer);
     return DocumentElement.of(content);
   }
@@ -399,12 +398,12 @@ final class Fixtures {
     var refs = UNUSUAL_IDS.stream().map(ElementRef::page).toList();
     var links = ul();
     for (var i = 0; i < refs.size(); i++) {
-      links.child(li().child(a(refs.get(i)).text("Go to " + UNUSUAL_IDS.get(i))));
+      links.child(li(a(refs.get(i), "Go to " + UNUSUAL_IDS.get(i))));
     }
     var content =
         main()
             .children(
-                h1().text("Fragment links"),
+                h1("Fragment links"),
                 Field.of(
                     "Contact email",
                     Forms.input("contact", InputType.EMAIL)
@@ -414,7 +413,7 @@ final class Fixtures {
     for (var i = 0; i < refs.size(); i++) {
       content.child(tallSection(refs.get(i), UNUSUAL_IDS.get(i) + " section"));
     }
-    content.child(p().child(a("#top").text("Back to top")));
+    content.child(p(a("#top", "Back to top")));
     return DocumentElement.of(content);
   }
 
@@ -423,7 +422,7 @@ final class Fixtures {
     return DocumentElement.of(
         main()
             .children(
-                h1().text("Density"),
+                h1("Density"),
                 Card.of("Release")
                     .headingLevel(2)
                     .bodyText("Ready to publish.")
@@ -440,6 +439,6 @@ final class Fixtures {
   private static TagElement tallSection(ElementRef ref, String title) {
     return section()
         .minBlockSize(CssLength.dvh(120))
-        .children(h2().id(ref).text(title), div().child(p().text("Section " + title + ".")));
+        .children(h2().id(ref).text(title), div().child(p("Section " + title + ".")));
   }
 }

@@ -7,7 +7,6 @@ import static org.assertj.core.api.Assertions.within;
 import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Mouse;
-import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
 import java.util.ArrayList;
@@ -21,10 +20,7 @@ class LayoutIT {
   @DisplayName("generated layers paint independently and leave the link clickable")
   void decorations(Session session) {
     var page = session.open("/layout/");
-    var link =
-        page.getByRole(
-            AriaRole.LINK,
-            new Page.GetByRoleOptions().setName("Open documentation").setExact(true));
+    var link = session.link("Open documentation");
     link.scrollIntoViewIfNeeded();
     assertThat(link).hasCSS("isolation", "isolate");
     for (var box : List.of("::before", "::after")) {
@@ -44,7 +40,7 @@ class LayoutIT {
     assertThat(link.evaluate("el => getComputedStyle(el,'::after').pointerEvents"))
         .isEqualTo("none");
     link.hover();
-    assertThat(link.evaluate("el => getComputedStyle(el,'::before').opacity")).isEqualTo("0.25");
+    Session.waitUntil(link, "el => getComputedStyle(el, '::before').opacity === '0.25'");
     link.click();
     assertThat(page).hasURL(session.url("/docs/"));
   }
@@ -86,7 +82,7 @@ class LayoutIT {
         });
     var hero = session.open("/docs/").getByAltText("Tessera documentation banner");
     hero.evaluate("el => el.decode()");
-    assertThat(hero.evaluate("el => el.currentSrc")).isEqualTo(session.url(path));
+    assertThat(hero).hasJSProperty("currentSrc", session.url(path));
     assertThat(requests).containsExactly(session.url(path));
   }
 
@@ -105,10 +101,10 @@ class LayoutIT {
 
   private static void assertCropFile(Session session, int width, String path) {
     var image = session.open("/layout/").getByAltText("Lighthouse at dusk");
-    image.locator("..").evaluate("(el, w) => el.style.inlineSize = w + 'px'", width);
+    resize(image.locator(".."), width);
     image.scrollIntoViewIfNeeded();
     Session.waitUntil(image, "el => el.complete && el.naturalWidth > 0");
-    assertThat(image.evaluate("el => el.currentSrc")).isEqualTo(session.url(path));
+    assertThat(image).hasJSProperty("currentSrc", session.url(path));
     double fileWidth = path.endsWith("-small.svg") ? 540 : 1080;
     assertThat(Session.box(image).height * 1.8).isLessThanOrEqualTo(fileWidth);
   }
@@ -123,8 +119,8 @@ class LayoutIT {
     Session.waitUntil(image, "el => el.complete && el.naturalWidth > 0");
     image.evaluate("el => el.decode()");
     for (int width : new int[] {320, 479, 480, 555, 300}) {
-      image.locator("..").evaluate("(el, w) => el.style.inlineSize = w + 'px'", width);
-      image.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})");
+      resize(image.locator(".."), width);
+      Session.center(image);
       var box = Session.box(image);
       boolean wide = width >= 480;
       assertThat(box.width).isCloseTo(width, within(0.1));
@@ -155,7 +151,7 @@ class LayoutIT {
           new double[][] {
             {600, 260, 460}, {440, 260, 396}, {240, 208, 208}, {500.5, 260, 450.45}
           }) {
-        frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", sample[0]);
+        resize(frame, sample[0]);
         var outer = Session.box(frame);
         var start = outer.x + (outer.width - sample[1]) / 2;
         assertInlineBox(intro, start, sample[1]);
@@ -191,7 +187,7 @@ class LayoutIT {
           {280, 20, 12}, {320, 20, 12}, {380.5, 26.05, 18.05}, {440, 32, 24},
           {500, 35, 21}, {560, 38, 18}, {600, 38, 18}, {320, 20, 12}
         }) {
-      frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", sample[0]);
+      resize(frame, sample[0]);
       assertThat(fontSize(title))
           .as("headline at %s", sample[0])
           .isCloseTo(sample[1], within(0.05));
@@ -218,7 +214,7 @@ class LayoutIT {
     var frame = story.locator("xpath=../..");
     var panel = Objects.requireNonNull(more.elementHandle());
     for (int width : new int[] {580, 360, 320, 620}) {
-      frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", width);
+      resize(frame, width);
       var lead = Session.box(story);
       var caption = Session.box(notes);
       assertThat(panel.evaluate("el => el.isConnected")).isEqualTo(true);
@@ -251,7 +247,7 @@ class LayoutIT {
     var third = session.text("Publish issue");
     var frame = first.locator("xpath=../..");
     for (double width : new double[] {359.5, 360, 539.5, 540, 359.5}) {
-      frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", width);
+      resize(frame, width);
       var start = Session.box(first);
       assertThat(Session.box(second).x > start.x)
           .as("second column at %s", width)
@@ -354,7 +350,7 @@ class LayoutIT {
       "a component inside prose looks the same as outside it, while prose styles its own text")
   void proseLeavesComponentsAlone(Session session) {
     var page = session.open("/layout/");
-    var titles = page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Changelog"));
+    var titles = session.role(AriaRole.HEADING, "Changelog");
     assertThat(titles).hasCount(2);
     var stage = page.locator("#prose");
     var paragraph = page.getByText("Every interaction on this site");
@@ -391,7 +387,7 @@ class LayoutIT {
   void intrinsicLayouts(Session session) {
     session.open("/layout/");
     var container = session.text("Outline").locator("xpath=../..");
-    container.evaluate("el => el.style.inlineSize = '424px'");
+    resize(container, 424);
     var rail = Session.box(session.text("Outline"));
     var article = Session.box(session.text("Chapter notes"));
     assertThat(rail.width).isCloseTo(144, within(0.1));
@@ -402,7 +398,7 @@ class LayoutIT {
     assertThat(print.y).isCloseTo(draft.y, within(0.1));
     assertThat(print.width).isCloseTo(400.0 / 3, within(0.1));
 
-    container.evaluate("el => el.style.inlineSize = '423.5px'");
+    resize(container, 423.5);
     for (String label : new String[] {"Outline", "Chapter notes", "Draft", "Edit", "Print"}) {
       assertThat(Session.box(session.text(label)).width).as(label).isCloseTo(423.5, within(0.1));
     }
@@ -430,7 +426,7 @@ class LayoutIT {
   void hoverBeatsContainerStyle(Session session) {
     var page = session.open("/motion/");
     var link = session.link("More layouts");
-    link.evaluate("el => el.scrollIntoView({ block: 'center' })");
+    Session.center(link);
     var corner = resizableBox(link);
     var narrow = color(link);
 
@@ -452,9 +448,13 @@ class LayoutIT {
     assertThat(hovered).as("hover wins over the container style").isNotEqualTo(wide);
   }
 
+  /// Gives `element` an inline size of `px` pixels, as dragging its corner would.
+  private static void resize(Locator element, double px) {
+    element.evaluate("(el, px) => el.style.inlineSize = px + 'px'", px);
+  }
+
   private static Locator card(Session session, String title) {
-    var heading =
-        session.page().getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName(title));
+    var heading = session.role(AriaRole.HEADING, title);
     return session
         .page()
         .getByRole(AriaRole.ARTICLE)

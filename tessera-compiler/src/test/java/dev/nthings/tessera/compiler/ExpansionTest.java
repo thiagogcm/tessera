@@ -150,9 +150,7 @@ class ExpansionTest {
   @MethodSource("unstableScopes")
   @DisplayName("a scope whose class name changes between builds must name its scopeName")
   void reportsUnstableScopeName(Scope scope) {
-    assertThat(
-            Diagnostics.rules(
-                () -> Compiler.forPage().compile(PageDocument.of("Unstable", main(scope)))))
+    assertThat(Diagnostics.rules(() -> RenderedPage.render(main(scope))))
         .containsExactly("unstable-scope-name");
   }
 
@@ -185,9 +183,7 @@ class ExpansionTest {
           return p().text("content");
         };
 
-    var failure =
-        catchThrowable(() ->
-            Compiler.forPage().compile(PageDocument.of("Strict", main(new Box("outer", strict)))));
+    var failure = catchThrowable(() -> RenderedPage.render(main(new Box("outer", strict))));
 
     assertThat(failure)
         .isInstanceOfSatisfying(
@@ -212,9 +208,7 @@ class ExpansionTest {
   void reportsUnboundHeadingTarget() {
     var heading = Heading.of(2, "Missing").outline(ElementRef.page("missing"));
 
-    assertThat(
-            Diagnostics.of(
-                () -> Compiler.forPage().compile(PageDocument.of("Headings", main(heading)))))
+    assertThat(Diagnostics.of(() -> RenderedPage.render(main(heading))))
         .extracting(Found::rule, Found::tag, Found::components)
         .containsExactly(tuple("unbound-reference", "h2", List.of("Heading")));
   }
@@ -257,10 +251,8 @@ class ExpansionTest {
   @DisplayName("keyed lists sharing a key collide unless their parents are named")
   void sharedKeysNeedNamedParents() {
     assertThat(
-            Diagnostics.rules(() ->
-                Compiler.forPage()
-                    .compile(
-                        PageDocument.of("Lists", main(list(List.of("a")), list(List.of("a")))))))
+            Diagnostics.rules(
+                () -> RenderedPage.render(main(list(List.of("a")), list(List.of("a"))))))
         .isNotEmpty()
         .containsOnly("duplicate-id");
 
@@ -297,7 +289,7 @@ class ExpansionTest {
   @MethodSource("keyedContentInGeneratedScope")
   @DisplayName("keyed content under a scope with a generated id is reported")
   void reportsKeyedContentInGeneratedScope(Element body) {
-    assertThat(Diagnostics.rules(() -> Compiler.forPage().compile(PageDocument.of("Keys", body))))
+    assertThat(Diagnostics.rules(() -> RenderedPage.render(body)))
         .containsExactly("generated-scope-id");
   }
 
@@ -306,8 +298,7 @@ class ExpansionTest {
   void acceptsKeyedContentInExplicitScope() {
     var body = main().child(new Box("cards", new Box("inner", p().key("a"))));
 
-    assertThatNoException()
-        .isThrownBy(() -> Compiler.forPage().compile(PageDocument.of("Keys", body)));
+    assertThatNoException().isThrownBy(() -> RenderedPage.render(body));
   }
 
   @Test
@@ -352,7 +343,7 @@ class ExpansionTest {
         });
     var body = DocumentElement.of(main()).child(composed).child(leaked.getFirst());
 
-    assertThat(Diagnostics.rules(() -> Compiler.forPage().compile(PageDocument.of("Page", body))))
+    assertThat(Diagnostics.rules(() -> RenderedPage.render(body)))
         .containsExactly("foreign-placement");
   }
 }

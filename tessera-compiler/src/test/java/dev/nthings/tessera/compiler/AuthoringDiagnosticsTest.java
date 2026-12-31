@@ -55,7 +55,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 class AuthoringDiagnosticsTest {
 
   private static List<Found> diagnosticsOf(Element body) {
-    return Diagnostics.of(() -> Compiler.forPage().compile(PageDocument.of("Page", body)));
+    return Diagnostics.of(() -> RenderedPage.render(body));
   }
 
   @Test
@@ -292,8 +292,7 @@ class AuthoringDiagnosticsTest {
   @MethodSource("validPatterns")
   @DisplayName("valid patterns compile without diagnostics")
   void compilesValidPatterns(Element body) {
-    assertThatNoException()
-        .isThrownBy(() -> Compiler.forPage().compile(PageDocument.of("Page", body)));
+    assertThatNoException().isThrownBy(() -> RenderedPage.render(body));
   }
 
   @Test

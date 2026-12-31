@@ -1,15 +1,13 @@
 package dev.nthings.tessera.internal.live;
 
-import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.internal.engine.LinkedNode;
-import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.support.RenderedPage;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.TextNode;
@@ -27,7 +25,7 @@ final class LiveDom {
 
   /// The compiled page of `content`.
   static Document page(DocumentContent content) {
-    return Jsoup.parse(Compiler.forPage().compile(PageDocument.of("Test", content)).html());
+    return RenderedPage.render(content).dom();
   }
 
   /// One element of a body: tag, attributes other than generated styling and scope markers, text.

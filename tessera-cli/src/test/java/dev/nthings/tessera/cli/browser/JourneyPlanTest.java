@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import com.microsoft.playwright.options.AriaRole;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Preferences;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
+import dev.nthings.tessera.cli.browser.JourneyPlan.Viewport;
 import dev.nthings.tessera.cli.protocol.JourneyLanguage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -42,7 +43,7 @@ class JourneyPlanTest {
             ]}
             """);
 
-    assertThat(plan.width()).isEqualTo(390);
+    assertThat(plan.viewport()).isEqualTo(new Viewport(390, 900));
     assertThat(plan.density()).isEqualTo(1);
     assertThat(plan.preferences()).isEqualTo(new Preferences("dark", "reduce", "none"));
     var changed = new Preferences("dark", "no-preference", "none");
@@ -52,6 +53,63 @@ class JourneyPlanTest {
     assertThat(plan.steps().get(3).status()).isEqualTo(503);
     assertThat(plan.steps().getLast().get("selector")).isEqualTo("input");
     assertThat(plan.steps().getLast().properties()).containsExactly("value", "focused");
+  }
+
+  @Test
+  @DisplayName("a gesture spans steps, and each step reports the viewport it leaves")
+  void readsAGesture() throws IOException {
+    var plan =
+        read(
+            """
+            {"width":390,"height":844,"steps":[
+              {"action":"pointerDown","selector":"#plot","pointer":"touch"},
+              {"action":"viewport","width":844,"height":390},
+              {"action":"pointerMove","selector":"#end"},
+              {"action":"pointerCancel"},
+              {"action":"activate","selector":"button"}
+            ]}
+            """);
+
+    var portrait = new Viewport(390, 844);
+    var landscape = new Viewport(844, 390);
+    assertThat(plan.viewport()).isEqualTo(portrait);
+    assertThat(plan.steps())
+        .extracting(Step::viewport)
+        .containsExactly(portrait, landscape, landscape, landscape, landscape);
+    assertThat(plan.touches()).isTrue();
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          pointerUp                                        | Press a pointer first
+          pointerDown:mouse, pointerCancel                 | Only a touch can be cancelled
+          pointerDown:pen                                  | Unknown pointer
+          pointerDown:touch, pointerDown:mouse             | Release or cancel the pointer first
+          pointerDown:touch, pointerMove, reload           | Release or cancel the pointer first
+          pointerDown:touch, pointerUp, pointerMove        | Press a pointer first
+          """)
+  @DisplayName("a gesture out of order is refused at the step that breaks it")
+  void rejectsAGestureOutOfOrder(String gesture, String reason) {
+    var steps =
+        Arrays.stream(gesture.split(", "))
+            .map(step -> step.split(":"))
+            .map(step ->
+                switch (step[0]) {
+                  case "pointerDown" ->
+                      "{\"action\":\"pointerDown\",\"selector\":\"a\",\"pointer\":\"%s\"}"
+                          .formatted(step[1]);
+                  case "pointerMove" -> "{\"action\":\"pointerMove\",\"selector\":\"a\"}";
+                  default -> "{\"action\":\"%s\"}".formatted(step[0]);
+                })
+            .toList();
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> read("{\"steps\":" + steps + "}"))
+        .withMessage(
+            "Invalid journey step %d. %s. Check tessera api journey."
+                .formatted(steps.size(), reason));
   }
 
   @Test
@@ -112,7 +170,10 @@ class JourneyPlanTest {
         "{\"action\":\"failOnce\",\"path\":\"/a/../b\",\"status\":503}",
         "{\"action\":\"failOnce\",\"path\":\"/a\",\"status\":200}",
         "{\"action\":\"fill\",\"selector\":\"input\",\"value\":7}",
-        "{\"action\":\"hover\",\"selector\":\"input\"}"
+        "{\"action\":\"hover\",\"selector\":\"input\"}",
+        "{\"action\":\"viewport\",\"width\":390}",
+        "{\"action\":\"viewport\",\"width\":390,\"height\":0}",
+        "{\"action\":\"viewport\",\"width\":\"390\",\"height\":844}"
       })
   @DisplayName("a mistake in any step is found before the first runs, without quoting its values")
   void rejectsAStep(String step) {

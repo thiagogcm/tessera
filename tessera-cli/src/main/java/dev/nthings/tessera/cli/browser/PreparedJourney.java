@@ -42,6 +42,10 @@ public record PreparedJourney(
 
   private static PreparedJourney check(Project project, Request.Journey request) {
     var plan = plan(request);
+    if (plan.touches() && !request.engine().equals("chromium")) {
+      throw new Refusal(
+          Reply.usage("A touch needs --engine chromium. Press a mouse in other browsers."));
+    }
     var start = start(request);
     Publications.Publication content;
     try {
@@ -116,8 +120,8 @@ public record PreparedJourney(
         content.snapshot(),
         request.engine(),
         engineVersion,
-        plan.width(),
-        plan.height(),
+        plan.viewport().width(),
+        plan.viewport().height(),
         plan.density(),
         plan.preferences(),
         plan.timeoutMs(),

@@ -1,8 +1,6 @@
 package dev.nthings.tessera.markdown;
 
 import dev.nthings.tessera.diagnostic.ContentOrigin;
-import dev.nthings.tessera.diagnostic.Diagnostic;
-import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -14,10 +12,12 @@ import org.commonmark.ext.front.matter.YamlFrontMatterBlock;
 import org.commonmark.ext.front.matter.YamlFrontMatterRawContent;
 import org.commonmark.node.Node;
 import org.jspecify.annotations.Nullable;
+import org.snakeyaml.engine.v2.api.ConstructNode;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
 import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException;
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
+import org.snakeyaml.engine.v2.nodes.Tag;
 import org.snakeyaml.engine.v2.schema.FailsafeSchema;
 
 /// The YAML front matter of a Markdown page, between `---` lines at the start of the source.
@@ -27,7 +27,7 @@ import org.snakeyaml.engine.v2.schema.FailsafeSchema;
 /// [#yaml()] with a YAML library.
 ///
 /// - `yaml`: the raw YAML between the separators, or an empty string without front matter
-/// - `values`: each key's values, in source order
+/// - `values`: each key's values, in source order; a key without a value has an empty list
 public final class FrontMatter {
   private final String yaml;
   private final Map<String, List<String>> values;
@@ -35,23 +35,33 @@ public final class FrontMatter {
   /// Front matter of a page that has none.
   public static final FrontMatter NONE = new FrontMatter("", Map.of());
 
+  /// Keeps scalars as strings. The engine still resolves an empty scalar to null, which its
+  /// failsafe schema cannot construct.
   private static final LoadSettings SETTINGS =
-      LoadSettings.builder().setSchema(new FailsafeSchema()).setAllowDuplicateKeys(false).build();
+      LoadSettings.builder()
+          .setSchema(
+              new FailsafeSchema() {
+                @Override
+                public Map<Tag, ConstructNode> getSchemaTagConstructors() {
+                  return Map.of(Tag.NULL, _ -> null);
+                }
+              })
+          .setAllowDuplicateKeys(false)
+          .build();
 
-  /// Reads a YAML mapping, retaining scalar fields and flat sequences in declaration order.
+  /// Reads a YAML mapping, retaining scalar fields and flat sequences in declaration order. An
+  /// empty value or sequence item adds no string.
   public static FrontMatter parse(String yaml) {
     var fields = new LinkedHashMap<String, List<String>>();
     try {
       var root = new Load(SETTINGS).loadFromString(yaml);
       if (root instanceof Map<?, ?> mapping) {
         mapping.forEach((key, value) -> {
-          if (key instanceof String name) {
-            if (value instanceof String scalar) {
-              fields.put(name, List.of(scalar));
-            } else if (value instanceof List<?> items
-                && items.stream().allMatch(String.class::isInstance)) {
-              fields.put(name, items.stream().map(String.class::cast).toList());
-            }
+          var items = value instanceof List<?> list ? list : Collections.singletonList(value);
+          if (key instanceof String name
+              && items.stream().allMatch(item -> item == null || item instanceof String)) {
+            fields.put(
+                name, items.stream().filter(String.class::isInstance).map(String.class::cast).toList());
           }
         });
       } else if (root != null) {
@@ -74,13 +84,21 @@ public final class FrontMatter {
     if (!(block instanceof YamlFrontMatterBlock)) {
       return NONE;
     }
-    var yaml =
-        block.getFirstChild() instanceof YamlFrontMatterRawContent raw ? raw.getContent() : "";
+    var separator = block.getSourceSpans().getFirst().getLineIndex() + 1;
+    // The parser reads to the end of the document for the closing separator, and drops the text
+    // when there is none.
+    if (!(block.getFirstChild() instanceof YamlFrontMatterRawContent raw)) {
+      throw new MarkdownParseException(
+          "Front matter has no closing `---`",
+          "End the front matter with a line of `---`, or write a thematic break at the start of a"
+              + " page as `***`.",
+          new SourceLocation(name, separator, 1, null, origin),
+          null);
+    }
     try {
-      return parse(yaml);
+      return parse(raw.getContent());
     } catch (IllegalArgumentException error) {
-      // The line after the opening separator, in one-based numbers.
-      var line = block.getSourceSpans().getFirst().getLineIndex() + 2;
+      var line = separator + 1;
       var column = 1;
       var message = error.getMessage();
       if (error.getCause() instanceof MarkedYamlEngineException marked) {
@@ -92,18 +110,9 @@ public final class FrontMatter {
         }
       }
       throw new MarkdownParseException(
-          Diagnostic.error(
-              "markdown-front-matter",
-              Objects.requireNonNullElse(message, "Invalid YAML front matter"),
-              "Use a YAML mapping with unique keys between the separators.",
-              new Location(
-                  null,
-                  null,
-                  List.of(),
-                  "",
-                  null,
-                  new SourceLocation(name, line, column, null, origin)),
-              null),
+          Objects.requireNonNullElse(message, "Invalid YAML front matter"),
+          "Use a YAML mapping with unique keys between the separators.",
+          new SourceLocation(name, line, column, null, origin),
           error);
     }
   }

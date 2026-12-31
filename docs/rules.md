@@ -400,6 +400,7 @@ Make interactive controls siblings and keep each action on its own element.
 
 ## markdown-front-matter
 
-A Markdown document has invalid YAML front matter
+A Markdown document has invalid YAML front matter, or front matter without a closing `---`
 
 Correct the YAML at the file, line and column in the parse diagnostic.
+

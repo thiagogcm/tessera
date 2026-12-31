@@ -174,6 +174,41 @@ class MarkdownTest {
     }
 
     @Test
+    @DisplayName("may be blank, only a comment, or have keys and list items without a value")
+    void readsEmptyValues() {
+      assertThat(MARKDOWN.parse("---\n---\nBody").frontMatter().values()).isEmpty();
+      assertThat(MARKDOWN.parse("---\n# later\n---\n").frontMatter().values()).isEmpty();
+
+      var front = FrontMatter.parse("title:\ntags:\n  - java\n  -\n");
+
+      assertThat(front.values()).containsOnlyKeys("title", "tags");
+      assertThat(front.value("title")).isEmpty();
+      assertThat(front.list("tags")).containsExactly("java");
+    }
+
+    @Test
+    @DisplayName("without a closing separator is an error, not an empty page")
+    void rejectsUnclosedFrontMatter() {
+      var failure =
+          assertThatExceptionOfType(MarkdownParseException.class)
+              .isThrownBy(() -> MARKDOWN.parse("page.md", "---\n\nSome text"))
+              .actual();
+
+      assertThat(failure.diagnostic().message()).contains("no closing");
+      assertThat(failure.diagnostic().location().source())
+          .isEqualTo(SourceLocation.diagnostic("page.md", 1, 1));
+    }
+
+    @Test
+    @DisplayName("is read after a byte order mark")
+    void skipsByteOrderMark() {
+      var page = MARKDOWN.parse("\uFEFF---\ntitle: Hello\n---\nBody");
+
+      assertThat(page.frontMatter().value("title")).hasValue("Hello");
+      assertThat(render(page.body()).select("main").text()).isEqualTo("Body");
+    }
+
+    @Test
     @DisplayName("is empty without a front matter block")
     void noFrontMatter() {
       assertThat(MARKDOWN.parse("# Title").frontMatter()).isEqualTo(FrontMatter.NONE);

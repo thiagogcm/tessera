@@ -143,8 +143,8 @@ public final class Markdown {
   }
 
   /// Returns a copy that turns straight quotes into curly ones, `--` into an en dash, `---` into an
-  /// em dash, and `...` into an ellipsis, in text outside code. Heading ids keep the plain
-  /// punctuation, so links to them stay the same.
+  /// em dash, and `...` into an ellipsis, in text outside code and bare URLs. Heading ids keep the
+  /// plain punctuation, so links to them stay the same.
   @CheckReturnValue
   public Markdown withSmartPunctuation() {
     return with(s -> s.smartPunctuation = true);
@@ -158,8 +158,8 @@ public final class Markdown {
     return with(s -> s.origin = origin);
   }
 
-  /// Parses `source` into its front matter and document body. Invalid YAML throws
-  /// IllegalArgumentException.
+  /// Parses `source` into its front matter and document body, naming it `<markdown>` in
+  /// diagnostics. Unreadable front matter throws [MarkdownParseException].
   public MarkdownPage parse(String source) {
     return parse("<markdown>", source);
   }
@@ -169,13 +169,15 @@ public final class Markdown {
     return parse(path.toString(), Files.readString(path));
   }
 
-  /// Parses in-memory text with a diagnostic source name. Invalid YAML throws
+  /// Parses in-memory text with a diagnostic source name. Unreadable front matter throws
   /// [MarkdownParseException].
   public MarkdownPage parse(String name, String source) {
     if (name.isBlank()) {
       throw new IllegalArgumentException("Markdown source name cannot be blank");
     }
-    var document = (Document) PARSER.parse(source);
+    // Editors may save a byte order mark, which would hide the first line's syntax.
+    var text = source.startsWith("\uFEFF") ? source.substring(1) : source;
+    var document = (Document) PARSER.parse(text);
     return new MarkdownPage(
         FrontMatter.of(document, name, settings.origin),
         new MarkdownConverter(settings, name).body(document));

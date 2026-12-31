@@ -1,12 +1,19 @@
 package dev.nthings.tessera.cli.worker;
 
-import dev.nthings.tessera.cli.reply.Packaged;
-import dev.nthings.tessera.cli.reply.Reply;
-import dev.nthings.tessera.cli.worker.Request.Declarations;
-import dev.nthings.tessera.cli.worker.Request.Publish;
-import dev.nthings.tessera.cli.worker.Request.Tree;
+import dev.nthings.tessera.cli.browser.BrowserInspection;
+import dev.nthings.tessera.cli.browser.BrowserJourney;
+import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Reply;
+import dev.nthings.tessera.cli.protocol.Request;
+import dev.nthings.tessera.cli.protocol.Request.Declarations;
+import dev.nthings.tessera.cli.protocol.Request.Publish;
+import dev.nthings.tessera.cli.protocol.Request.Tree;
+import dev.nthings.tessera.cli.publication.PreviewSnapshot;
+import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.compiler.SiteProject;
+import dev.nthings.tessera.diagnostic.StyleReport;
+import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
@@ -15,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.stream.Collectors;
 
@@ -79,7 +87,7 @@ public final class ProjectWorker {
           return BrowserJourney.run(target, journey);
         }
         if (request instanceof Request.Replay replay) {
-          return Publications.inspect(target, replay);
+          return replay(target, replay);
         }
         var project =
             Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
@@ -103,6 +111,42 @@ public final class ProjectWorker {
                     .toList())
             .withDiagnostics(failure.diagnostics());
       }
+    }
+
+    private static Reply replay(String target, Request.Replay replay) {
+      var root = Path.of("").toAbsolutePath();
+      var request = replay.measure();
+      var address = PageAddress.of(request.route());
+      var path = address.routePath();
+      PreviewSnapshot.Contents content;
+      try {
+        content = Publications.load(root, target, replay.id(), path);
+      } catch (IOException | RuntimeException unavailable) {
+        return Publications.unavailable(root, target, replay.id());
+      }
+      if (!content.site().pages().containsKey(path)) {
+        return Reply.fail(
+            3,
+            "route.notFound",
+            "No route "
+                + path
+                + " in snapshot "
+                + replay.id()
+                + ". Routes: "
+                + String.join(", ", content.site().pages().keySet()),
+            List.of());
+      }
+      var snapshot =
+          new Publications.Snapshot(replay.id(), Objects.requireNonNull(content.publication()));
+      var input = new BrowserInspection.Input(target, snapshot, content.paths());
+      var report = content.styles();
+      if (report == null) {
+        report = new StyleReport("", List.of(), List.of());
+      }
+      return BrowserInspection.inspect(
+              request, address.documentUri().toString(), content.site(), report, input)
+          .withDiagnostics(content.site().warnings())
+          .explainFailure(snapshot.describe() + ". ");
     }
 
     private static final class MissingRoute extends RuntimeException {

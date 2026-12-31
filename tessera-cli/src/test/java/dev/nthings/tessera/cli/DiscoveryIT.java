@@ -7,7 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.cli.worker.Publications;
+import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.core.Elements;

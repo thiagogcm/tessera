@@ -1,9 +1,9 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.publication;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonSerializationContext;
 import com.google.gson.JsonSerializer;
-import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
 import java.io.File;
 import java.io.IOException;
@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 /// The worker starts in the trusted project root. Only report existing, unambiguous source files
 /// beneath that root. Neither class loading nor a repository-wide file search is needed.
-final class ProjectSources implements JsonSerializer<CallSite> {
+public final class ProjectSources implements JsonSerializer<CallSite> {
   private final Path root = Path.of("").toAbsolutePath();
   private final Set<Path> roots = new HashSet<>();
   private final Map<String, Optional<String>> paths = new HashMap<>();
@@ -88,7 +88,7 @@ final class ProjectSources implements JsonSerializer<CallSite> {
     return paths;
   }
 
-  static JsonElement describe(Object report, @Nullable Map<String, String> captured) {
+  public static JsonElement describe(Object report, @Nullable Map<String, String> captured) {
     return Packaged.JSON
         .newBuilder()
         .registerTypeAdapter(

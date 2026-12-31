@@ -1,7 +1,7 @@
 package dev.nthings.tessera.cli;
 
 import com.google.gson.GsonBuilder;
-import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -89,7 +89,7 @@ final class Reference {
                     "value",
                     "true"),
                 Map.of("action", "compare", "name", "heading")));
-    var actions = dev.nthings.tessera.cli.worker.JourneyPlan.actions();
+    var actions = dev.nthings.tessera.cli.browser.JourneyPlan.actions();
     var observations =
         "measure reads bounds, viewport intersection, clipping and scroll offsets without scrolling. "
             + "Use reveal to scroll and waitState inViewport=true to require positive area after clipping. "
@@ -120,9 +120,9 @@ final class Reference {
                     "forcedColors",
                     List.of("active", "none")),
                 "states",
-                dev.nthings.tessera.cli.worker.JourneyPlan.STATES,
+                dev.nthings.tessera.cli.browser.JourneyPlan.STATES,
                 "checkpointProperties",
-                dev.nthings.tessera.cli.worker.JourneyPlan.PROPERTIES,
+                dev.nthings.tessera.cli.browser.JourneyPlan.PROPERTIES,
                 "timeoutMs",
                 "Per wait, 1 to 30000. Default 10000.",
                 "requests",
@@ -135,7 +135,7 @@ final class Reference {
                 + "\n"
                 + observations
                 + "\nCheckpoint properties "
-                + dev.nthings.tessera.cli.worker.JourneyPlan.PROPERTIES)
+                + dev.nthings.tessera.cli.browser.JourneyPlan.PROPERTIES)
         .then(Reply.command("prepare"));
   }
 

@@ -1,7 +1,7 @@
 package dev.nthings.tessera.cli;
 
-import dev.nthings.tessera.cli.reply.Reply;
-import dev.nthings.tessera.cli.worker.Request;
+import dev.nthings.tessera.cli.protocol.Reply;
+import dev.nthings.tessera.cli.protocol.Request;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.Option;
 

@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli.reply;
+package dev.nthings.tessera.cli.protocol;
 
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import java.util.ArrayList;

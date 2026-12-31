@@ -1,11 +1,11 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.publication;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputPath;
-import dev.nthings.tessera.cli.reply.Packaged;
-import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.page.PublicationSizes.Bundle;
@@ -47,7 +47,8 @@ public final class PreviewSnapshot {
       Publications.@Nullable Build publication,
       Map<String, String> paths) {}
 
-  record Contents(
+  /// A saved site with its publication, its Java source paths and the report of one route.
+  public record Contents(
       CompiledSite site,
       Publications.@Nullable Build publication,
       Map<String, String> paths,
@@ -55,7 +56,7 @@ public final class PreviewSnapshot {
 
   private record Resource(String path, String type) {}
 
-  static Reply write(Path destination, CompiledSite site) {
+  public static Reply write(Path destination, CompiledSite site) {
     try (var out = Files.newOutputStream(destination)) {
       write(out, site, null, Map.of(), Map.of());
       return Reply.text("Snapshot compiled");

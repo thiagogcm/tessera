@@ -1,9 +1,9 @@
 package dev.nthings.tessera.cli;
 
-import dev.nthings.tessera.cli.reply.Reply;
-import dev.nthings.tessera.cli.worker.Request.Inspection;
-import dev.nthings.tessera.cli.worker.Request.Measure;
-import dev.nthings.tessera.cli.worker.Request.Replay;
+import dev.nthings.tessera.cli.protocol.Reply;
+import dev.nthings.tessera.cli.protocol.Request.Inspection;
+import dev.nthings.tessera.cli.protocol.Request.Measure;
+import dev.nthings.tessera.cli.protocol.Request.Replay;
 import java.util.ArrayList;
 import java.util.List;
 import org.aesh.command.CommandDefinition;

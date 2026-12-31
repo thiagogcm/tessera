@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli.reply;
+package dev.nthings.tessera.cli.protocol;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;

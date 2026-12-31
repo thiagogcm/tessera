@@ -1,6 +1,6 @@
 package dev.nthings.tessera.cli;
 
-import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.protocol.Packaged;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.List;

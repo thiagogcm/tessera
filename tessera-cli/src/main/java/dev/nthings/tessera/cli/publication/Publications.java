@@ -1,7 +1,8 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.publication;
 
-import dev.nthings.tessera.cli.reply.Packaged;
-import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Reply;
+import dev.nthings.tessera.cli.protocol.Request;
 import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.diagnostic.StyleReport;
@@ -40,7 +41,7 @@ public final class Publications {
       List<Reply.Image> images) {}
 
   public record Snapshot(String id, Build build, String mode, @Nullable String authoringNote) {
-    Snapshot(String id, Build build) {
+    public Snapshot(String id, Build build) {
       this(id, build, Publications.mode(build.sources()), note(build));
     }
 
@@ -94,7 +95,8 @@ public final class Publications {
     return sources ? "inspection" : "release";
   }
 
-  static Reply publish(String target, SiteProject project, Request.Publish request, Path work) {
+  public static Reply publish(
+      String target, SiteProject project, Request.Publish request, Path work) {
     var root = Path.of("").toAbsolutePath();
     var directory = directory(root, target);
     var sources = request.sources();
@@ -250,7 +252,8 @@ public final class Publications {
         content.site(), new Snapshot(id, Objects.requireNonNull(content.publication())));
   }
 
-  static PreviewSnapshot.Contents load(Path root, String target, String id, String route)
+  /// Reads one publication with the declaration report of `route`, or no report when it is empty.
+  public static PreviewSnapshot.Contents load(Path root, String target, String id, String route)
       throws IOException {
     if (!valid(id)) {
       throw new IOException("Invalid publication ID");
@@ -268,40 +271,5 @@ public final class Publications {
       throw new IOException("Incompatible publication");
     }
     return content;
-  }
-
-  static Reply inspect(String target, Request.Replay replay) {
-    var root = Path.of("").toAbsolutePath();
-    var request = replay.measure();
-    var address = PageAddress.of(request.route());
-    var path = address.routePath();
-    PreviewSnapshot.Contents content;
-    try {
-      content = load(root, target, replay.id(), path);
-    } catch (IOException | RuntimeException unavailable) {
-      return unavailable(root, target, replay.id());
-    }
-    if (!content.site().pages().containsKey(path)) {
-      return Reply.fail(
-          3,
-          "route.notFound",
-          "No route "
-              + path
-              + " in snapshot "
-              + replay.id()
-              + ". Routes: "
-              + String.join(", ", content.site().pages().keySet()),
-          List.of());
-    }
-    var snapshot = new Snapshot(replay.id(), Objects.requireNonNull(content.publication()));
-    var input = new BrowserInspection.Input(target, snapshot, content.paths());
-    var report = content.styles();
-    if (report == null) {
-      report = new StyleReport("", List.of(), List.of());
-    }
-    return BrowserInspection.inspect(
-            request, address.documentUri().toString(), content.site(), report, input)
-        .withDiagnostics(content.site().warnings())
-        .explainFailure(snapshot.describe() + ". ");
   }
 }

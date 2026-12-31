@@ -1,10 +1,10 @@
 package dev.nthings.tessera.cli;
 
-import dev.nthings.tessera.cli.reply.Reply;
-import dev.nthings.tessera.cli.worker.PreviewSnapshot;
-import dev.nthings.tessera.cli.worker.Publications;
-import dev.nthings.tessera.cli.worker.Publications.Snapshot;
-import dev.nthings.tessera.cli.worker.Request;
+import dev.nthings.tessera.cli.protocol.Reply;
+import dev.nthings.tessera.cli.protocol.Request;
+import dev.nthings.tessera.cli.publication.PreviewSnapshot;
+import dev.nthings.tessera.cli.publication.Publications;
+import dev.nthings.tessera.cli.publication.Publications.Snapshot;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;

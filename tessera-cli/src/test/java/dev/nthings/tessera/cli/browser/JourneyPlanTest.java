@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.browser;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

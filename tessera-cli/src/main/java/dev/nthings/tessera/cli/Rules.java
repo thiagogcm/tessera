@@ -1,7 +1,7 @@
 package dev.nthings.tessera.cli;
 
-import dev.nthings.tessera.cli.reply.Packaged;
-import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.diagnostic.EditorialRule;
 import java.util.List;
 import java.util.regex.Pattern;

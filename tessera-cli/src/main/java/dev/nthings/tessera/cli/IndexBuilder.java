@@ -12,7 +12,7 @@ import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.Trees;
 import dev.nthings.tessera.cli.Catalog.Signature;
 import dev.nthings.tessera.cli.Catalog.Symbol;
-import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.protocol.Packaged;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

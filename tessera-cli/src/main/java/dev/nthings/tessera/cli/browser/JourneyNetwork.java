@@ -1,10 +1,10 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.browser;
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Route;
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.cli.worker.JourneyPlan.Step;
+import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.site.CompiledSite;
 import java.net.URI;

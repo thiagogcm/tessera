@@ -22,6 +22,7 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
+import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
@@ -95,17 +96,11 @@ public final class Guide implements SiteProject {
                 .p(Tokens.SPACE_8)
                 .children(
                     nav()
-                        .flex()
-                        .flexWrap()
-                        .itemsCenter()
-                        .gap(Tokens.SPACE_4)
+                        .styles(Layout.cluster(Tokens.SPACE_4))
                         .ariaLabel("Site navigation")
-                        .children(
-                            a("/").text("Home"),
-                            a("/guide/").text("Guide"),
-                            search.triggerButton()),
-                    h1().text(title)))
-        .child(DocumentElement.of(div().flex().flexCol().gap(Tokens.SPACE_4), body))
+                        .children(a("/", "Home"), a("/guide/", "Guide"), search.triggerButton()),
+                    h1(title)))
+        .child(DocumentElement.of(div().styles(Layout.stack(Tokens.SPACE_4)), body))
         .child(Documents.deferred(search, 10));
   }
 
@@ -127,7 +122,7 @@ public final class Guide implements SiteProject {
 
     @Override
     public TagElement expand(ViewContext context) {
-      return div().children(h2().text(title), p().text(value));
+      return div(h2(title), p(value));
     }
   }
 

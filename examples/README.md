@@ -2,44 +2,44 @@
 
 Run `tessera examples create checkout` to edit the [latency investigation](investigation/README.md), compile a Web Image and trace a failed request back to a Java view.
 
-Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check live` or `tessera examples check static` for a whole group. Each example is a standalone Java program. Copy the imports and the code above its `main` method into your application.
+Use the [installed CLI](../docs/cli.md) with JDK 25. Check one example with its name in lowercase, as in `tessera examples check guide`. Use `tessera examples check live` or `tessera examples check static` for a whole group. For Inspect, add `--output inspect-example.html` to keep the page it writes. Each example is a standalone Java program. Copy the imports and the code above its `main` method into your application.
 
-| Task                                                            | Source                                   | Check                         |
-| --------------------------------------------------------------- | ---------------------------------------- | ----------------------------- |
-| Publish the two-page guide with a theme and search             | [Guide](static/example/Guide.java)       | `tessera examples check guide`    |
-| Link two pages and optionally self-host font subsets                | [Site](static/example/Site.java)         | `tessera examples check site`     |
-| Compare standalone HTML with external scripts and styles       | [Sizes](static/example/Sizes.java)       | `tessera examples check sizes`    |
-| Label a select and report a server validation error             | [Form](static/example/Form.java)         | `tessera examples check form`     |
-| Add a collapsed outline that links to two sections              | [Outline](static/example/Outline.java)   | `tessera examples check outline`  |
-| Style a sticky rail by heading level and current link           | [Rail](static/example/Rail.java)         | `tessera examples check rail`     |
-| Replace the breadcrumb separator and emphasize the current link | [Trail](static/example/Trail.java)       | `tessera examples check trail`    |
-| Open a drawer with a native button command                      | [Menu](static/example/Menu.java)         | `tessera examples check menu`     |
-| Add a search category and description to a route                | [Metadata](static/example/Metadata.java) | `tessera examples check metadata` |
-| Read an authoring error and compile the fix                     | [Diagnose](static/example/Diagnose.java) | `tessera examples check diagnose` |
-| Publish a dedicated worker with a shared helper                 | [Workers](static/example/Workers.java)   | `tessera examples check workers`  |
-| Send bytes to that worker from a live Java application         | [WorkerClient](live/example/WorkerClient.java) | `tessera examples check workerclient` |
-| Trace a selected tab from Java to its computed browser style    | [Inspect](static/example/Inspect.java)   | `tessera examples check inspect --output inspect-example.html`  |
-| Select a style recipe by container size                        | [Responsive](static/example/Responsive.java) | `tessera examples check responsive` |
-| Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java)         | `tessera examples check tabs`     |
-| Copy and wrap annotated code                                    | [Listing](static/example/Listing.java)   | `tessera examples check listing`  |
-| Generate responsive image files and preload a hero             | [Images](static/example/Images.java)      | `tessera examples check images`   |
-| Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `tessera examples check crop`     |
-| See which edits affect a wrapped host                           | [Capture](static/example/Capture.java)   | `tessera examples check capture`  |
-| Sort records and style a cell from its value                  | [Columns](static/example/Columns.java)     | `tessera examples check columns`   |
-| Distinguish zero requests from a missing report in a table     | [Samples](static/example/Samples.java)     | `tessera examples check samples`   |
-| Draw overlapping build tasks on one time scale                 | [Waterfall](static/example/Waterfall.java) | `tessera examples check waterfall` |
-| Compare equal periods and annotate a chart                  | [Comparison](static/example/Comparison.java) | `tessera examples check comparison` |
-| Cross-filter checkouts by service, result and duration        | [Checkouts](static/example/Checkouts.java) | `tessera examples check checkouts` |
-| Sort a live report with pointer or keyboard                    | [Sorting](live/example/Sorting.java)     | `tessera examples check sorting`   |
-| Bind native filter menus and count available alternatives      | [Filters](live/example/Filters.java)     | `tessera examples check filters`   |
-| Pause a live series, brush a range and inspect its heatmap     | [Monitor](live/example/Monitor.java)     | `tessera examples check monitor`   |
-| Follow reduced motion and system color preferences                | [Preferences](live/example/Preferences.java) | `tessera examples check preferences` |
-| Finish a CSS animation on completion or cancellation             | [Motion](live/example/Motion.java)           | `tessera examples check motion` |
-| Brush an SVG timeline and zoom with native range inputs         | [Brush](live/example/Brush.java)            | `tessera examples check brush`     |
-| Build a component with defaults and typed overrides             | [Metric](static/example/Metric.java)     | `tessera examples check metric`   |
-| Publish a typed styling part on your own scope                  | [Notice](static/example/Notice.java)     | `tessera examples check notice`   |
-| Update Java state on click and request a render                 | [Counter](live/example/Counter.java)     | `tessera examples check counter`  |
-| Remember a string across visits or in one tab                  | [Remember](live/example/Remember.java)   | `tessera examples check remember` |
+| Task                                                            | Source |
+| --------------------------------------------------------------- | ------ |
+| Publish the two-page guide with a theme and search              | [Guide](static/example/Guide.java) |
+| Link two pages and optionally self-host font subsets            | [Site](static/example/Site.java) |
+| Compare standalone HTML with external scripts and styles        | [Sizes](static/example/Sizes.java) |
+| Label a select and report a server validation error             | [Form](static/example/Form.java) |
+| Add a collapsed outline that links to two sections              | [Outline](static/example/Outline.java) |
+| Style a sticky rail by heading level and current link           | [Rail](static/example/Rail.java) |
+| Replace the breadcrumb separator and emphasize the current link | [Trail](static/example/Trail.java) |
+| Open a drawer with a native button command                      | [Menu](static/example/Menu.java) |
+| Add a search category and description to a route                | [Metadata](static/example/Metadata.java) |
+| Read an authoring error and compile the fix                     | [Diagnose](static/example/Diagnose.java) |
+| Publish a dedicated worker with a shared helper                 | [Workers](static/example/Workers.java) |
+| Send bytes to that worker from a live Java application          | [WorkerClient](live/example/WorkerClient.java) |
+| Trace a selected tab from Java to its computed browser style    | [Inspect](static/example/Inspect.java) |
+| Select a style recipe by container size                         | [Responsive](static/example/Responsive.java) |
+| Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java) |
+| Copy and wrap annotated code                                    | [Listing](static/example/Listing.java) |
+| Generate responsive image files and preload a hero              | [Images](static/example/Images.java) |
+| Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java) |
+| See which edits affect a wrapped host                           | [Capture](static/example/Capture.java) |
+| Sort records and style a cell from its value                    | [Columns](static/example/Columns.java) |
+| Distinguish zero requests from a missing report in a table      | [Samples](static/example/Samples.java) |
+| Draw overlapping build tasks on one time scale                  | [Waterfall](static/example/Waterfall.java) |
+| Compare equal periods and annotate a chart                      | [Comparison](static/example/Comparison.java) |
+| Cross-filter checkouts by service, result and duration          | [Checkouts](static/example/Checkouts.java) |
+| Sort a live report with pointer or keyboard                     | [Sorting](live/example/Sorting.java) |
+| Bind native filter menus and count available alternatives       | [Filters](live/example/Filters.java) |
+| Pause a live series, brush a range and inspect its heatmap      | [Monitor](live/example/Monitor.java) |
+| Follow reduced motion and system color preferences              | [Preferences](live/example/Preferences.java) |
+| Finish a CSS animation on completion or cancellation            | [Motion](live/example/Motion.java) |
+| Brush an SVG timeline and zoom with native range inputs         | [Brush](live/example/Brush.java) |
+| Build a component with defaults and typed overrides             | [Metric](static/example/Metric.java) |
+| Publish a typed styling part on your own scope                  | [Notice](static/example/Notice.java) |
+| Update Java state on click and request a render                 | [Counter](live/example/Counter.java) |
+| Remember a string across visits or in one tab                   | [Remember](live/example/Remember.java) |
 
 ## Find a task or signature
 
@@ -51,15 +51,9 @@ tessera api Drawer.triggerButton
 tessera api Button.onClick
 ```
 
-The first command lists the available tasks. A task query returns guidance and the commands to read and check a matching example. Ties offer more than one example. Task names are lowercase. For instance, `counter` shows the live example and `Counter` finds the CSS type.
+The first command lists the available tasks. Task names are lowercase. For instance, `counter` shows the live example and `Counter` finds the CSS type.
 
-Use the exact Java name for any public type, method or field in the four library modules. Use `Dropdown.Item` or `SearchPalette.Item` when a short name is ambiguous. For an inherited method, query the type you call it on. For example, `tessera api Button.styles` resolves the return type to `Button`. The lookup for `Button.onClick` describes the native and live choices.
-
-Quote wildcard queries so the shell passes the asterisk through. Use `tessera api 'Button.st*'` for a prefix or `tessera api 'Button.*'` for every signature. If you know the member but need its owner, `tessera api '*.scopeStyles'` lists exact lookup commands, including inherited members.
-
-Task phrases favor the example with the most matching keywords. Method signatures include declared exceptions.
-
-The installed CLI reads the public Java exports indexed at package time. Use `tessera version` to identify the snapshot. Rebuild after source edits. Large results include the next page command.
+For an inherited method, query the type you call it on. For example, `tessera api Button.styles` resolves the return type to `Button`. The lookup for `Button.onClick` describes the native and live choices. See [Find a working call](../docs/cli.md#find-a-working-call) for wildcards, ambiguous names and paging.
 
 ## Find a fix
 

@@ -1,6 +1,7 @@
 package dev.nthings.tessera.cli;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -57,25 +58,34 @@ final class Scratch implements AutoCloseable {
     try {
       process.getOutputStream().close();
       if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
-        return args.getFirst() + " timed out";
+        return args.getFirst() + " timed out after " + timeoutSeconds + " seconds\n" + details(log);
       }
       if (process.exitValue() == 0) {
         return "";
       }
-      try (var reader = Files.newBufferedReader(log)) {
-        var details = new char[6000];
-        var length = reader.read(details);
-        return args.getFirst()
-            + " exited "
-            + process.exitValue()
-            + "\n"
-            + new String(details, 0, Math.max(length, 0));
-      }
+      return args.getFirst() + " exited " + process.exitValue() + "\n" + details(log);
     } finally {
       if (process.isAlive()) {
         process.descendants().forEach(ProcessHandle::destroyForcibly);
         process.destroyForcibly().waitFor();
       }
+    }
+  }
+
+  // Compilers name the first error early. Other tools print progress and then the cause. The bytes
+  // come from any process, so replace the ones that are not UTF-8.
+  private static String details(Path log) throws IOException {
+    int head = 2000;
+    int tail = 4000;
+    try (var in = Files.newInputStream(log)) {
+      var omitted = Files.size(log) - head - tail;
+      if (omitted <= 0) {
+        return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+      }
+      var start = new String(in.readNBytes(head), StandardCharsets.UTF_8);
+      in.skipNBytes(omitted);
+      var end = new String(in.readNBytes(tail), StandardCharsets.UTF_8);
+      return start + "\n[" + omitted + " bytes omitted]\n" + end;
     }
   }
 

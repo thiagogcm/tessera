@@ -112,6 +112,29 @@ class DiscoveryIT {
     assertThat(run(0, "routes", "--reuse").get("data").toString()).contains("Home");
   }
 
+  public static final class Verbose implements SiteProject {
+    @Override
+    public SiteDefinition definition() {
+      System.out.println("First step");
+      for (int i = 0; i < 1000; i++) {
+        System.out.println("Progress " + i);
+      }
+      System.out.write(0xE9);
+      System.out.println();
+      throw new AssertionError("The cause");
+    }
+  }
+
+  @Test
+  void reportsTheStartAndEndOfALongLogWithUnreadableBytes() throws Exception {
+    project(Verbose.class);
+    var error = run(4, "routes", "--reuse").getAsJsonObject("error");
+    assertThat(error.get("code").getAsString()).isEqualTo("project.worker");
+    assertThat(error.get("message").getAsString())
+        .contains("First step", "The cause")
+        .hasSizeLessThan(8000);
+  }
+
   @Test
   void createsAnEditableInvestigationWithoutOverwritingTheDevelopersChanges() throws Exception {
     var project = directory.resolve("Checkout chart");

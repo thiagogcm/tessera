@@ -61,6 +61,8 @@ public final class BrowserInspection {
   private final Input input;
   private final List<Viewport> views = new ArrayList<>();
   private final StringBuilder output = new StringBuilder();
+  // Text in the last measured element runs vertically, so its width is a block size.
+  private boolean vertical;
 
   private BrowserInspection(Measure request, CompiledSite site, StyleReport authored, Input input) {
     this.request = request;
@@ -194,6 +196,10 @@ public final class BrowserInspection {
       }
       case PROPERTY -> {
         var report = styles(target);
+        vertical =
+            Boolean.TRUE.equals(
+                target.evaluate(
+                    "element => getComputedStyle(element).writingMode !== 'horizontal-tb'"));
         views.add(new Viewport(width, steps, report, report.related(authored)));
         output.append(report.toText(authored));
       }
@@ -280,8 +286,14 @@ public final class BrowserInspection {
       case PROPERTY ->
           List.of(
               switch (request.property()) {
-                case "width" -> repeat(request.widths(), selector, "--property", "inline-size");
-                case "height" -> repeat(request.widths(), selector, "--property", "block-size");
+                case "width", "height" ->
+                    repeat(
+                        request.widths(),
+                        selector,
+                        "--property",
+                        request.property().equals("width") == vertical
+                            ? "block-size"
+                            : "inline-size");
                 default -> repeat(request.widths(), selector, "--layout");
               });
     };

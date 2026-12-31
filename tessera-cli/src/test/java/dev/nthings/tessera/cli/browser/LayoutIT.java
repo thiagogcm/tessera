@@ -4,15 +4,18 @@ import static dev.nthings.tessera.cli.browser.Inspections.*;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.px;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.LIST;
 
 import dev.nthings.tessera.cli.protocol.Request.Inspection;
 import dev.nthings.tessera.cli.protocol.Request.Measure;
 import dev.nthings.tessera.css.Overflow;
+import dev.nthings.tessera.css.WritingMode;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.page.PageDocument;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class LayoutIT {
@@ -101,6 +104,28 @@ class LayoutIT {
         .isEqualTo("LayoutIT.java");
     var desktop = views.get(1).getAsJsonObject("report");
     assertThat(objects(desktop, "boxes").getFirst().get("overflowX").getAsInt()).isZero();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "chromium,h1,width,inline-size",
+    "chromium,h1,height,block-size",
+    "chromium,p,width,block-size",
+    "firefox,p,height,inline-size"
+  })
+  void followsAPhysicalSizeWithItsLogicalSize(
+      String engine, String selector, String property, String logical) {
+    var reply =
+        inspect(
+            property(engine, selector, property),
+            () ->
+                PageDocument.of(
+                    "Service",
+                    main(h1("Latency"), p("Traffic").writingMode(WritingMode.VERTICAL_RL))));
+    assertThat(reply.next())
+        .singleElement()
+        .asInstanceOf(LIST)
+        .containsSequence("--property", logical);
   }
 
   @ParameterizedTest

@@ -5,7 +5,6 @@ import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.TagName;
-import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
@@ -23,6 +22,7 @@ import dev.nthings.tessera.page.PageDocument;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -42,14 +42,6 @@ public final class PageCompiler {
           HtmlTag.SELECTEDCONTENT);
 
   private PageCompiler() {}
-
-  /// Throws [CompilationException] if `theme` fails WCAG AA text contrast.
-  public static void requireContrast(Theme theme) {
-    var failures = ThemeContrast.check(theme);
-    if (!failures.isEmpty()) {
-      throw new CompilationException(failures);
-    }
-  }
 
   /// Reports `color-scheme-toggle-locked` when a page uses a color scheme picker with a theme
   /// locked to a single scheme.
@@ -71,26 +63,22 @@ public final class PageCompiler {
     }
   }
 
-  public static CompiledPage compile(
-      PageDocument document,
-      Theme theme,
-      ScopeBlock documentStyles,
-      OutputMode outputMode,
-      boolean sources,
-      WarningPolicy warnings,
-      @Nullable SizeMeter sizes) {
+  /// Compiles one page, measuring its published bytes if `measure`.
+  public static PageCompilation compile(
+      PageDocument document, CompilationSettings settings, boolean measure) {
+    var theme = settings.theme();
     var page =
         prepare(
             document,
             null,
             document.seo().canonicalUrl(),
-            new BundlePublication(outputMode, sources),
-            warnings,
-            sizes != null);
+            new BundlePublication(settings.output(), settings.sources()),
+            settings.warnings(),
+            measure);
     var diagnostics = new ArrayList<>(page.warnings());
     page.styles()
         .registerDocument(
-            documentStyles, nested -> diagnostics.addAll(ThemeContrast.check(nested)));
+            settings.documentStyles(), nested -> diagnostics.addAll(ThemeContrast.check(nested)));
     var css = page.styles().render(theme);
     checkColorSchemeToggle(theme, page, diagnostics);
     var assets = List.<Asset>of();
@@ -98,7 +86,7 @@ public final class PageCompiler {
         (location, rule, message, fix) ->
             diagnostics.add(Diagnostic.error(rule, message, fix, page.locate(location), null));
     PageResources resources;
-    switch (outputMode) {
+    switch (settings.output()) {
       case OutputMode.External external -> {
         resources = PageResources.external(css, external, page.scripts(), page.workers(), report);
         var paths = new OutputPaths(diagnostics);
@@ -112,11 +100,15 @@ public final class PageCompiler {
     }
     WarningPolicy.requireNoErrors(diagnostics);
     var html = HtmlWriter.emit(page, resources, null, List.of(), null);
-    if (sizes != null) {
-      sizes.add(page, html);
+    var output =
+        new CompiledPage(
+            html, css, assets, page.responseHeaders(settings.output(), resources), diagnostics);
+    if (!measure) {
+      return new PageCompilation(output, Optional.empty());
     }
-    return new CompiledPage(
-        html, css, assets, page.responseHeaders(outputMode, resources), diagnostics);
+    var sizes = new SizeMeter();
+    sizes.add(page, html);
+    return new PageCompilation(output, Optional.of(sizes.report(assets)));
   }
 
   /// Lays out and validates `document`, published at `address` (null for a standalone page) with

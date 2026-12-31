@@ -13,21 +13,21 @@ import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.PreparedPage;
-import dev.nthings.tessera.internal.page.SizeMeter;
 import dev.nthings.tessera.internal.page.WarningPolicy;
 import dev.nthings.tessera.internal.resource.BundlePublication;
+import dev.nthings.tessera.internal.site.Evidence;
+import dev.nthings.tessera.internal.site.SiteCompilation;
+import dev.nthings.tessera.internal.site.SiteCompiler;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
-import org.jspecify.annotations.Nullable;
 
 /// Explains what a [Compiler] does with a page: the elements it lays out, the style declarations
 /// behind each rule, and both beside the published site. It applies the compiler's theme, document
@@ -57,13 +57,14 @@ public final class Inspector {
   /// compilation. The report covers document, theme, component and utility rules.
   public StyleReport styles(Supplier<PageDocument> build) {
     return traced(() -> {
-      var page = prepare(build.get(), compiler.outputMode());
+      var settings = compiler.settings;
+      var page = prepare(build.get(), settings.output());
       var diagnostics = new ArrayList<>(page.warnings());
       page.styles()
           .registerDocument(
-              compiler.documentStyles(), nested -> diagnostics.addAll(ThemeContrast.check(nested)));
+              settings.documentStyles(), nested -> diagnostics.addAll(ThemeContrast.check(nested)));
       WarningPolicy.requireNoErrors(diagnostics);
-      return page.styles().report(compiler.theme(), page.warnings());
+      return page.styles().report(settings.theme(), page.warnings());
     });
   }
 
@@ -78,12 +79,12 @@ public final class Inspector {
       return definition
           .route(route)
           .map(selected -> {
-            var styles = new LinkedHashMap<String, StyleReport>();
-            var site = compiler.withSources(true).compile(definition, styles, selected, null);
+            var result =
+                compile(definition, new Evidence(candidate -> candidate == selected, false));
             return new SiteInspection(
-                site,
+                result.site(),
                 selected.documentUri().toString(),
-                Objects.requireNonNull(styles.get(selected.path().value())));
+                Objects.requireNonNull(result.styles().get(selected.path().value())));
           });
     });
   }
@@ -99,22 +100,19 @@ public final class Inspector {
   /// Traces all routes in a single pass on the authoring thread. Each route receives the shared
   /// document declarations and its own placements, including previous writes.
   public Publication site(Supplier<SiteDefinition> build) {
-    return publication(build, null);
+    var result = traced(() -> compile(build.get(), new Evidence(_ -> true, false)));
+    return new Publication(result.site(), result.styles());
   }
 
   /// Traces every route and measures the same output, including the authoring attributes.
   public Compiler.Measured<Publication> siteWithSizes(Supplier<SiteDefinition> build) {
-    var sizes = new SizeMeter();
-    var result = publication(build, sizes);
-    return new Compiler.Measured<>(result, sizes.report(result.site().assets().values()));
+    var result = traced(() -> compile(build.get(), new Evidence(_ -> true, true)));
+    return new Compiler.Measured<>(
+        new Publication(result.site(), result.styles()), result.sizes().orElseThrow());
   }
 
-  private Publication publication(Supplier<SiteDefinition> build, @Nullable SizeMeter sizes) {
-    return traced(() -> {
-      var styles = new LinkedHashMap<String, StyleReport>();
-      var site = compiler.withSources(true).compile(build.get(), styles, null, sizes);
-      return new Publication(site, styles);
-    });
+  private SiteCompilation compile(SiteDefinition site, Evidence evidence) {
+    return SiteCompiler.compile(site, compiler.settings.withSources(true), evidence);
   }
 
   private static <R> R traced(Supplier<R> work) {
@@ -127,7 +125,7 @@ public final class Inspector {
         null,
         document.seo().canonicalUrl(),
         new BundlePublication(mode, true),
-        compiler.warnings(),
+        compiler.settings.warnings(),
         false);
   }
 

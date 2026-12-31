@@ -5,31 +5,19 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Route;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
-import dev.nthings.tessera.document.PageAddress;
-import dev.nthings.tessera.site.CompiledSite;
+import dev.nthings.tessera.cli.browser.JourneyReport.Transfer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/// Resolve names once against the starting page. Keep paths and raw requests inside the worker.
+/// The requests of a journey to the site, by the resource names of its starting page. Keep paths
+/// and raw requests inside the worker.
 final class JourneyNetwork {
-  record Observation(
-      int startedStep,
-      @Nullable Integer completedStep,
-      String type,
-      List<String> resources,
-      @Nullable Integer publishedBytes,
-      @Nullable Integer encodedBodyBytes,
-      int status,
-      boolean simulated,
-      boolean failed) {}
-
   private record Match(String path, int status) {}
 
-  private static final class Transfer {
+  private static final class Exchange {
     final int started;
     final String path;
     final String type;
@@ -38,7 +26,7 @@ final class JourneyNetwork {
     boolean simulated;
     boolean failed;
 
-    Transfer(int started, String path, String type) {
+    Exchange(int started, String path, String type) {
       this.started = started;
       this.path = path;
       this.type = type;
@@ -57,23 +45,16 @@ final class JourneyNetwork {
     }
   }
 
-  private final Map<String, String> paths = new LinkedHashMap<>();
+  private final Map<String, String> paths;
   private final Map<String, Asset> files;
-  private final Map<com.microsoft.playwright.Request, Transfer> transfers = new LinkedHashMap<>();
+  private final Map<com.microsoft.playwright.Request, Exchange> exchanges = new LinkedHashMap<>();
   private final List<Match> failures = new ArrayList<>();
   private final List<Match> completed = new ArrayList<>();
   private int step;
 
-  JourneyNetwork(CompiledSite site, PageAddress address) {
-    files = site.assets();
-    for (var bundle : site.bundles()) {
-      if (address.outputPath().value().equals(bundle.page())) {
-        bundle
-            .resources()
-            .forEach(
-                (id, path) -> paths.putIfAbsent(id, Objects.requireNonNull(files.get(path)).url()));
-      }
-    }
+  JourneyNetwork(Map<String, String> paths, Map<String, Asset> files) {
+    this.paths = paths;
+    this.files = files;
   }
 
   private List<String> resources(String path) {
@@ -81,25 +62,6 @@ final class JourneyNetwork {
         .filter(resource -> resource.getValue().equals(path))
         .map(Map.Entry::getKey)
         .toList();
-  }
-
-  List<String> resources() {
-    return List.copyOf(paths.keySet());
-  }
-
-  void validate(JourneyPlan plan) {
-    int index = 0;
-    for (var action : plan.steps()) {
-      index++;
-      var resource = action.get("resource");
-      if (!resource.isEmpty() && !paths.containsKey(resource)) {
-        throw new IllegalArgumentException(
-            "Unknown resource for this route at step "
-                + index
-                + ". Available resources "
-                + paths.keySet());
-      }
-    }
   }
 
   private Match match(Step action) {
@@ -129,9 +91,9 @@ final class JourneyNetwork {
     page.onRequest(request -> {
       var path = local.path(request.url());
       if (path != null) {
-        transfers.put(
+        exchanges.put(
             request,
-            new Transfer(step, path, path.endsWith(".wasm") ? "wasm" : request.resourceType()));
+            new Exchange(step, path, path.endsWith(".wasm") ? "wasm" : request.resourceType()));
       }
     });
     page.route(
@@ -142,14 +104,14 @@ final class JourneyNetwork {
             route.abort();
             return;
           }
-          var transfer = transfers.get(request);
-          if (transfer != null) {
+          var exchange = exchanges.get(request);
+          if (exchange != null) {
             for (var failure : List.copyOf(failures)) {
-              if (transfer.path.equals(failure.path())) {
+              if (exchange.path.equals(failure.path())) {
                 failures.remove(failure);
                 // Integrity rejection can hide the response from Playwright.
-                transfer.status = failure.status();
-                transfer.simulated = true;
+                exchange.status = failure.status();
+                exchange.simulated = true;
                 route.fulfill(new Route.FulfillOptions().setStatus(failure.status()).setBody(""));
                 return;
               }
@@ -158,9 +120,9 @@ final class JourneyNetwork {
           route.resume();
         });
     page.onResponse(response -> {
-      var transfer = transfers.get(response.request());
-      if (transfer != null && !transfer.simulated) {
-        transfer.status = response.status();
+      var exchange = exchanges.get(response.request());
+      if (exchange != null && !exchange.simulated) {
+        exchange.status = response.status();
       }
     });
     page.onRequestFinished(request -> finish(request, false));
@@ -168,32 +130,32 @@ final class JourneyNetwork {
   }
 
   private void finish(com.microsoft.playwright.Request request, boolean failed) {
-    var transfer = transfers.get(request);
-    if (transfer != null) {
-      transfer.completed = step;
-      transfer.failed = failed;
-      completed.add(new Match(transfer.path, transfer.status));
+    var exchange = exchanges.get(request);
+    if (exchange != null) {
+      exchange.completed = step;
+      exchange.failed = failed;
+      completed.add(new Match(exchange.path, exchange.status));
     }
   }
 
-  List<Observation> observations() {
+  List<Transfer> observations() {
     // Calling sizes can dispatch more events. Freeze the observed requests before querying the
     // driver.
-    var result = new ArrayList<Observation>();
-    for (var entry : List.copyOf(transfers.entrySet())) {
-      var transfer = entry.getValue();
-      var asset = files.get(LocalBrowser.decode(transfer.path));
+    var result = new ArrayList<Transfer>();
+    for (var entry : List.copyOf(exchanges.entrySet())) {
+      var exchange = entry.getValue();
+      var asset = files.get(LocalBrowser.decode(exchange.path));
       result.add(
-          new Observation(
-              transfer.started,
-              transfer.completed,
-              transfer.type,
-              resources(transfer.path),
+          new Transfer(
+              exchange.started,
+              exchange.completed,
+              exchange.type,
+              resources(exchange.path),
               asset == null ? null : asset.byteLength(),
-              transfer.bytes(entry.getKey()),
-              transfer.status,
-              transfer.simulated,
-              transfer.failed));
+              exchange.bytes(entry.getKey()),
+              exchange.status,
+              exchange.simulated,
+              exchange.failed));
     }
     return result;
   }

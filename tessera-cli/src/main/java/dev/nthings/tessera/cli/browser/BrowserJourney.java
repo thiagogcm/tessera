@@ -11,14 +11,14 @@ import com.microsoft.playwright.options.ServiceWorkerPolicy;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Preferences;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
+import dev.nthings.tessera.cli.browser.JourneyReport.Observation;
+import dev.nthings.tessera.cli.protocol.JourneyLanguage;
 import dev.nthings.tessera.cli.protocol.JourneyLanguage.Action;
 import dev.nthings.tessera.cli.protocol.Packaged;
-import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request;
 import dev.nthings.tessera.cli.publication.ProjectSources;
 import dev.nthings.tessera.cli.publication.Publications;
-import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.inspect.BrowserSource;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -31,30 +31,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/// One local publication, one browser context. Keep plan values, page text and URLs out of
-/// evidence.
-public final class BrowserJourney {
-  private record Observation(
-      int step, String action, Preferences preferences, Object focus, Object measurement) {}
-
-  private record Report(
-      Publications.Snapshot snapshot,
-      String engine,
-      String engineVersion,
-      int width,
-      int height,
-      double density,
-      Preferences preferences,
-      int timeoutMs,
-      List<String> actions,
-      List<Observation> steps,
-      List<String> resources,
-      List<JourneyNetwork.Observation> network) {}
-
+/// One run of a prepared journey, in one browser context. Keep plan values, page text and URLs out
+/// of evidence.
+final class BrowserJourney {
+  private final PreparedJourney journey;
   private final Request.Journey request;
   private final JourneyPlan plan;
   private final Publications.Publication content;
-  private final List<List<String>> review;
   private final List<Observation> steps = new ArrayList<>();
   private final JourneyNetwork network;
   private final Map<String, JourneyCheckpoint> checkpoints = new HashMap<>();
@@ -62,100 +45,19 @@ public final class BrowserJourney {
   private int index;
   private String problem = "Could not start the browser or open the local page.";
 
-  private BrowserJourney(
-      Project project,
-      Request.Journey request,
-      JourneyPlan plan,
-      Publications.Publication content,
-      JourneyNetwork network) {
-    this.network = network;
-    this.request = request;
-    this.plan = plan;
-    this.content = content;
-    review =
-        List.of(
-            project.command(
-                "journey",
-                request.route(),
-                "--snapshot",
-                request.id(),
-                "--engine",
-                request.engine(),
-                "--plan",
-                request.plan()));
+  BrowserJourney(PreparedJourney journey) {
+    this.journey = journey;
+    request = journey.request();
+    plan = journey.plan();
+    content = journey.content();
+    network = new JourneyNetwork(journey.resources(), content.site().assets());
   }
 
-  private Report report() {
-    return new Report(
-        content.snapshot(),
-        request.engine(),
-        engineVersion,
-        plan.width(),
-        plan.height(),
-        plan.density(),
-        plan.preferences(),
-        plan.timeoutMs(),
-        plan.steps().stream().map(s -> s.action().id()).toList(),
-        steps,
-        network.resources(),
-        network.observations());
+  private JourneyReport report() {
+    return journey.report(engineVersion, steps, network.observations());
   }
 
-  public static Reply run(Project project, Request.Journey request) {
-    JourneyPlan plan;
-    PageAddress address;
-    try {
-      plan = JourneyPlan.read(Path.of(request.plan()));
-    } catch (IOException e) {
-      return Reply.usage("Cannot read the journey file. Check --plan.");
-    } catch (IllegalArgumentException invalid) {
-      return Reply.usage(invalid.getMessage());
-    }
-    try {
-      if (request.route().contains("?")
-          || request.route().contains("#")
-          || request.route().startsWith("//")) {
-        return Reply.usage("Choose a local route without a query or fragment.");
-      }
-      address = PageAddress.of(request.route());
-    } catch (IllegalArgumentException invalid) {
-      return Reply.usage("Choose a valid local route.");
-    }
-    Publications.Publication content;
-    try {
-      content = Publications.load(project, request.id(), "");
-    } catch (IOException | RuntimeException missing) {
-      return Publications.unavailable(project, request.id());
-    }
-    if (!content.site().pages().containsKey(address.routePath())) {
-      return Reply.fail(
-          3,
-          "route.notFound",
-          "Choose a route in the prepared publication.",
-          List.of(Reply.command("api", "journey")));
-    }
-    var network = new JourneyNetwork(content.site(), address);
-    try {
-      network.validate(plan);
-    } catch (IllegalArgumentException invalid) {
-      return Reply.usage(invalid.getMessage());
-    }
-    var journey = new BrowserJourney(project, request, plan, content, network);
-    if (!request.run()) {
-      var report = journey.report();
-      return Reply.ok(
-          report,
-          report.snapshot().describe()
-              + "\nValidated "
-              + report.actions()
-              + " resources "
-              + report.resources()
-              + ". Review the plan and pass --run to execute.");
-    }
-    return journey.execute(address.documentUri().toString());
-  }
-
-  private Reply execute(String route) {
+  Reply execute() {
     var options =
         new Browser.NewPageOptions()
             .setViewportSize(plan.width(), plan.height())
@@ -166,7 +68,7 @@ public final class BrowserJourney {
       engineVersion = local.browser().version();
       // Report a failed step while the page is open. Its transfer sizes are gone after closing.
       try {
-        return play(local, page, route);
+        return play(local, page);
       } catch (IOException | PlaywrightException | IllegalStateException failure) {
         return failure();
       }
@@ -177,7 +79,7 @@ public final class BrowserJourney {
     }
   }
 
-  private Reply play(LocalBrowser local, Page page, String route) throws IOException {
+  private Reply play(LocalBrowser local, Page page) throws IOException {
     if (!request.screenshots().isEmpty()) {
       problem = "Choose a new screenshot directory with an existing parent.";
       Files.createDirectory(Path.of(request.screenshots()));
@@ -192,7 +94,7 @@ public final class BrowserJourney {
       steps.add(new Observation(index, step.action().id(), step.preferences(), Map.of(), Map.of()));
     }
     problem = "The starting document did not load.";
-    var response = page.navigate(local.siteUrl() + route);
+    var response = page.navigate(local.siteUrl() + journey.start().documentUri());
     if (response == null || !response.ok()) {
       return failure();
     }
@@ -223,38 +125,22 @@ public final class BrowserJourney {
       return failure();
     }
     var report = report();
-    return Reply.ok(ProjectSources.describe(report, content.paths()), describe(report));
-  }
-
-  private static String describe(Report report) {
-    var text = new StringBuilder(report.snapshot().describe());
-    text.append("\n")
-        .append(report.engine())
-        .append(" ")
-        .append(report.engineVersion())
-        .append(" ")
-        .append(report.width())
-        .append("x")
-        .append(report.height())
-        .append(" @")
-        .append(report.density());
-    for (var step : report.steps()) {
-      text.append("\n")
-          .append(step.step())
-          .append(" ")
-          .append(step.action())
-          .append(" focus ")
-          .append(step.focus())
-          .append(" ")
-          .append(step.measurement());
-    }
-    for (var resource : report.network()) {
-      text.append("\n").append(resource);
-    }
-    return text.toString();
+    return Reply.ok(ProjectSources.describe(report, content.paths()), report.describeRun());
   }
 
   private Reply failure() {
+    var review =
+        journey
+            .project()
+            .command(
+                "journey",
+                request.route(),
+                "--snapshot",
+                request.id(),
+                "--engine",
+                request.engine(),
+                "--plan",
+                request.plan());
     String message =
         "Journey step "
             + index
@@ -273,7 +159,7 @@ public final class BrowserJourney {
         4,
         message,
         ProjectSources.describe(report(), content.paths()),
-        new Reply.Problem("journey.failed", message, review),
+        new Reply.Problem("journey.failed", message, List.of(review)),
         List.of(),
         List.of(),
         List.of());
@@ -449,5 +335,5 @@ public final class BrowserJourney {
         return state;
       }
       """
-          .replace("/* roles */", Packaged.JSON.toJson(AccessibilityReport.ROLES));
+          .replace("/* roles */", Packaged.JSON.toJson(JourneyLanguage.ROLES));
 }

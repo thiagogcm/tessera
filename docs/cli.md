@@ -159,7 +159,7 @@ Snapshots are local build artifacts in `target/tessera-snapshots` under the proj
 
 ## Inspect a sequence of interactions
 
-Use `tessera --json api journey` to discover the command, valid actions, preferences, accessible states and a runnable plan. Pass a prepared publication ID and the path to a UTF-8 JSON file. Validation reads the complete plan and snapshot. Review the file before passing `--run`, which starts a fresh browser context on loopback and executes page scripts and actions.
+Use `tessera --json api journey` to discover the command, valid actions, preferences, accessible states and a runnable plan. Pass a prepared publication ID and the path to a UTF-8 JSON file. Validation reads the complete plan and snapshot. It needs neither the [browser tools](#inspect-layout-and-computed-css) nor a browser. Review the file before passing `--run`, which starts a fresh browser context on loopback and executes page scripts and actions.
 
 ```sh
 tessera --json prepare --target web

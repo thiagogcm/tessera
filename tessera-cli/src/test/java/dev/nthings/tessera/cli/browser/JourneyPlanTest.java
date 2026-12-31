@@ -3,11 +3,15 @@ package dev.nthings.tessera.cli.browser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import com.microsoft.playwright.options.AriaRole;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Preferences;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
+import dev.nthings.tessera.cli.protocol.JourneyLanguage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Locale;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,6 +52,16 @@ class JourneyPlanTest {
     assertThat(plan.steps().get(3).status()).isEqualTo(503);
     assertThat(plan.steps().getLast().get("selector")).isEqualTo("input");
     assertThat(plan.steps().getLast().properties()).containsExactly("value", "focused");
+  }
+
+  @Test
+  @DisplayName("a plan can wait for each role that Playwright knows")
+  void knowsEveryRole() {
+    assertThat(JourneyLanguage.ROLES)
+        .containsExactlyInAnyOrderElementsOf(
+            Arrays.stream(AriaRole.values())
+                .map(role -> role.name().toLowerCase(Locale.ROOT))
+                .toList());
   }
 
   @ParameterizedTest

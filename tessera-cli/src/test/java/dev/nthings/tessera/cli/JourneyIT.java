@@ -24,8 +24,11 @@ import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -375,6 +378,38 @@ class JourneyIT extends CommandLineSuite {
         .singleElement()
         .satisfies(image ->
             assertThat(at(image, "encodedBodyBytes")).isEqualTo(at(image, "publishedBytes")));
+  }
+
+  /// A copy of the packaged CLI as its small ZIP holds it.
+  private static Path withoutBrowserTools(Path full, Path copy) throws IOException {
+    for (var folder : List.of("bin", "lib", "examples")) {
+      try (var files = Files.walk(full.resolve(folder))) {
+        for (var file : files.filter(Files::isRegularFile).toList()) {
+          var target = copy.resolve(full.relativize(file));
+          Files.createDirectories(target.getParent());
+          Files.copy(file, target, StandardCopyOption.COPY_ATTRIBUTES);
+        }
+      }
+    }
+    return copy;
+  }
+
+  @Test
+  @DisplayName("a plan is checked without the browser tools, and only running it asks for them")
+  void validatesWithoutBrowserTools() throws Exception {
+    var id = journeyPage();
+    installation = withoutBrowserTools(installation, directory.resolve("small"));
+    var plan =
+        """
+        {"steps":[{"action":"waitAccessible","selector":"main","role":"main","name":"Page"}]}
+        """;
+
+    var checked = object(journey(0, id, "/", plan), "data");
+    assertThat(strings(list(checked, "actions"))).containsExactly("waitAccessible");
+    var invalid = journey(2, id, "/", plan.replace("\"main\",\"name", "\"mian\",\"name"));
+    assertThat(text(invalid, "error.message")).contains("step 1", "Unknown role");
+    var refused = journey(4, id, "/", plan, "--run");
+    assertThat(text(refused, "error.code")).isEqualTo("browser.tools");
   }
 
   @Test

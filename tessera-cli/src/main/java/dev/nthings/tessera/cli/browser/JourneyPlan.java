@@ -181,7 +181,7 @@ public record JourneyPlan(
             if (name.equals("state") && !JourneyLanguage.STATES.contains(value)) {
               throw new Invalid("Unknown state");
             }
-            if (name.equals("role") && !AccessibilityReport.ROLES.contains(value)) {
+            if (name.equals("role") && !JourneyLanguage.ROLES.contains(value)) {
               throw new Invalid("Unknown role");
             }
             values.put(name, value);

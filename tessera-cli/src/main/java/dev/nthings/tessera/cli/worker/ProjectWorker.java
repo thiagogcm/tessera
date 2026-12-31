@@ -1,7 +1,7 @@
 package dev.nthings.tessera.cli.worker;
 
 import dev.nthings.tessera.cli.browser.BrowserInspection;
-import dev.nthings.tessera.cli.browser.BrowserJourney;
+import dev.nthings.tessera.cli.browser.PreparedJourney;
 import dev.nthings.tessera.cli.protocol.Exchange;
 import dev.nthings.tessera.cli.protocol.Exchange.Question;
 import dev.nthings.tessera.cli.protocol.Packaged;
@@ -85,7 +85,7 @@ public final class ProjectWorker {
       var project = question.project();
       try {
         return switch (question.request()) {
-          case Request.Journey journey -> BrowserJourney.run(project, journey);
+          case Request.Journey journey -> PreparedJourney.run(project, journey);
           case Request.Replay replay -> replay(project, replay);
           case Request.Live live -> {
             var site =

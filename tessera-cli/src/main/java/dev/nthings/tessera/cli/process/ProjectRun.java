@@ -136,6 +136,9 @@ public record ProjectRun(
   }
 
   private Reply execute(Request request) throws InterruptedException {
+    if (request.browser() && !Installation.browserTools()) {
+      return withoutBrowserTools();
+    }
     try {
       return switch (request) {
         case Request.Saved saved -> replay(saved);
@@ -158,9 +161,6 @@ public record ProjectRun(
             "A Tessera command is building this project. Retry the same command after it finishes.",
             List.of());
       }
-      if (request instanceof Request.Measure && !Installation.browserTools()) {
-        return withoutBrowserTools();
-      }
       try (var work = Scratch.create("tessera-project-")) {
         var exchange = new Exchange(work.folder());
         return answer(request, work, exchange).withImages(exchange.imageDecisions());
@@ -179,16 +179,12 @@ public record ProjectRun(
 
   // Only the packaged libraries can participate in replay, even during a project clean.
   private Reply replay(Request.Saved request) throws IOException, InterruptedException {
-    if (!Installation.browserTools()) {
-      return withoutBrowserTools();
+    var path = Installation.jars("lib", "examples/common", "examples/static");
+    if (request.browser()) {
+      path += File.pathSeparator + Installation.jars("browser");
     }
     try (var work = Scratch.create("tessera-project-")) {
-      return launch(
-          request,
-          work,
-          new Exchange(work.folder()),
-          Installation.jars("lib", "examples/common", "examples/static", "browser"),
-          false);
+      return launch(request, work, new Exchange(work.folder()), path, false);
     }
   }
 
@@ -222,7 +218,7 @@ public record ProjectRun(
     var path = new ArrayList<String>();
     path.add(Installation.library(ProjectWorker.class).toString());
     path.add(Installation.library(Gson.class).toString());
-    if (request instanceof Request.Measure) {
+    if (request.browser()) {
       path.add(Installation.jars("browser"));
     }
     if (!(request instanceof Request.Publish publish)) {

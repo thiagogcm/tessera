@@ -25,6 +25,9 @@ import org.junit.jupiter.api.io.TempDir;
 abstract class CommandLineSuite {
   @TempDir Path directory;
 
+  /// The unpacked CLI whose command this test runs.
+  Path installation = Path.of("target/tessera").toAbsolutePath();
+
   /// Variables the commands of this test run with.
   final Map<String, String> environment = new HashMap<>();
 
@@ -104,7 +107,7 @@ abstract class CommandLineSuite {
     assertThat(argv.getFirst()).isEqualTo("tessera");
     var command = new ArrayList<>(argv);
     var name = System.getProperty("os.name").startsWith("Windows") ? "tessera.cmd" : "tessera";
-    command.set(0, Path.of("target/tessera/bin", name).toAbsolutePath().toString());
+    command.set(0, installation.resolve("bin").resolve(name).toString());
     var builder = new ProcessBuilder(command).directory(directory.toFile());
     builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
     builder.environment().putAll(environment);

@@ -4,6 +4,11 @@ import java.util.List;
 
 /// One question for the worker process. The JSON form of the record is the wire format.
 public sealed interface Request {
+  /// Whether the answer needs the browser tools.
+  default boolean browser() {
+    return false;
+  }
+
   /// Answered from a saved publication, without the project.
   sealed interface Saved extends Request {}
 
@@ -17,9 +22,19 @@ public sealed interface Request {
 
   record Journey(
       String route, String id, String engine, String plan, boolean run, String screenshots)
-      implements Saved {}
+      implements Saved {
+    @Override
+    public boolean browser() {
+      return run;
+    }
+  }
 
-  record Replay(String id, Measure measure) implements Saved {}
+  record Replay(String id, Measure measure) implements Saved {
+    @Override
+    public boolean browser() {
+      return true;
+    }
+  }
 
   record ListRoutes() implements Live {}
 
@@ -47,6 +62,11 @@ public sealed interface Request {
       String from,
       List<String> keys)
       implements Live {
+    @Override
+    public boolean browser() {
+      return true;
+    }
+
     @Override
     public boolean sources() {
       return true;

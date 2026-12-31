@@ -13,6 +13,7 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -76,6 +77,13 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
     }
   }
 
+  /// The colors of the kind, set on the host so that all callouts share one set of rules.
+  private static final DesignToken.Color TONE =
+      new DesignToken.Color("callout-tone", Tone.INFO.color());
+
+  private static final DesignToken.Color FILL =
+      new DesignToken.Color("callout-fill", Tokens.SURFACE_CARD);
+
   private final Kind kind;
   private @Nullable String customTitle;
   private final List<Element> children = new ArrayList<>();
@@ -122,7 +130,9 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
                 .py(Tokens.SPACE_4)
                 .my(Tokens.SPACE_5)
                 .rounded(Tokens.RADIUS_LG)
-                .border(Border.none()))
+                .bg(FILL)
+                .border(Border.none())
+                .borderInlineStart(Border.solid(CssLength.px(4), TONE)))
         .select(
             HEADER.selector(),
             s ->
@@ -138,7 +148,8 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
                     .itemsCenter()
                     .justifyCenter()
                     .inlineSize(CssLength.rem(1.25))
-                    .blockSize(CssLength.rem(1.25)))
+                    .blockSize(CssLength.rem(1.25))
+                    .textColor(TONE))
         .select(
             CONTENT.selector(),
             s -> s.fontSize(Tokens.FONT_SIZE_MD).lineHeight(1.6).textColor(Tokens.CONTROL_FG))
@@ -155,7 +166,6 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
             .children(
                 span()
                     .attr("class", "callout-icon")
-                    .textColor(kind.tone.color())
                     .child(Icon.stroked(16, 16, 1.75, kind.shapes)),
                 span().attr("class", "callout-title").text(displayTitle));
 
@@ -164,8 +174,8 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
     return aside()
         .role(Role.NOTE)
         .attr("class", "callout callout--" + CssNames.of(kind))
-        .bg(Tints.CALLOUT.fill(kind.tone))
-        .borderInlineStart(Border.solid(CssLength.px(4), kind.tone.color()))
+        .token(TONE, kind.tone.color())
+        .token(FILL, Tints.CALLOUT.fill(kind.tone))
         .children(header, content);
   }
 }

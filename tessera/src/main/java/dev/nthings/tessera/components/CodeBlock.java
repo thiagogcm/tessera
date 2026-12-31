@@ -217,8 +217,10 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
             HEADER.selector(),
             s ->
                 s.flex()
+                    .flexWrap()
                     .justifyEnd()
                     .itemsCenter()
+                    .gap(Tokens.SPACE_2)
                     .px(Tokens.SPACE_4)
                     .py(CssLength.rem(0.45))
                     .bg(Tokens.SURFACE_SUBTLE)
@@ -228,8 +230,20 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
         .select(
             ":scope > .code-header > .code-filename",
             s -> s.fontWeight(600).textColor(Tokens.TEXT_PRIMARY).me(CssLength.auto()))
+        // Before the rule of the toolbar part, so that a refinement of the part wins.
+        .select(":scope > .code-toolbar", s -> s.p(Tokens.SPACE_2))
         .select(
-            PRE.selector(), s -> s.py(Tokens.SPACE_3).fontSize(Tokens.FONT_SIZE_SM).lineHeight(1.6))
+            TOOLBAR.selector(),
+            s -> s.flex().flexWrap().itemsCenter().justifyEnd().gap(Tokens.SPACE_2))
+        .select(
+            PRE.selector(),
+            s ->
+                s.py(Tokens.SPACE_3)
+                    .fontFamily(Tokens.FONT_MONO)
+                    .fontSize(Tokens.FONT_SIZE_SM)
+                    .lineHeight(1.6)
+                    .overflowX(Overflow.AUTO)
+                    .counterReset(LINE_COUNTER))
         .select(":scope .code-lines", s -> s.block())
         .select(":scope .code-line:empty", s -> s.minBlockSize(CssLength.lh(1)))
         .select(
@@ -297,21 +311,18 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
         header.child(Badge.of(language).variant(Variant.OUTLINE).pill().size(Size.SM));
       }
       if (toolbar != null && !separate) {
-        header.flexWrap().gap(Tokens.SPACE_2).child(toolbar);
+        header.child(toolbar);
       }
       wrapper.child(header);
     }
 
     if (toolbar != null && separate) {
-      wrapper.child(toolbar.p(Tokens.SPACE_2));
+      wrapper.child(toolbar);
     }
     var area =
         pre()
             .attr("class", "code-pre" + (plain ? " is-plain" : "") + (wrapped ? " is-wrapped" : ""))
             .tabIndex(0)
-            .fontFamily(Tokens.FONT_MONO)
-            .overflowX(Overflow.AUTO)
-            .counterReset(LINE_COUNTER)
             .child(listingLines());
     if (target != null) {
       area.id(target);

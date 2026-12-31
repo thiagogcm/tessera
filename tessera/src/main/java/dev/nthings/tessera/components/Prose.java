@@ -52,14 +52,17 @@ public final class Prose extends BuiltinScope<Prose> implements ParentElement<Pr
 
   @Override
   TagElement expand(ViewContext context) {
-    return div().flex().flexCol().gap(Tokens.SPACE_10).children(children);
+    return div().children(children);
   }
 
   @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s ->
-            s.inlineSize(CssLength.pct(100))
+            s.flex()
+                .flexCol()
+                .gap(Tokens.SPACE_10)
+                .inlineSize(CssLength.pct(100))
                 .maxInlineSize(maxMeasure)
                 .textColor(Tokens.TEXT_PRIMARY)
                 .lineHeight(1.75))

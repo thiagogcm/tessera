@@ -76,7 +76,10 @@ public final class StyleSheet {
   private final Map<String, Rule> rules = new LinkedHashMap<>();
 
   /// The scopes of the components whose placements all have the same styles.
-  private final Map<Class<?>, RegisteredScope> shared = new HashMap<>();
+  private final Map<Class<?>, SharedScope> shared = new HashMap<>();
+
+  /// A scope with the rules it registered: the keyframes it uses, then its own.
+  private record SharedScope(RegisteredScope scope, List<Rule> rules) {}
 
   /// One entry per placement, even when the emitted rule already exists.
   private final List<StyleReport.Block> inspected = new ArrayList<>(0);
@@ -102,18 +105,23 @@ public final class StyleSheet {
   /// The rules of an earlier stylesheet, reused instead of serializing again.
   private final Map<String, Rule> reused;
 
+  /// The shared scopes of that stylesheet, reused instead of configuring them again.
+  private final Map<Class<?>, SharedScope> reusedScopes;
+
   /// Creates an empty stylesheet.
   public StyleSheet() {
     this.reused = Map.of();
+    this.reusedScopes = Map.of();
   }
 
   /// Backend-facing: creates an empty stylesheet for the render after `previous`'s, which reuses
-  /// every rule of `previous` that is registered again. Element and scope keys are structural
+  /// every rule and shared scope of `previous` that is registered again. Element and scope keys are structural
   /// hashes of the styles a rule serializes, so an equal key means equal text. Only `previous`'s
   /// own rules are referenced, not those it reused from its predecessor, so a chain of renders
   /// keeps one render's rules alive.
   public StyleSheet(StyleSheet previous) {
     this.reused = previous.rules;
+    this.reusedScopes = previous.shared;
   }
 
   /// Compiler-facing: registers an element's style and returns the `u-` class that references its
@@ -154,19 +162,21 @@ public final class StyleSheet {
   /// if `scopeName` is empty. `themes` receives each theme the styles set.
   ///
   /// `component` is the one whose placements all have this name and these styles, or null. Its
-  /// styles are configured once here, except while inspecting, when each placement is reported.
+  /// styles are configured once here, or taken from the stylesheet this one reuses, except while
+  /// inspecting, when each placement is reported.
   public RegisteredScope registerScope(
       String scopeName,
       @Nullable Class<?> component,
       Location owner,
       ScopeBlock configure,
       Consumer<Theme> themes) {
-    var known = component == null ? null : shared.get(component);
+    var known = component == null ? null : sharedScope(component);
     if (known != null) {
       return known;
     }
     var safeType = Identifiers.sanitize(scopeName);
-    var scope = CssAccess.get().scope(configure, uses(themes));
+    var registeredRules = new ArrayList<Rule>(1);
+    var scope = CssAccess.get().scope(configure, uses(themes, registeredRules::add));
     var body = scope.body();
     if (body == null) {
       return new RegisteredScope(safeType, false, false);
@@ -174,16 +184,34 @@ public final class StyleSheet {
     var scopeKey = safeType + "-" + body.hash();
     observe(COMPONENTS, scopeKey, owner, body);
     var selector = "[data-scope=\"" + scopeKey + "\"]";
-    register(
-        selector,
-        COMPONENTS,
-        body.verbatim(),
-        () -> "@scope (" + selector + ") to (:scope [data-scope] > *){" + body.css().get() + "}");
+    var rule =
+        register(
+            selector,
+            COMPONENTS,
+            body.verbatim(),
+            () ->
+                "@scope (" + selector + ") to (:scope [data-scope] > *){" + body.css().get() + "}");
     var registered = new RegisteredScope(scopeKey, scope.placesRoot(), scope.placesContent());
     if (component != null && body.rules().isEmpty()) {
-      shared.put(component, registered);
+      registeredRules.add(rule);
+      shared.put(component, new SharedScope(registered, List.copyOf(registeredRules)));
     }
     return registered;
+  }
+
+  /// The scope registered for `component` here or, with its rules registered again, in the
+  /// stylesheet this one reuses. Its themes were checked when it was configured.
+  private @Nullable RegisteredScope sharedScope(Class<?> component) {
+    var known = shared.get(component);
+    if (known == null) {
+      known = reusedScopes.get(component);
+      if (known == null) {
+        return null;
+      }
+      known.rules().forEach(rule -> rules.putIfAbsent(rule.key(), rule));
+      shared.put(component, known);
+    }
+    return known.scope();
   }
 
   /// Compiler-facing: registers the rules of a whole document, which `configure` writes into a
@@ -199,12 +227,16 @@ public final class StyleSheet {
     }
   }
 
-  /// Registers the keyframes a style uses, and passes on its themes.
   private CssAccess.Uses uses(Consumer<Theme> themes) {
+    return uses(themes, _ -> {});
+  }
+
+  /// Registers the keyframes a style uses, and passes on their rules and its themes.
+  private CssAccess.Uses uses(Consumer<Theme> themes, Consumer<Rule> registered) {
     return new CssAccess.Uses() {
       @Override
       public void keyframes(String rule) {
-        register(rule, BASE, () -> rule);
+        registered.accept(register(rule, BASE, false, () -> rule));
       }
 
       @Override
@@ -260,9 +292,9 @@ public final class StyleSheet {
     register(key, layer, false, text);
   }
 
-  private void register(
+  private Rule register(
       String key, @Nullable String layer, boolean verbatim, Supplier<String> text) {
-    rules.computeIfAbsent(
+    return rules.computeIfAbsent(
         key,
         _ -> {
           var previous = reused.get(key);

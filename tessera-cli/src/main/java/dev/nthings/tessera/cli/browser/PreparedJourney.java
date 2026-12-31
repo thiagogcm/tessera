@@ -86,16 +86,12 @@ public record PreparedJourney(
 
   private static Map<String, String> resources(
       Publications.Publication content, PageAddress start) {
-    var files = content.site().assets();
+    var page = content.site().page(start.routePath());
     var paths = new LinkedHashMap<String, String>();
-    for (var bundle : content.site().bundles()) {
-      if (start.outputPath().value().equals(bundle.page())) {
-        bundle
-            .resources()
-            .forEach(
-                (id, path) -> paths.putIfAbsent(id, Objects.requireNonNull(files.get(path)).url()));
-      }
-    }
+    page.bundles().forEach(bundle -> bundle.resources().forEach(paths::putIfAbsent));
+    page.workers().forEach(worker -> paths.putAll(worker.resources()));
+    var files = content.site().assets();
+    paths.replaceAll((_, path) -> Objects.requireNonNull(files.get(path)).url());
     return paths;
   }
 

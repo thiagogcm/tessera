@@ -35,7 +35,7 @@ Project builds execute application code and default to Maven. Choose the root co
 - Compare declarations with `tessera styles /navigation/ --property font-weight --overrides`. Inspect computed values with `tessera inspect /navigation/ --selector '[role=tab][aria-selected=true]' --property font-weight --width 390 --width 1440`. Inspection runs page scripts. Browser installation and OS package installation are separate, explicit operations.
 - Preview with `tessera --json serve --port 0`. Read the URL from the first event. A rebuild error keeps the previous successful site available. Stop the server when done.
 - Publish with `tessera build --output target/site`. Both build and guide replace earlier generated output in the chosen directory.
-- Run `tessera --json build --sizes` to list published files by size in `data.sizes.files`. Embedded bytes already count toward HTML. Target a stable ID from `data.sizes.bundles[].resources` in journey `waitRequest` and `failOnce` with `"resource":"search.image"` in place of `path`. Validation lists route IDs. Compare `startedStep` and `completedStep`. A null `encodedBodyBytes` means unavailable.
+- Run `tessera --json build --sizes` to list published files by size in `data.sizes.files`. Embedded bytes already count toward HTML. Target a stable ID from `data.sizes.bundles[].resources` or `data.sizes.workers[].resources` in journey `waitRequest` and `failOnce` with `"resource":"search.image"` or `"resource":"sum:lib/add.wasm"` in place of `path`. Validation lists route IDs. Compare `startedStep` and `completedStep`. A null `encodedBodyBytes` means unavailable.
 
 ## Read the result
 

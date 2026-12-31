@@ -123,8 +123,8 @@ final class Reference {
                 + " positive area after clipping. waitDecoded awaits image decoding. waitAccessible"
                 + " checks the exact computed role and name. checkpoint saves named properties"
                 + " locally. compare reuses the selector and reports equality only. Use resource"
-                + " (for example search.image or search.index) from data.resources or path for a"
-                + " local file. Network events give startedStep, completedStep, publishedBytes and"
+                + " (for example search.image, or sum:lib/add.wasm for a file of the worker sum)"
+                + " from data.resources or path for a local file. Network events give startedStep, completedStep, publishedBytes and"
                 + " encodedBodyBytes. Null means unavailable.",
             JourneyLanguage.PREFERENCES,
             JourneyLanguage.STATES,

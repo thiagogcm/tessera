@@ -325,8 +325,7 @@ public final class BrowserRoot implements AutoCloseable {
                 hostId,
                 committed.styles(),
                 base -> new RootContext(base, this),
-                LiveBehavior::validate,
-                ThemeContrast::check);
+                LiveBehavior::validate);
       } catch (RuntimeException rejected) {
         reject(
             rejected instanceof ViewException

@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// The identities, transitions, diagnostics and
@@ -146,7 +147,7 @@ public final class ViewState implements DiagnosticSink {
 
   /// The DOM id bound to `ref`, or `null` when it is ambiguous or unbound; an unbound ref is
   /// reported as `unbound-reference`, naming `usage`.
-  public @Nullable String boundId(ElementRef ref, String usage, Location location) {
+  public @Nullable String boundId(ElementRef ref, Supplier<String> usage, Location location) {
     var id = references.get(ref);
     if (ambiguousIds.contains(id)) {
       return null;
@@ -155,7 +156,7 @@ public final class ViewState implements DiagnosticSink {
       report(
           location,
           "unbound-reference",
-          usage + " references " + ref + ", which is not bound to any element on this page",
+          usage.get() + " references " + ref + ", which is not bound to any element on this page",
           "Bind this reference with .id(ref) on the intended target.");
     }
     return id;

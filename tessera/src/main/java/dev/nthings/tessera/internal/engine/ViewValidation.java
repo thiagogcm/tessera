@@ -402,7 +402,7 @@ public final class ViewValidation {
 
   static boolean hasAriaName(Tag<?> tag) {
     var attrs = tag.attributes();
-    return tag.unresolvedAttributes().contains("aria-labelledby")
+    return tag.unresolvedLabel()
         || isNonBlank(attrs.get("aria-label"))
         || isNonBlank(attrs.get("aria-labelledby"));
   }

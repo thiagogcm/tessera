@@ -6,7 +6,6 @@ import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.Spelling;
-import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PreparedPage;
 import dev.nthings.tessera.internal.resource.OutputPaths;
@@ -226,7 +225,7 @@ final class SiteValidator {
   private static Location styledElement(PreparedPage page, StyleSheet.Rule rule) {
     return Stream.of(page.bodyNodes(), page.headNodes())
         .flatMap(List::stream)
-        .flatMap(SiteValidator::tags)
+        .flatMap(LinkedNode::tags)
         .filter(tag -> {
           var attributes = tag.attributes();
           return List.of(attributes.getOrDefault("class", "").split(" ")).contains(rule.key())
@@ -235,17 +234,6 @@ final class SiteValidator {
         .findFirst()
         .map(LinkedNode.Tag::location)
         .orElse(Location.ROOT);
-  }
-
-  private static Stream<LinkedNode.Tag<DocumentPayload>> tags(LinkedNode<DocumentPayload> node) {
-    return switch (node) {
-      case LinkedNode.Tag<DocumentPayload> tag ->
-          Stream.concat(Stream.of(tag), tag.children().stream().flatMap(SiteValidator::tags));
-      case LinkedNode.Group<DocumentPayload> group ->
-          group.children().stream().flatMap(SiteValidator::tags);
-      case LinkedNode.Text<DocumentPayload> _, LinkedNode.Special<DocumentPayload> _ ->
-          Stream.empty();
-    };
   }
 
   private static boolean hasRelativePath(URI reference) {

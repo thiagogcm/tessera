@@ -1,5 +1,6 @@
 package dev.nthings.tessera.internal.engine;
 
+import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
@@ -40,6 +41,7 @@ import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// Shared expansion for one page or one live render. It expands portable authoring, establishes
@@ -51,20 +53,14 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   protected final ExpansionContext root;
   protected final StyleSheet styles;
 
-  /// The contrast failures of a theme, over what the components of this backend draw.
-  private final Function<Theme, List<Diagnostic>> themeCheck;
-
   /// The failing themes already reported.
   private final Set<Theme> failingThemes = new HashSet<>();
 
   /// The content of every composition being expanded, by the identity of its place.
-  private final Map<Object, Function<ExpansionContext, ViewNode<M>>> places =
-      new IdentityHashMap<>();
+  private final Map<Object, Placement<C, M>> places = new IdentityHashMap<>();
 
-  protected ViewExpansion(
-      StyleSheet styles, ViewScope scope, Function<Theme, List<Diagnostic>> themeCheck) {
+  protected ViewExpansion(StyleSheet styles, ViewScope scope) {
     this.styles = styles;
-    this.themeCheck = themeCheck;
     this.root =
         new ExpansionContext(
             scope, state, Location.ROOT, null, TagName.Namespace.HTML, null, false);
@@ -81,14 +77,14 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   protected abstract ViewNode<M> extension(
       Placement.Extension<C, M> content, ExpansionContext context);
 
-  /// Checks the metadata of an expanded family host.
-  protected void checkHost(ViewNode.Tag<M> host) {}
+  /// Checks the `node` that `element` expanded to and collects what it contributes to the backend.
+  protected abstract void expanded(ViewNode.Tag<M> node, TagData element, ExpansionContext context);
 
   protected final ViewNode<M> expand(Placement<C, M> content, ExpansionContext context) {
     return switch (content) {
       case Placement.Portable<C, M>(var element) -> expandPortable(element, context);
       case Placement.Host<C, M> host -> host(host, context);
-      case Placement.Composed<C, M>(var composition) -> compose(composition, context, this::expand);
+      case Placement.Composed<C, M>(var composition) -> compose(composition, context);
       case Placement.Fragment<C, M>(var children) ->
           ViewNode.fragment(context.location(), children(children, context, this::expand));
       case Placement.Keyed<C, M>(var key, var child) ->
@@ -112,17 +108,14 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   }
 
   private ViewNode.Tag<M> host(Placement.Host<C, M> host, ExpansionContext context) {
-    var tag =
-        tag(
-            host.host(),
-            child -> children(host.children(), child, this::expand),
-            host.payload(),
-            context);
-    checkHost(tag);
-    return tag;
+    return tag(
+        host.host(),
+        child -> children(host.children(), child, this::expand),
+        host.payload(),
+        context);
   }
 
-  protected final ViewNode<M> expandPortable(Element node, ExpansionContext context) {
+  private ViewNode<M> expandPortable(Element node, ExpansionContext context) {
     return switch (node) {
       case FragmentElement fragment ->
           ViewNode.fragment(
@@ -158,18 +151,13 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     };
   }
 
-  /// Expands the layout of `composition`, lowering the content placed in it with `expand`.
-  private <N> ViewNode<M> compose(
-      Composition<N> composition,
-      ExpansionContext context,
-      BiFunction<N, ExpansionContext, ViewNode<M>> expand) {
-    composition
-        .placed()
-        .forEach((identity, content) -> places.put(identity, at -> expand.apply(content, at)));
+  private ViewNode<M> compose(Composition<Placement<C, M>> composition, ExpansionContext context) {
+    var placed = composition.placed();
+    places.putAll(placed);
     try {
       return expandPortable(composition.layout(), context);
     } finally {
-      composition.placed().keySet().forEach(places::remove);
+      placed.keySet().forEach(places::remove);
     }
   }
 
@@ -184,7 +172,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
               + " that layout.");
       return new ViewNode.Empty<>();
     }
-    return content.apply(context);
+    return expand(content, context);
   }
 
   /// Expands a component of the authoring class `type` with `body`, in the component's own context.
@@ -249,11 +237,9 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
             themesAt(child.location()));
     var hosted = child.withScopedColumns(registered.placesContent());
     var tag = host.apply(registered.placesRoot() ? hosted.withFrame(null) : hosted);
-    var attributes = new LinkedHashMap<>(tag.attributes());
-    attributes.put("data-scope", registered.key());
-    attributes.put("data-scope-id", scopeId);
-    return new ViewNode.Group<>(
-        null, name, child.location(), List.of(tag.withAttributes(attributes)));
+    tag.attributes().put("data-scope", registered.key());
+    tag.attributes().put("data-scope-id", scopeId);
+    return new ViewNode.Group<>(null, name, child.location(), List.of(tag));
   }
 
   /// Expands keyed `content` in an id scope of its own, named after its key and the nearest
@@ -289,14 +275,16 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var hex = HexFormat.of();
     var encoded = new StringBuilder(key.length() * 4);
     for (var index = 0; index < key.length(); index++) {
-      encoded.append(hex.toHexDigits(key.charAt(index)));
+      var unit = key.charAt(index);
+      hex.toHexDigits(encoded, (byte) (unit >>> 8));
+      hex.toHexDigits(encoded, (byte) unit);
     }
     return encoded.toString();
   }
 
   /// Runs an authoring callback; a failure keeps its type and gains the component path as a
   /// suppressed diagnostic from the backend.
-  protected final <T> T callback(ExpansionContext context, String phase, Supplier<T> work) {
+  private <T> T callback(ExpansionContext context, String phase, Supplier<T> work) {
     try {
       // An importer can emit a component (e.g. Markdown headings) whose tags are created later.
       // Bind the position while it builds them, keeping prebuilt children independent.
@@ -332,12 +320,12 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     return result;
   }
 
-  protected final ViewNode.Tag<M> tag(TagElement host, ExpansionContext context) {
+  private ViewNode.Tag<M> tag(TagElement host, ExpansionContext context) {
     return tag(host, _ -> List.of(), null, context);
   }
 
   /// Expands a portable host, then any additional children its backend contributes.
-  protected ViewNode.Tag<M> tag(
+  protected final ViewNode.Tag<M> tag(
       TagElement host,
       Function<ExpansionContext, List<ViewNode<M>>> extra,
       @Nullable M payload,
@@ -407,15 +395,22 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       attrs.put("class", ViewValidation.isNonBlank(existing) ? existing + " " + classes : classes);
     }
 
-    ViewNode.Tag<M> companion = null;
+    // The builder keeps its own maps live, so the node takes copies.
     var tooltip = element.tooltip;
+    Map<String, List<ElementRef>> references =
+        element.idReferences.isEmpty() && tooltip == null
+            ? Map.of()
+            : new LinkedHashMap<>(element.idReferences);
+    ViewNode.Tag<M> companion = null;
     if (tooltip != null) {
       companion = tag(tooltip, context);
       attrs.put("data-tessera-tooltip", Objects.requireNonNull(companion.attributes().get("id")));
+      references.merge(
+          "aria-describedby",
+          List.of(tooltip.ref()),
+          (authored, added) -> Stream.concat(authored.stream(), added.stream()).toList());
     }
 
-    // The builder keeps its own maps live, so the node takes copies.
-    var references = element.idReferences;
     var owner = keyOwner(refs);
     var childContext =
         (owner == null ? context : context.withKeyOwner(owner))
@@ -435,7 +430,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
             location,
             payload,
             attrs,
-            references.isEmpty() ? Map.of() : new LinkedHashMap<>(references),
+            references,
             children,
             live,
             element.initial,
@@ -448,13 +443,14 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     } else if (tagName == HtmlTag.PICTURE) {
       ViewValidation.checkPicture(location, element.children, state);
     }
+    expanded(node, element, context);
     return node;
   }
 
   /// Reports the contrast failures of each theme set at `location`, once per theme.
   private Consumer<Theme> themesAt(Location location) {
     return theme -> {
-      var failures = themeCheck.apply(theme);
+      var failures = ThemeContrast.check(theme);
       if (!failures.isEmpty() && failingThemes.add(theme)) {
         failures.forEach(
             failure -> state.report(location, failure.rule(), failure.message(), failure.fix()));
@@ -492,8 +488,11 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       style.anchorName(anchorIdent(domId));
     }
     if (anchor != null) {
-      var usage = "<" + element.tag.tagName() + "> anchoredTo (anchor must be laid out earlier)";
-      var target = state.boundId(anchor, usage, location);
+      var target =
+          state.boundId(
+              anchor,
+              () -> "<" + element.tag.tagName() + "> anchoredTo (anchor must be laid out earlier)",
+              location);
       if (target != null) {
         style.positionAnchor(anchorIdent(target));
       }

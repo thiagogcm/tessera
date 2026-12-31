@@ -1,13 +1,10 @@
 package dev.nthings.tessera.internal.page;
 
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.StateKey;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.css.ColorScheme;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.diagnostic.Diagnostic;
@@ -18,8 +15,8 @@ import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
-import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
+import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
 import dev.nthings.tessera.internal.document.DocumentPayload;
@@ -81,7 +78,7 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
       @Nullable URI canonicalUrl,
       CompilationSettings settings,
       BundlePublication bundles) {
-    super(new StyleSheet(), ViewScope.ROOT, ThemeContrast::check);
+    super(new StyleSheet(), ViewScope.ROOT);
     this.document = document;
     this.address = address;
     this.canonicalUrl = canonicalUrl;
@@ -132,7 +129,8 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
     for (var placed : headings.values()) {
       var heading = placed.content();
       var domId =
-          state.boundId(heading.target(), "Heading \"" + heading.title() + "\"", placed.placedBy());
+          state.boundId(
+              heading.target(), () -> "Heading \"" + heading.title() + "\"", placed.placedBy());
       if (domId != null) {
         resolved.add(new PageHeading(domId, heading.title(), heading.level()));
       }
@@ -180,9 +178,7 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
           new LinkedNode.Special<>(payload, readable);
       case DocumentTree.Deferred(var child, var priority) ->
           // Expanded first, so deferred elements nested in it are queued before it.
-          defer(
-              expand(child, context.withNamespace(TagName.Namespace.HTML).withFrame(null)),
-              priority);
+          defer(expand(child, context.atDocumentEnd()), priority);
       case DocumentTree.Late(var section) -> {
         var slot = new ViewNode.Slot<DocumentPayload>();
         late.add(() -> slot.fill(expand("Late", section, context)));
@@ -226,13 +222,8 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
   }
 
   @Override
-  protected ViewNode.Tag<DocumentPayload> tag(
-      TagElement host,
-      Function<ExpansionContext, List<ViewNode<DocumentPayload>>> extra,
-      @Nullable DocumentPayload payload,
-      ExpansionContext context) {
-    var node = super.tag(host, extra, payload, context);
-    var element = AuthoringAccess.get().tag(host);
+  protected void expanded(
+      ViewNode.Tag<DocumentPayload> node, TagData element, ExpansionContext context) {
     var heading = element.navigationHeading;
     if (heading != null) {
       headings.putIfAbsent(heading.target(), new Contribution<>(heading, node.location()));
@@ -247,7 +238,6 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
     if (node.companion() != null) {
       contributeScript(bundledScript(BundledBehavior.TOOLTIP), context.location());
     }
-    return node;
   }
 
   /// The script of `behavior`, bundled beside this class under its name.

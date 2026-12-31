@@ -8,7 +8,6 @@ import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Select;
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
@@ -38,8 +37,7 @@ class LiveBindingsTest {
         "",
         new StyleSheet(),
         base -> new RootContext(base, null),
-        LiveBehavior::validate,
-        ThemeContrast::check);
+        LiveBehavior::validate);
   }
 
   /// The rules a render of `content` reports; fails if it renders.
@@ -73,13 +71,13 @@ class LiveBindingsTest {
     var child = Elements.span("Shared").title("Original");
     var host = div(child).title("Before").live(s -> s.opacity(0.5));
     var wrapped = LiveElement.of(host).child(Elements.span("Tail").title("Tail"));
-    assertThat(tags(render(wrapped).roots()).map(t -> t.attributes().get("title")))
+    assertThat(tags(wrapped).map(t -> t.attributes().get("title")))
         .containsExactly("Before", "Original", "Tail");
 
     child.title("Edited");
     host.title("After").live(s -> s.opacity(0.8)).child(Elements.span("Added").title("Added"));
-    var again = tags(render(wrapped).roots()).toList();
-    var fresh = tags(render(LiveElement.of(host)).roots()).toList();
+    var again = tags(wrapped).toList();
+    var fresh = tags(LiveElement.of(host)).toList();
     assertThat(again)
         .extracting(t -> t.attributes().get("title"))
         .containsExactly("Before", "Edited", "Tail");
@@ -98,7 +96,7 @@ class LiveBindingsTest {
             .children(
                 labels.parallelStream()
                     .map(label -> LiveElement.of(Elements.span(label).title(label))));
-    assertThat(tags(render(parent).roots()).skip(1).map(tag -> tag.attributes().get("title")))
+    assertThat(tags(parent).skip(1).map(tag -> tag.attributes().get("title")))
         .containsExactlyElementsOf(labels);
   }
 
@@ -177,23 +175,13 @@ class LiveBindingsTest {
                             inner -> div().children(inner.place(clicked), Elements.p("Open"))))));
 
     var clickable =
-        tags(render(content).roots())
-            .filter(tag -> !LiveBehavior.bindings(tag).events().isEmpty())
-            .toList();
+        tags(content).filter(tag -> !LiveBehavior.bindings(tag).events().isEmpty()).toList();
     assertThat(clickable).hasSize(1);
     assertThat(clickable.getFirst().tag().tagName()).isEqualTo("button");
   }
 
-  private static Stream<LinkedNode.Tag<LiveBehavior>> tags(List<LinkedNode<LiveBehavior>> nodes) {
-    return nodes.stream()
-        .flatMap(node ->
-            switch (node) {
-              case LinkedNode.Tag<LiveBehavior> tag ->
-                  Stream.concat(Stream.of(tag), tags(tag.children()));
-              case LinkedNode.Group<LiveBehavior> group -> tags(group.children());
-              case LinkedNode.Text<LiveBehavior> _, LinkedNode.Special<LiveBehavior> _ ->
-                  Stream.empty();
-            });
+  private static Stream<LinkedNode.Tag<LiveBehavior>> tags(LiveContent content) {
+    return render(content).roots().stream().flatMap(LinkedNode::tags);
   }
 
   @Test

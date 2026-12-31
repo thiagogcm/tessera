@@ -85,17 +85,12 @@ public final class BundlePublication {
         .collect(Collectors.joining());
   }
 
-  /// The hosts of `page` (null for a standalone page) in document order. The browser groups by the
-  /// published pair, so even entries sharing both files observe the same first trigger.
+  /// One page's hosts in document order. The browser groups by the published pair, so even entries
+  /// sharing both files observe the same first trigger.
   public final class Mounts {
     private final Map<String, Entry> mounted = new LinkedHashMap<>();
     private final Map<List<OutputPath>, EnumSet<WasmActivation>> triggers = new LinkedHashMap<>();
     private final Map<OutputPath, Asset> assets = new LinkedHashMap<>();
-    private final @Nullable String page;
-
-    public Mounts(@Nullable String page) {
-      this.page = page;
-    }
 
     public Map<String, String> mount(WasmBundle bundle, WasmActivation activation) {
       var entry = entries.computeIfAbsent(bundle.entry(), _ -> publish(bundle));
@@ -132,7 +127,8 @@ public final class BundlePublication {
           .toList();
     }
 
-    public List<Bundle> manifest() {
+    /// The bundles mounted on the published file `page`, or on a standalone page when it is null.
+    public List<Bundle> manifest(@Nullable String page) {
       return mounted.values().stream()
           .map(entry -> {
             var activation = java.util.Objects.requireNonNull(triggers.get(pair(entry)));

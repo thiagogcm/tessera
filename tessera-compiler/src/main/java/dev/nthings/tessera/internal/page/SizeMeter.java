@@ -52,7 +52,7 @@ public final class SizeMeter {
     htmlBytes += bytes;
     files.add(new File(page.path, bytes, true));
     embedded.addAll(page.embedded);
-    bundles.addAll(prepared.mounts().manifest());
+    bundles.addAll(prepared.bundles());
   }
 
   public PublicationSizes report(Collection<Asset> assets) {

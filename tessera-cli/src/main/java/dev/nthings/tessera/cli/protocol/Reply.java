@@ -3,6 +3,7 @@ package dev.nthings.tessera.cli.protocol;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /// A single rendering boundary for commands and parser failures.
@@ -24,10 +25,10 @@ public record Reply(
   }
 
   public Reply withImages(List<Image> decisions) {
-    var lines = new StringBuilder();
-    for (var image : decisions) {
-      lines.append("Web Image %s %s %s\n".formatted(image.entry, image.action, image.reason));
-    }
+    var lines =
+        decisions.stream()
+            .map(i -> "Web Image " + String.join(" ", i.entry, i.action, i.reason) + "\n")
+            .collect(Collectors.joining());
     return new Reply(exit, lines + text, data, error, next, diagnostics, decisions);
   }
 

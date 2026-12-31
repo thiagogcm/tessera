@@ -293,7 +293,9 @@ final class MarkdownConverter {
     var image =
         Image.of(source, plainText(node, this::smart))
             .element(img -> img.ifPresent(node.getTitle(), TagElement::title));
-    if (size.get("width") instanceof String width && size.get("height") instanceof String height) {
+    var width = size.get("width");
+    var height = size.get("height");
+    if (width != null && height != null) {
       return image.dimensions(Integer.parseInt(width), Integer.parseInt(height));
     }
     return image.unknownDimensions().element(img -> size.forEach(img::attr));

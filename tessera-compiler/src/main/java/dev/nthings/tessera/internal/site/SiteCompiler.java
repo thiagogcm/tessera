@@ -209,7 +209,7 @@ public final class SiteCompiler {
             headers,
             site.headers(),
             site.redirects(),
-            pages.stream().flatMap(page -> page.prepared().mounts().manifest().stream()).toList(),
+            pages.stream().flatMap(page -> page.prepared().bundles().stream()).toList(),
             diagnostics);
     return new SiteCompilation(
         compiled,

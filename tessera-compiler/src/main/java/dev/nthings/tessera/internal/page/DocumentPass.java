@@ -83,7 +83,7 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
     this.address = address;
     this.canonicalUrl = canonicalUrl;
     this.settings = settings;
-    mounts = bundles.new Mounts(address == null ? null : address.outputPath().value());
+    mounts = bundles.new Mounts();
   }
 
   private record Deferred(int priority, ViewNode<DocumentPayload> node) {}
@@ -174,11 +174,10 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
   protected ViewNode<DocumentPayload> extension(
       Placement.Extension<DocumentContext, DocumentPayload> content, ExpansionContext context) {
     return switch ((DocumentTree.Special) content) {
-      case DocumentTree.Leaf(var payload, var readable) ->
-          new LinkedNode.Special<>(payload, readable);
-      case DocumentTree.Deferred(var child, var priority) ->
+      case DocumentTree.Leaf leaf -> new LinkedNode.Special<>(leaf.payload(), leaf.readable());
+      case DocumentTree.Deferred deferred ->
           // Expanded first, so deferred elements nested in it are queued before it.
-          defer(expand(child, context.atDocumentEnd()), priority);
+          defer(expand(deferred.child(), context.atDocumentEnd()), deferred.priority());
       case DocumentTree.Late(var section) -> {
         var slot = new ViewNode.Slot<DocumentPayload>();
         late.add(() -> slot.fill(expand("Late", section, context)));

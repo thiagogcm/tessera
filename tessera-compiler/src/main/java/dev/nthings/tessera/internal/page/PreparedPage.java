@@ -11,6 +11,7 @@ import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.page.PublicationSizes.Bundle;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 /// - `headings`: navigation headings, in registration order
 /// - `scripts`: page scripts, in contribution order
 /// - `workers`: dedicated module entries declared on this page
-/// - `mounts`: the published bundles of the page's Wasm mounts, in document order
+/// - `mounts`: the page's Wasm mounts, with the files that their bundles publish
 public record PreparedPage(
     PageDocument document,
     @Nullable PageAddress address,
@@ -46,6 +47,11 @@ public record PreparedPage(
     List<ScriptModule> workers,
     BundlePublication.Mounts mounts,
     List<Diagnostic> warnings) {
+
+  /// The published bundles of this page and when each one starts.
+  public List<Bundle> bundles() {
+    return mounts.manifest(address == null ? null : address.outputPath().value());
+  }
 
   /// `location` of this page's expansion, with the page's route and title.
   public Location locate(Location location) {

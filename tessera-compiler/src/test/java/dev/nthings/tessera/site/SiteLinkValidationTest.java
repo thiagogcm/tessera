@@ -26,11 +26,13 @@ import dev.nthings.tessera.css.Background;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssImage;
+import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.ImageLayer;
 import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
@@ -389,6 +391,19 @@ class SiteLinkValidationTest {
         Compiler.forSite()
             .withDocumentStyles(document -> document.select("body", s -> s.backgroundImage(image)));
     var site = site("/guide", div().backgroundImage(image));
+
+    assertThat(Diagnostics.of(() -> compiler.compile(site)))
+        .extracting(Found::rule, Found::route)
+        .containsExactly(tuple("missing-route-or-asset", null));
+  }
+
+  @Test
+  @DisplayName("images in theme tokens are checked, including the dark side of a pair")
+  void reportsBrokenThemeImages() {
+    var art = new DesignToken.Image("art", CssImage.none());
+    var pair = CssImage.lightDark(CssImage.none(), CssImage.url("/assets/night.png"));
+    var compiler = Compiler.forSite().withTheme(Theme.defaults().with(art, pair));
+    var site = site("/guide", div().backgroundImage(art));
 
     assertThat(Diagnostics.of(() -> compiler.compile(site)))
         .extracting(Found::rule, Found::route)

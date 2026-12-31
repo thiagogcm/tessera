@@ -106,7 +106,8 @@ public final class SiteCompiler {
         reports.put(page.path(), local.report(theme, page.prepared().warnings()));
       }
     }
-    var documentImages = sharedStyles.imageUrls().keySet();
+    var documentImages = new LinkedHashSet<>(sharedStyles.imageUrls().keySet());
+    documentImages.addAll(StyleSheet.imageUrls(theme));
     var behaviors = new LinkedHashSet<PageScript>();
     var workers = new LinkedHashSet<ScriptModule>();
     for (var page : pages) {

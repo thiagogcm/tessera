@@ -280,6 +280,11 @@ public final class StyleSheet {
     return urls;
   }
 
+  /// Compiler-facing: the root-relative image URLs the tokens of `theme` load, for [#render(Theme)].
+  public static List<String> imageUrls(Theme theme) {
+    return CssUrls.rootRelative(CssAccess.get().themeTokens(theme));
+  }
+
   /// Compiler-facing: merges another stylesheet's rules into this one, keeping first-registration
   /// order.
   public void mergeFrom(StyleSheet other) {

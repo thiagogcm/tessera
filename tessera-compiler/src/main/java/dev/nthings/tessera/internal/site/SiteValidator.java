@@ -153,17 +153,21 @@ final class SiteValidator {
     }
   }
 
-  /// Reports each root-relative image URL that the document styles or the styles of a page load and
-  /// nothing answers. A URL reported for the document styles is not repeated for the pages.
+  /// Reports each root-relative image URL that nothing answers. `documentImages` are those of the
+  /// document styles and the theme, which are not repeated for the pages.
   static void validateStyleImages(
       Set<String> documentImages,
       List<SitePage> pages,
       OutputPaths paths,
       List<Diagnostic> diagnostics) {
     for (var url : documentImages) {
-      // Every page shares the document styles, and any address resolves a root-relative URL alike.
+      // Every page shares these, and any address resolves a root-relative URL alike.
       checkStyleImage(
-              url, pages.getFirst().address(), paths, "The document styles", () -> Location.ROOT)
+              url,
+              pages.getFirst().address(),
+              paths,
+              "The theme or the document styles",
+              () -> Location.ROOT)
           .ifPresent(diagnostics::add);
     }
     for (var page : pages) {

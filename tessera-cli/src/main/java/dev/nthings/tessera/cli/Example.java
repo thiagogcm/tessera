@@ -31,7 +31,7 @@ record Example(String example, String words, String guidance) {
               "Comparison",
               "comparison comparisons compare sparse periods period previous baseline delta changes align aligned series chart charts annotate annotations annotation event events anomaly",
               "Use regular(step).previous for adjacent periods. SeriesReference aligns equal"
-                  + " durations. Use current.align(previous) to reach reports from either period"
+                  + " durations. Use current.series().align(previous) to reach reports from either period"
                   + " by keyboard and in the table. TimePlot.annotation clips points and spans."),
           new Example(
               "Filters",

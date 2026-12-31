@@ -506,9 +506,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                     .outlineOffset(CssLength.px(-2)))
         .select(":scope .palette-item-main", s -> s.flex().flexCol().gap(CssLength.rem(0.15)))
         .part(RESULT_TITLE, s -> s.fontSize(Tokens.FONT_SIZE_SM).fontWeight(500))
-        .part(
-            DESCRIPTION,
-            s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
+        .part(DESCRIPTION, s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
         .select(
             // The arrow of a result without a badge.
             RESULT.selector() + ":has(> .palette-item-main:only-child)::after",

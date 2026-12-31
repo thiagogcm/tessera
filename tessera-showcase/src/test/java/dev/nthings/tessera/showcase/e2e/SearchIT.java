@@ -237,7 +237,7 @@ class SearchIT {
         }
         """);
     for (var opening = 1; opening <= 2; opening++) {
-      var dialog = openSearch(session);
+      var dialog = session.openSearch();
       var query = dialog.getByRole(AriaRole.SEARCHBOX);
       for (var text : List.of("f", "fa", "fallback")) {
         query.fill(text);

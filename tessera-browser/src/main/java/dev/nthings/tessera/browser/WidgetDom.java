@@ -66,8 +66,8 @@ final class WidgetDom {
     return Dom.flag(event, "defaultPrevented") || reserved(event);
   }
 
-  /// Whether `event` belongs to an input method composition, or has a modifier that gives it another
-  /// meaning.
+  /// Whether `event` belongs to an input method composition, or has a modifier that gives it
+  /// another meaning.
   @JS.Coerce
   @JS(
       args = {"event"},

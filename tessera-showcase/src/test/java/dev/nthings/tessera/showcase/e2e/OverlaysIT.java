@@ -315,7 +315,8 @@ class OverlaysIT {
   }
 
   @BrowserTest
-  @DisplayName("Escape hides a tooltip even when its trigger handles the key, but not with a modifier")
+  @DisplayName(
+      "Escape hides a tooltip even when its trigger handles the key, but not with a modifier")
   void escapeHidesATooltip(Session session) {
     session.open("/overlays/");
     var trigger = session.button("Hover me");

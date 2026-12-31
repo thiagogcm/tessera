@@ -139,15 +139,15 @@ final class EventsDemo {
                 .on(
                     Events.POINTERDOWN,
                     e -> {
-                      services.capturePointer(plot, e.pointerId());
-                      var point = services.svgPoint(plot, e.clientX(), e.clientY());
+                      services.element(plot).capturePointer(e.pointerId());
+                      var point = services.element(plot).svgPoint(e.clientX(), e.clientY());
                       point.ifPresent(
                           at -> log(root, Math.round(at.x()) + "," + Math.round(at.y())));
                     })
                 .on(
                     Events.POINTERUP,
                     e -> {
-                      services.releasePointer(plot, e.pointerId());
+                      services.element(plot).releasePointer(e.pointerId());
                       log(root, "released");
                     }))
         .child(entries)

@@ -113,7 +113,7 @@ For each parent, the pure `SiblingPlan` decides which previous sibling each cand
 
 `BrowserRoot.services()` returns the `BrowserServices` the root owns, which is disposed after every effect when the root closes. Pending timers (`timeout`, `interval`, `frame`) and requests (`fetchText`, `fetchBytes`) own individual native cancellation handles and `AbortController` instances that release automatically upon cancellation or when the owner is disposed.
 
-Element operations on `BrowserServices` resolve `ElementRef` through the latest committed `ViewSnapshot.references()` map and look up the element inside the root's own host container, preventing cross-root access and never exposing raw JS objects.
+Operations on `BrowserElement`, the handle that `BrowserServices.element` returns, resolve `ElementRef` through the latest committed `ViewSnapshot.references()` map and look up the element inside the root's own host container, preventing cross-root access and never exposing raw JS objects.
 
 Web Image converts strings between JavaScript and Java, but no typed arrays. `fetchBytes` therefore passes a body as a string with one character for each byte, which Java encodes as ISO 8859-1.
 

@@ -40,14 +40,14 @@ final class WidthDemo implements LiveComponent {
         LiveElement.of(Elements.input(InputType.RANGE).ariaLabel("Bar width").initialValue("50"))
             .onValueChange(value -> {
               var sample = Integer.parseInt(value);
-              frame.submit(() -> services.previewNumber(bar, WIDTH, sample));
+              frame.submit(() -> services.element(bar).previewNumber(WIDTH, sample));
             })
             .on(
                 Events.CHANGE,
                 event -> {
                   frame.cancel();
                   width = Integer.parseInt(event.control().value());
-                  services.afterRender(() -> services.clearPreview(bar, WIDTH));
+                  services.afterRender(() -> services.element(bar).clearPreview(WIDTH));
                 });
     return LiveElement.of(Elements.section().maxInlineSize(px(300)).child(Elements.h2("Bar width")))
         .child(slider)

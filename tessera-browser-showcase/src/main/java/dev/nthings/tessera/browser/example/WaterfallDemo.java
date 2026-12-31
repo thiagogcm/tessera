@@ -46,7 +46,7 @@ final class WaterfallDemo {
   private void restore(BrowserServices services) {
     selection.select(
         checkout.trace.rows().stream()
-            .filter(row -> services.fragmentTarget(row.value().detail()))
+            .filter(row -> services.element(row.value().detail()).fragmentTarget())
             .findFirst()
             .map(row -> row.key())
             .orElse("request"));

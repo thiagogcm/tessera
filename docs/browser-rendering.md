@@ -41,7 +41,7 @@ keeps all seven task details and their links available without starting Java.
 On the interactive page, follow a task in the graph and another in the timing list.
 Back restores the preceding selection and returns focus to the link that opened the next task.
 
-Use `services.restoreFragmentFocus(region)` in a keyed effect on a stable container of
+Use `services.element(region).restoreFragmentFocus()` in a keyed effect on a stable container of
 ordinary fragment links. On browsers with the Navigation API the effect remembers the
 origin per history entry. Native fragment scrolling, URLs, Back and Forward stay under
 browser control. The effect leaves focus alone if the link was removed or its destination
@@ -60,7 +60,7 @@ Start with `tessera api waterfall` for a portable build-task example. In the
 [checkout example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/Checkout.java),
 `Interval.key()` identifies a row across sorts while a scoped `ElementRef` links to its details.
 [WaterfallDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WaterfallDemo.java)
-reads `fragmentTarget(ref)` after the first commit and on native fragment changes, including Back.
+reads `services.element(ref).fragmentTarget()` after the first commit and on native fragment changes, including Back.
 [TimeBrush](../tessera-browser/src/main/java/dev/nthings/tessera/browser/visualization/TimeBrush.java)
 keeps pointer movement out of the render loop. It maps the release through the full request
 window. Only the detail rows use the zoomed window. The two native sliders reach the same
@@ -179,7 +179,7 @@ a render even if the change throws. After the root closes the action does nothin
 | User edit of a control with `bindValue`, `bindChecked` or `bindSelectedValues` | Automatically. Accept the edit in the bound state or the render restores the old value. |
 | `services.timeout` or `interval` | After the callback. |
 | `services.frame` | After the batch of frame callbacks, before that frame paints. |
-| `services.pollVisible` | Only when the poll returns `true`. |
+| `services.element(ref).pollVisible` | Only when the poll returns `true`. |
 | `submit` on a `services.previewFrame()` slot | No render. Keep one slot per gesture. Only its latest pending task runs in a frame. |
 | `services.afterRender` | Scheduling requests a render. The callback runs after the DOM commit and requests no further render. |
 
@@ -204,18 +204,18 @@ The queued task uses the sample, never the event.
 // Keep frame = services.previewFrame() across renders.
 slider.onValueChange(value -> {
   var sample = Integer.parseInt(value);
-  frame.submit(() -> services.previewNumber(bar, WIDTH, sample));
+  frame.submit(() -> services.element(bar).previewNumber(WIDTH, sample));
 }).on(Events.CHANGE, event -> {
   frame.cancel();
   width = Integer.parseInt(event.control().value());
-  services.afterRender(() -> services.clearPreview(bar, WIDTH));
+  services.afterRender(() -> services.element(bar).clearPreview(WIDTH));
 });
 ```
 
 The bar reads `CssNumber.property(WIDTH)` with a stylesheet default of `CssNumber.of(width)`.
 Clearing the preview after the commit reveals the new default. For a custom drag, cancel the
 slot and clear its override on cancellation too. If a render can replace the target, use
-`services.hold(bar)` at the start. Its optional held element keeps `previewNumber`,
+`services.element(bar).hold()` at the start. Its optional held element keeps `previewNumber`,
 `clearPreview` and `releasePointer` on the original node.
 
 ## Mount details
@@ -259,13 +259,13 @@ LiveElement.of(Elements.div())
 - A `ONCE` listener remains spent across subsequent renders until a render omits it and a later render attaches it again.
 
 For horizontal brushing, give the host `touchAction(TouchAction.PAN_Y_PINCH_ZOOM)`. Call
-`services.capturePointer(plot, event.pointerId())` during pointer down and use
-`services.svgPoint(plot, event.clientX(), event.clientY())` on each sample. Skip samples without
+`services.element(plot).capturePointer(event.pointerId())` during pointer down and use
+`services.element(plot).svgPoint(event.clientX(), event.clientY())` on each sample. Skip samples without
 an invertible matrix. Match the pointer ID before committing on release. Discard incomplete gestures
 on cancellation or lost capture. Use `releasePointer` for an early exit such as Escape.
 
-Use `services.bounds(plot)` to position a separate HTML inspector in viewport coordinates.
-Register `services.observeSize(plot, this::resize)` in an effect with the same lifetime as the
+Use `services.element(plot).bounds()` to position a separate HTML inspector in viewport coordinates.
+Register `services.element(plot).observeSize(this::resize)` in an effect with the same lifetime as the
 observed node. Recompute placement on scroll and zoom too.
 
 ## Bind form values
@@ -519,7 +519,7 @@ final class ReviewCard {
   }
 
   private void checkMove(BrowserRoot root) {
-    if (moving && !root.services().transitioning(card, Animatable.TRANSLATE)) {
+    if (moving && !root.services().element(card).transitioning(Animatable.TRANSLATE)) {
       moving = false;
       root.invalidate();
     }
@@ -539,7 +539,7 @@ also shows a reversible transition with plain opacity feedback.
 
 ## Use browser host services
 
-Access browser APIs through `root.services()`, or the `BrowserServices` of an effect, without handling raw JavaScript objects. Element operations resolve an `ElementRef` against the root's committed DOM:
+Access browser APIs through `root.services()`, or the `BrowserServices` of an effect, without handling raw JavaScript objects. `services.element(ref)` gives the operations on one element, and resolves the `ElementRef` against the root's committed DOM each time you call one:
 
 ```java
 final class Discard {
@@ -555,8 +555,8 @@ final class Discard {
                 Elements.input(InputType.TEXT).id(draft).ariaLabel("Draft"),
                 Modal.of("Discard changes?").bindDialog(confirm)))
         .children(
-            LiveElement.of(Button.of("Discard")).onClick(() -> services.showModal(confirm)),
-            LiveElement.of(Button.of("Select draft")).onClick(() -> services.selectAll(draft)),
+            LiveElement.of(Button.of("Discard")).onClick(() -> services.element(confirm).showModal()),
+            LiveElement.of(Button.of("Select draft")).onClick(() -> services.element(draft).selectAll()),
             LiveElement.of(Button.of("Autosave"))
                 .onClick(
                     () ->
@@ -579,12 +579,18 @@ final class Discard {
 - See [Schedule updates](#schedule-updates) to choose a timer, frame, poll or post-commit callback.
 - **Threads**: `thread(task)` runs a task that [waits](#wait-in-a-thread).
 - **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed. `fetchBytes(url, onResult)` does the same for a file that is not text, and its `Ok` holds a `byte[]`. Let the server compress the response with `Content-Encoding`, which the browser undoes: `CRC32` works in an image, but `GZIPInputStream` and the other classes that use `Inflater` or `Deflater` do not.
+- **Clipboard**: Call `copyText(text, copied, failed)` from a user event handler. The write starts immediately. While the owner is active, one callback runs asynchronously and requests a render, even if clipboard access failed before the write began. Removing the effect or closing the root drops pending callbacks.
+- **Cleanup**: `onDispose` registers a cleanup for when the owner is disposed.
+
+The `BrowserElement` that `services.element(ref)` returns covers:
+
 - **Focus and selection**: `focus`, `focused`, `selection`, `select`, and `selectAll`.
 - **Scrolling**: `scrollIntoView` scrolls just far enough to show an element, and respects its scroll margin.
-- **Clipboard** — Call `copyText(text, copied, failed)` from a user event handler. The write starts immediately. While the owner is active, one callback runs asynchronously and requests a render, even if clipboard access failed before the write began. Removing the effect or closing the root drops pending callbacks.
-- **Dialogs and popovers**: `showModal`, `show`, `close`, `open`, `showPopover`, `hidePopover`, and `togglePopover`. Closing a dialog returns focus to the element that had it.
-- **Cleanup**: `onDispose` registers a cleanup for when the owner is disposed.
-- **Media**: `play`, `pause`, `seek`, `muted`, and `media`.
+- **Dialogs and popovers**: `showModal`, `show`, `close`, `isOpen`, `showPopover`, `hidePopover`, and `togglePopover`. Closing a dialog returns focus to the element that had it.
+- **Playback**: `play`, `pause`, `seek`, `muted`, and `media`.
+- **Fragments**: `fragmentTarget`, `goToFragment`, and `restoreFragmentFocus`.
+- **Visibility**: `pollVisible` runs only while the element is on screen.
+- **Geometry and gestures**: `bounds`, `observeSize`, `svgPoint`, `capturePointer`, and [`previewNumber`, `clearPreview` and `hold`](#try-a-pointer-preview).
 
 References resolve against the latest committed tree. Synchronous event handlers may use refs created during that render; asynchronous work (timers, requests, effects, `afterRender`) must use a ref stored in application state and passed to the component on every render (such as `Modal.bindDialog(ref)`, `Drawer.bindDialog(ref)`, or `Dropdown.bindPanel(ref)`).
 

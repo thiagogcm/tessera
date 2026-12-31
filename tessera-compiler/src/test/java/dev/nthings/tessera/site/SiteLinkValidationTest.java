@@ -1,8 +1,10 @@
 package dev.nthings.tessera.site;
 
 import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.el;
+import static dev.nthings.tessera.core.Elements.form;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
@@ -219,7 +221,19 @@ class SiteLinkValidationTest {
             "/guide",
             img("/assets/logo.svg", "Logo").dimensions(1, 1),
             "missing-route-or-asset",
-            "img"));
+            "img"),
+        argumentSet(
+            "a form sent to an undeclared endpoint",
+            "/",
+            form().attr("action", "/api/search").child(button("Search")),
+            "missing-route-or-asset",
+            "form"),
+        argumentSet(
+            "a button that sends its form elsewhere",
+            "/",
+            form().child(button("Save draft").attr("formaction", "/drafts")),
+            "missing-route-or-asset",
+            "button"));
   }
 
   @ParameterizedTest
@@ -231,6 +245,19 @@ class SiteLinkValidationTest {
     assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))
         .extracting(Found::rule, Found::route, Found::tag)
         .containsExactly(tuple(rule, source, tag));
+  }
+
+  @Test
+  @DisplayName("a form can go to a page, a declared endpoint or another origin")
+  void acceptsFormTargets() {
+    var forms =
+        div(
+            form().attr("action", "/guide").child(button("Search")),
+            form().attr("action", "/api/search?scope=docs").child(button("Search")),
+            form().attr("action", "https://forms.example.org/send").child(button("Send")));
+    var site = site("/", forms).withDynamicRoutes("/api/search");
+
+    assertThatNoException().isThrownBy(() -> Compiler.forSite().compile(site));
   }
 
   @Test

@@ -34,7 +34,8 @@ public final class ViewValidation {
           .collect(Collectors.toUnmodifiableMap(BuiltinCommand::wireValue, Function.identity()));
 
   /// The attributes whose URL must parse and, in a document, name a published target.
-  private static final Set<String> LINK_ATTRIBUTES = Set.of("href", "src", "poster");
+  private static final Set<String> LINK_ATTRIBUTES =
+      Set.of("href", "src", "poster", "action", "formaction");
 
   /// Elements that take no grid cell: those never rendered, and a dialog, which leaves the flow.
   private static final Set<HtmlTag> CELLLESS_TAGS =

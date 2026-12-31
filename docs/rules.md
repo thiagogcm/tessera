@@ -64,7 +64,7 @@ Remove executable URLs and use a trusted resource URL or a live event handler.
 
 ## invalid-url
 
-A URL in `href`, `src`, `poster`, `srcset` or `imagesrcset`, or on a site a root-relative one in `CssImage.url`, cannot be parsed
+A URL in `href`, `src`, `poster`, `action`, `formaction`, `srcset` or `imagesrcset`, or on a site a root-relative one in `CssImage.url`, cannot be parsed
 
 Check the URL syntax and percent-encode literal spaces and percent signs.
 
@@ -292,7 +292,7 @@ Start internal paths with `/` so they work at any depth.
 
 ## missing-route-or-asset
 
-An internal link or root-relative style image has no registered destination
+An internal link, form target or root-relative style image has no registered destination
 
 Check the resolved path against registered routes, assets and dynamic endpoints. Write it from the site root, without the path of the base URL.
 

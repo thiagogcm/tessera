@@ -1,7 +1,7 @@
 package dev.nthings.tessera.cli;
 
 import com.google.gson.Gson;
-import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;

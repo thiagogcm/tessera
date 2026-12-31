@@ -1,8 +1,8 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.browser;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.protocol.Packaged;
 import org.jspecify.annotations.Nullable;
 
 /// The initial focus has no key. A null focus means no page control held focus at this step.

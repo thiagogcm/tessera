@@ -1,7 +1,8 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.publication;
 
-import dev.nthings.tessera.cli.reply.Packaged;
-import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Reply;
+import dev.nthings.tessera.cli.protocol.Request;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;

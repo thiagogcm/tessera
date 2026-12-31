@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.publication;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

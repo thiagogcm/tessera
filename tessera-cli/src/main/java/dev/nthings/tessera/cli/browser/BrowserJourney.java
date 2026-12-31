@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.browser;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
@@ -8,11 +8,15 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.ForcedColors;
 import com.microsoft.playwright.options.ReducedMotion;
-import dev.nthings.tessera.cli.reply.Packaged;
-import dev.nthings.tessera.cli.reply.Reply;
-import dev.nthings.tessera.cli.worker.JourneyPlan.Action;
-import dev.nthings.tessera.cli.worker.JourneyPlan.Preferences;
-import dev.nthings.tessera.cli.worker.JourneyPlan.Step;
+import dev.nthings.tessera.cli.browser.JourneyPlan.Action;
+import dev.nthings.tessera.cli.browser.JourneyPlan.Preferences;
+import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
+import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Reply;
+import dev.nthings.tessera.cli.protocol.Request;
+import dev.nthings.tessera.cli.publication.PreviewSnapshot;
+import dev.nthings.tessera.cli.publication.ProjectSources;
+import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.inspect.BrowserSource;
 import dev.nthings.tessera.publish.SitePreviewServer;
@@ -29,7 +33,7 @@ import java.util.Objects;
 
 /// One local publication, one browser context. Keep plan values, page text and URLs out of
 /// evidence.
-final class BrowserJourney {
+public final class BrowserJourney {
   private record Observation(
       int step, String action, Preferences preferences, Object focus, Object measurement) {}
 
@@ -113,7 +117,7 @@ final class BrowserJourney {
         network.observations());
   }
 
-  static Reply run(String target, Request.Journey request) {
+  public static Reply run(String target, Request.Journey request) {
     var root = Path.of("").toAbsolutePath();
     JourneyPlan plan;
     PageAddress address;

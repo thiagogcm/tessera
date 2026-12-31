@@ -1,12 +1,12 @@
 package dev.nthings.tessera.cli;
 
 import com.google.gson.Gson;
-import dev.nthings.tessera.cli.reply.Packaged;
-import dev.nthings.tessera.cli.reply.Reply;
-import dev.nthings.tessera.cli.worker.ProjectInputs;
+import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Reply;
+import dev.nthings.tessera.cli.protocol.Request;
+import dev.nthings.tessera.cli.publication.ProjectInputs;
+import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.cli.worker.ProjectWorker;
-import dev.nthings.tessera.cli.worker.Publications;
-import dev.nthings.tessera.cli.worker.Request;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;

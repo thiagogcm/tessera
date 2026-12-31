@@ -1,7 +1,7 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.browser;
 
 import com.microsoft.playwright.Locator;
-import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.inspect.BrowserSource;
 import java.util.List;
 import java.util.Map;

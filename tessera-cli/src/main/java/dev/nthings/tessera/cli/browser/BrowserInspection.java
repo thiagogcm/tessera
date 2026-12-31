@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli.worker;
+package dev.nthings.tessera.cli.browser;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
@@ -6,9 +6,11 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.ReducedMotion;
-import dev.nthings.tessera.cli.reply.Reply;
-import dev.nthings.tessera.cli.worker.Request.Inspection;
-import dev.nthings.tessera.cli.worker.Request.Measure;
+import dev.nthings.tessera.cli.protocol.Reply;
+import dev.nthings.tessera.cli.protocol.Request.Inspection;
+import dev.nthings.tessera.cli.protocol.Request.Measure;
+import dev.nthings.tessera.cli.publication.ProjectSources;
+import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.inspect.BrowserStyleReport;
 import dev.nthings.tessera.inspect.BrowserStyles;
@@ -21,14 +23,15 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /// Only the project worker for an explicit inspection has Playwright on its classpath.
-final class BrowserInspection {
+public final class BrowserInspection {
   private BrowserInspection() {}
 
-  record Input(
+  /// The project and publication that a report names.
+  public record Input(
       String target,
       Publications.@Nullable Snapshot snapshot,
       @Nullable Map<String, String> paths) {
-    static Input project(String target) {
+    public static Input project(String target) {
       return new Input(target, null, null);
     }
   }
@@ -48,7 +51,7 @@ final class BrowserInspection {
       String from,
       List<Viewport> viewports) {}
 
-  static Reply inspect(
+  public static Reply inspect(
       Measure request, String route, CompiledSite site, StyleReport authored, Input projectTarget) {
     var options =
         new Playwright.CreateOptions().setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1"));

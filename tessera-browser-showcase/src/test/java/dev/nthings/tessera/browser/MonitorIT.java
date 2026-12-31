@@ -649,6 +649,7 @@ class MonitorIT {
     var end = session.field("End");
     selectRange(session, 16, 1);
     assertThat(session.text("No reports in this interval")).isVisible();
+    assertThat(session.role(AriaRole.GROUP, "Timeline annotations")).hasCount(0);
     var totals = session.role(AriaRole.GROUP, "Selected interval");
     assertThat(totals).containsText("0 of 2 seconds reported");
     assertThat(totals).not().containsText("requests");

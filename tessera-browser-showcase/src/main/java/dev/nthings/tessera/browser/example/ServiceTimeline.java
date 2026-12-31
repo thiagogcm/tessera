@@ -90,7 +90,7 @@ final class ServiceTimeline {
   TagElement key() {
     var key = row().role(Role.GROUP).ariaLabel("Timeline annotations").fontSize(px(13));
     if (events.isEmpty()) {
-      return key.boolAttr("hidden");
+      return key.hidden();
     }
     for (var event : events) {
       boolean point = event.duration() == 0;

@@ -5,7 +5,6 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.document.components.HeroImage;
 import dev.nthings.tessera.image.ImageVariants;
-import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import java.awt.Color;
@@ -19,8 +18,8 @@ public class Images {
     // For a local file use Asset.file("/images/dawn.jpg", Path.of("dawn.jpg")).
     var sunrise = ImageVariants.of(artwork(), "100vw", 320, 640, 1280);
     var image = sunrise.image("A yellow sun rising above the water").inlineSize(CssLength.pct(100));
-    var home = PageDocument.of("Dawn", HeroImage.of(image));
-    var site = SiteDefinition.of(SiteRoute.of("/", home)).withAssets(sunrise.assets());
+    var home = SiteRoute.of("/", "Dawn", HeroImage.of(image));
+    var site = SiteDefinition.of(home).withAssets(sunrise.assets());
     var result = Compiler.forSite().compile(site);
     assert result.page("/").html().contains("imagesrcset=");
     assert result.assets().containsKey(sunrise.fallback().path().value());

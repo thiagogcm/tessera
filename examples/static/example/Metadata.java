@@ -6,7 +6,6 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SearchMetadata;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
@@ -22,14 +21,13 @@ public class Metadata {
                     .part(SearchPalette.INDEXED_RESULT, link -> link.fontWeight(500)));
     var body =
         Elements.main(h1("Install"), palette.triggerButton()).child(Documents.deferred(palette));
-    var page = PageDocument.of("Install", body);
     var defaults = SearchMetadata.of("Install");
     var search =
         defaults
             .withCategory("Guides")
             .withDescription("Set up Tessera")
             .withKeywords("setup", "quickstart");
-    var route = SiteRoute.of("/install", page).withSearch(search);
+    var route = SiteRoute.of("/install", "Install", body).withSearch(search);
 
     var site = Compiler.forSite().compile(SiteDefinition.of(route));
     assert site.searchIndexJson().contains("quickstart");

@@ -4,34 +4,71 @@ Compile routes and static assets together into a validated, publishable site. Th
 
 ## Define routes
 
-`SiteDefinition` requires at least one `SiteRoute`. Each route pairs a logical path with a `PageDocument`:
+`SiteDefinition` requires at least one `SiteRoute`. Each route has a path, a title and a body:
 
 ```java
 var site =
     SiteDefinition.of(
-        SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.h1("Home")))),
-        SiteRoute.of(
-            "/guide",
-            PageDocument.of("Guide", Elements.main(Elements.h1("Guide")))
-                .withDescription("Publishing guide")));
+            SiteRoute.of("/", "Home", Elements.main(Elements.h1("Home")))
+                .withDocumentTitle("Tessera, a static site compiler"),
+            SiteRoute.of("/guide", "Installation guide", Elements.main(Elements.h1("Guide")))
+                .withDescription("How to set up Tessera")
+                .withLabel("Install")
+                .withGroup("Guides"))
+        .withTitleSuffix(" | Tessera");
 
 var compiled = Compiler.forSite().compile(site);
 SiteWriter.writeToDirectory(compiled, Path.of("target/site"));
 ```
 
-`PageDocument.of(title, body)` defaults to `Locale.ENGLISH`. Page metadata belongs to the document, and each `with...` call returns a new document:
+The title is also the label of the page in navigation and search. Each `with...` call returns a changed copy:
+
+| Call | Changes |
+| --- | --- |
+| `SiteRoute.withDescription(String)` | `<meta name="description">`, the entry in `search-index.json`, and the item in `SiteNavigation.searchPalette` |
+| `SiteRoute.withLabel(String)` | The text of navigation links to the page |
+| `SiteRoute.withGroup(String)` | The navigation group and the search category |
+| `SiteRoute.withDocumentTitle(String)` | The whole `<title>`, without the suffix of the site |
+| `SiteDefinition.withTitleSuffix(String)` | The end of the `<title>` of every other page. Labels stay as they are |
+
+### Share a layout
+
+Set what every page shows around its body with `withLayout`. The layout receives the page and all the pages of the site:
+
+```java
+static Content layout(SiteRoute page, List<SiteRoute> pages) {
+  var menu = nav().ariaLabel("Pages");
+  for (var other : pages) {
+    menu.child(
+        a(other.path(), other.navigation().label())
+            .onlyIf(other == page, link -> link.ariaCurrent(AriaCurrent.PAGE)));
+  }
+  return Elements.fragment(menu, page.document().body());
+}
+
+SiteDefinition.of(routes).withLayout(Docs::layout);
+```
+
+- `SiteRoute.path()` is the path to link to, such as `/guide/`.
+- `page.document().title()` is the title without the suffix, for example for the `<h1>`.
+- To give some pages another frame, return it for their path or group.
+- The compiler lays out pages concurrently, so keep no state between calls.
+
+### Set the language, search engine and search details
+
+Use a `PageDocument` for a page in another language or with settings for search engines:
 
 | Call | Emits |
 | --- | --- |
-| `.withLang(Locale)` | `<html lang>` with the BCP 47 language tag |
-| `.withDescription(String)` | `<meta name="description">`, the route's `search-index.json` entry, and its `SiteNavigation.searchPalette` item |
-| `.withSeo(SeoMetadata)` | Canonical URL, robots directives, and sitemap settings |
+| `PageDocument.withLang(Locale)` | `<html lang>` with the BCP 47 language tag. The default is `Locale.ENGLISH` |
+| `PageDocument.withSeo(SeoMetadata)` | Canonical URL, robots directives, and sitemap settings |
 
-Navigation and site search each default to the document title. Set them independently when several projects share a heading:
+Set navigation and search independently when several projects share a heading:
 
 ```java
 var seo = SeoMetadata.defaults().withLastModified(LocalDate.of(2026, 1, 5));
-var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
+var document = PageDocument.of("Architecture | Tessera", body).withSeo(seo);
+var route = SiteRoute.of("/tessera/architecture", document)
     .withNavigation(NavigationMetadata.of("Architecture").withGroup("tessera"))
     .withSearch(SearchMetadata.of("Architecture (Tessera)").withCategory("Docs")
         .withDescription("How Tessera compiles a site"));
@@ -41,7 +78,9 @@ The pager skips `.withHidden()` routes and stays in the current group. A hidden 
 
 `SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.withLastModified(date)` supplies `<lastmod>`. Add link previews with the [`SocialMeta`](documents.md#add-link-preview-tags) component. These settings leave site search and navigation unchanged.
 
-| Logical route | Public document URL (`documentUri()`) | Generated file     |
+### Know the paths of a page
+
+| Logical route | Link path (`SiteRoute.path()`)        | Generated file     |
 | ------------- | ------------------------------------- | ------------------ |
 | `/`           | `/`                                   | `index.html`       |
 | `/guide`      | `/guide/`                             | `guide/index.html` |
@@ -67,8 +106,8 @@ A GitHub Pages project site shares the origin of its owner and lives under a pat
 ```java
 var site =
     SiteDefinition.of(
-            SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.a("/guide/", "Guide")))),
-            SiteRoute.of("/guide", PageDocument.of("Guide", Elements.main(Elements.h1("Guide")))))
+            SiteRoute.of("/", "Home", Elements.main(Elements.a("/guide/", "Guide"))),
+            SiteRoute.of("/guide", "Guide", Elements.main(Elements.h1("Guide"))))
         .withBaseUrl(URI.create("https://user.github.io/project"));
 ```
 
@@ -292,8 +331,8 @@ The browser sees a normal responsive image. Try `tessera examples check images`.
 var original = Asset.file("/images/coast.jpg", Path.of("art/coast.jpg"));
 var coast = ImageVariants.of(original, "(min-width: 60rem) 45vw, 100vw", 480, 960, 1440);
 var hero = HeroImage.of(coast.image("Lighthouse at dusk"));
-var home = PageDocument.of("The coast", hero);
-var site = SiteDefinition.of(SiteRoute.of("/", home)).withAssets(coast.assets());
+var home = SiteRoute.of("/", "The coast", hero);
+var site = SiteDefinition.of(home).withAssets(coast.assets());
 ```
 
 Call this once while assembling the site. Each `image(alt)` creates a fresh
@@ -473,24 +512,25 @@ Each `withRedirect` adds one permanent redirect. Endpoints and redirects use onl
 
 The compiler builds `search-index.json` automatically from routes and [outlined headings](documents.md#outline-headings-and-build-a-table-of-contents) (`Section` and outlined `Heading` elements), independent of `TableOfContents`.
 
-`SiteNavigation` (in `dev.nthings.tessera.site`) derives navigation components directly from your routes:
+`SiteNavigation` (in `dev.nthings.tessera.site`) derives navigation components from the pages that a [layout](#share-a-layout) receives, or from `site.routes()`:
 
-- `SiteNavigation.searchPalette(site.routes(), "Pages")` groups included routes by search category, using "Pages" as the default.
-- `SiteNavigation.docPager(site.routes(), current)` links adjacent visible routes in the current navigation group, in declaration order.
+- `SiteNavigation.searchPalette(pages, "Pages")` groups included routes by search category, using "Pages" as the default.
+- `SiteNavigation.docPager(pages, page.address())` links adjacent visible routes in the current navigation group, in declaration order.
 
-### Know the current page in a shared layout
+### Know the current page in a component
 
-Inside a `DocumentComponent` or `DocumentScope`, `context.address()` returns the `PageAddress` of the route being compiled, so one layout can serve every route:
+A layout receives the address of the page as `page.address()`. Inside a `DocumentComponent` or `DocumentScope`, `context.address()` returns the same `PageAddress`, so a component can mark its own links:
 
 ```java
-DocumentComponent layout =
+DocumentComponent guides =
     context -> {
       var here = context.address().orElseThrow();
-      var nav =
-          Stream.of("/", "/guide/")
-              .map(href -> here.isCurrent(href) ? a(href, href).ariaCurrent(AriaCurrent.PAGE) : a(href, href))
-              .toList();
-      return Elements.main().children(nav).child(SiteNavigation.docPager(site.routes(), here));
+      return nav(
+              Stream.of("/guide/", "/faq/")
+                  .map(href ->
+                      a(href, href)
+                          .onlyIf(here.isCurrent(href), a -> a.ariaCurrent(AriaCurrent.PAGE))))
+          .ariaLabel("Guides");
     };
 ```
 
@@ -526,7 +566,7 @@ For a narrow bar, use `triggerIcon()`. The trigger label names the icon. It adve
 By default, a palette filters its own links. To search the full site from a static page, give it the generated index URL. Add keywords to routes for synonyms or tags.
 
 ```java
-var guide = SiteRoute.of("/guide", document).withSearch(SearchMetadata.of("Guide").withKeywords("manual", "setup"));
+var guide = SiteRoute.of("/guide", "Guide", body).withSearch(SearchMetadata.of("Guide").withKeywords("manual", "setup"));
 var routes = List.of(home, guide);
 var search = SiteNavigation.searchPalette(routes, "Pages")
     .index("/search-index.json")
@@ -599,7 +639,7 @@ A directive you leave out falls back to `default-src`. The compiler checks only 
 Add a not-found route to replace the host's generic error page:
 
 ```java
-SiteRoute.notFound(PageDocument.of("Not found", layout(h1("Page not found"), a("/").text("Home"))));
+SiteRoute.notFound("Not found", Elements.main(h1("Page not found"), a("/", "Home")));
 ```
 
 It is an ordinary route at `/404.html`, hidden from navigation and search, which Cloudflare Pages, Netlify and GitHub Pages serve with status 404 for a URL that matches nothing. It gets no canonical link or `og:url` unless its document sets a canonical URL, so it stays out of `sitemap.xml`. Because the host serves it at any depth, a relative link on it reports `not-found-relative-link`; start links with `/`. An asset at `/_headers` reports `file-path-collision`.

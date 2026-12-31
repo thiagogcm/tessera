@@ -19,10 +19,9 @@ var markdown = Markdown.of();
 var page = markdown.parse(Path.of("content/guide.md"));
 
 var title = page.frontMatter().value("title").orElseThrow();
-var document =
-    PageDocument.of(title, DocLayout.of(page.body()))
+var route =
+    SiteRoute.of("/guide", title, DocLayout.of(page.body()))
         .withDescription(page.frontMatter().value("description").orElseThrow());
-var route = SiteRoute.of("/guide", document);
 ```
 
 `parse` returns a `MarkdownPage` with the front matter and the body as `Content`. Place the body in `DocLayout`, in `Prose.of(page.body())`, or in any other parent on a static page. `DocLayout` spaces paragraphs, lists, quotes and rules as `Prose` does.

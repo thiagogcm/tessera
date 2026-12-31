@@ -284,7 +284,7 @@ public final class SiteCompiler {
           var canonicalUrl = route.document().seo().canonicalUrl();
           // The host serves the not-found page at any unknown URL, so only its document can
           // give it a canonical URL.
-          if (canonicalUrl == null && !route.path().value().equals(SiteRoute.NOT_FOUND_PATH)) {
+          if (canonicalUrl == null && !route.path().equals(SiteRoute.NOT_FOUND_PATH)) {
             canonicalUrl = address.absoluteUrl().orElse(null);
           }
           try {

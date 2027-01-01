@@ -1,0 +1,13 @@
+{
+  "name": "nthings-dev-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "wrangler": "4.111.0"
+  }
+}

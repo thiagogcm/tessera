@@ -1,0 +1,587 @@
+package dev.nthings.site.lab.adf;
+
+import static dev.nthings.site.lab.BenchFrame.choice;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera;
+import module dev.nthings.tessera.browser;
+import module java.base;
+
+import dev.nthings.adf4j.AdfJson;
+import dev.nthings.adf4j.ast.AdfBlock;
+import dev.nthings.adf4j.ast.AdfDocument;
+import dev.nthings.adf4j.ast.AdfInline;
+import dev.nthings.adf4j.ast.AdfNode;
+import dev.nthings.adf4j.ast.DocContent;
+import dev.nthings.adf4j.markdown.AdfToMarkdown;
+import dev.nthings.adf4j.result.Diagnostic;
+import dev.nthings.adf4j.result.ParseResult;
+import dev.nthings.site.design.Look;
+import dev.nthings.site.lab.BenchFrame;
+import org.jspecify.annotations.Nullable;
+
+/// A document on the bench. Pressing a block shows its node in three forms: the ADF JSON it came
+/// from, the Java that builds it and the Markdown it becomes. The page publishes the bench as plain
+/// markup, and the same class takes over when it runs in the browser.
+public final class AdfBench {
+  /// The launcher that the published page shows where the running bench reports its status.
+  private Content starter = empty();
+
+  /// The view mounted by the browser image.
+  public static final String VIEW = "adf";
+
+  private static final AdfToMarkdown MARKDOWN = AdfToMarkdown.create();
+  private static final String FIRST = "/content/2";
+  private static final String ENDPOINT = "/api/confluence-adf.json?url=";
+  private static final String UNEXPECTED = "The site did not answer as expected. Try again later.";
+
+  private String source;
+  private long revision;
+  private ParseResult parsed;
+  private double reading;
+  private double writing;
+  private String selected = FIRST;
+  private boolean editing;
+  private String address = "";
+  private String notice = "";
+  private static final ElementRef PROBLEMS = ElementRef.scoped("adf-problems");
+  private static final String FORMAT = "nthings.adf.format";
+
+  private record Editor(BrowserServices services, BrowserServices.Latest request) {}
+
+  private final Effect.Resource<Editor> editor = Effect.resource(this::start);
+  private String form = "Markdown";
+
+  AdfBench() {
+    read(Samples.json(Samples.INCIDENT));
+  }
+
+  /// The bench as plain markup, for the page as published. `start`, the control that brings it to
+  /// life, sits where the running bench shows its status.
+  public static Content still(Content start) {
+    var bench = new AdfBench();
+    bench.starter = start;
+    return bench.render();
+  }
+
+  LiveComponent view() {
+    return _ -> fragment(render(), Live.effect("editor", editor));
+  }
+
+  private Editor start(BrowserServices services) {
+    if (services.localStorage().read(FORMAT) instanceof BrowserStorage.Present(var saved)
+        && !form.equals(saved)
+        && List.of("Markdown", "Java", "ADF JSON").contains(saved)) {
+      services.frame(() -> form = saved);
+    }
+    var status = services.element(BenchFrame.STATE);
+    if (status.focused()) status.scrollIntoView();
+    return new Editor(services, services.latest());
+  }
+
+  // --- State --------------------------------------------------------------------------------
+
+  /// Shows the document in `json`, and measures how long adf4j takes to read and to write it.
+  private void read(String json) {
+    source = json;
+    revision++;
+    var start = System.nanoTime();
+    parsed = AdfJson.parse(json);
+    var read = System.nanoTime();
+    var document = parsed.document();
+    if (document != null) {
+      MARKDOWN.convert(document);
+    }
+    reading = (read - start) / 1e6;
+    writing = (System.nanoTime() - read) / 1e6;
+    if (document != null && !selected.isEmpty() && document.nodeAt(selected) == null) {
+      selected = "";
+    }
+  }
+
+  private void select(String pointer) {
+    selected = pointer;
+  }
+
+  /// Moves the selection by `step` in document order, through every node that can be pressed.
+  private void step(int step) {
+    var document = parsed.document();
+    if (document == null) {
+      return;
+    }
+    var pointers = new ArrayList<String>();
+    collect(document, "", pointers);
+    if (pointers.isEmpty()) return;
+    var at = pointers.indexOf(selected);
+    select(pointers.get(Math.clamp((long) at + step, 0, pointers.size() - 1)));
+    var host = editor.get().services();
+    host.afterRender(host.element(AdfSheet.SELECTED)::scrollIntoView);
+  }
+
+  private static void collect(AdfNode parent, String pointer, List<String> pointers) {
+    var content = parent.content();
+    for (var i = 0; i < content.size(); i++) {
+      if (!(content.get(i) instanceof AdfInline)) {
+        var at = pointer + "/content/" + i;
+        pointers.add(at);
+        collect(content.get(i), at, pointers);
+      }
+    }
+  }
+
+  private void cancelOpen() {
+    editor.get().request().cancel();
+    notice = "";
+  }
+
+  private void open() {
+    if (address.isBlank()) {
+      return;
+    }
+    notice = "Loading the page\u2026";
+    editor
+        .get()
+        .request()
+        .replace(load ->
+            load.fetchText(
+                ENDPOINT + URLEncoder.encode(address.strip(), StandardCharsets.UTF_8),
+                result -> {
+                  switch (result) {
+                    case FetchResult.Ok(var body) -> show(body);
+                    case FetchResult.HttpError(_, var body) ->
+                        notice =
+                            Objects.requireNonNullElse(
+                                JsonText.of(body).string("/error"), UNEXPECTED);
+                    case FetchResult.NetworkError _ ->
+                        notice =
+                            "The page could not be reached. Check the connection and try again.";
+                  }
+                }));
+  }
+
+  private void show(String body) {
+    var page = JsonText.of(body);
+    var json = page.string("/adfJson");
+    var title = page.string("/title");
+    if (json == null || title == null) {
+      notice = UNEXPECTED;
+      return;
+    }
+    read(json);
+    select("");
+    editing = false;
+    notice = "Showing \u201c" + title + "\u201d.";
+  }
+
+  // --- Markup -------------------------------------------------------------------------------
+
+  private Content render() {
+    var state = Live.when(() -> starter, _ -> BenchFrame.status(status()));
+    var document = parsed.document();
+    var bar =
+        div(
+                div(
+                        choice("Document").ariaPressed(!editing).onClick(() -> editing = false),
+                        choice("ADF JSON").ariaPressed(editing).onClick(() -> editing = true))
+                    .attr("class", "modes"),
+                state)
+            .attr("class", "bar");
+    var wired = document != null && !editing && !selected.isEmpty();
+    var content =
+        div(
+                section(sheet(document)).attr("class", "sheet").ariaLabel("Document"),
+                wired ? wire() : empty(),
+                section(forms(document)).attr("class", "forms").ariaLabel("Selected node"))
+            .attr("class", "surface");
+    return Live.when(
+        () -> new Bench(div(bar, content).attr("class", "still")),
+        _ -> new Bench(div(bar, content, opener()).attr("class", "live")));
+  }
+
+  /// The wire from the selected block to its forms. It climbs or falls, whichever has room. Another
+  /// selection has its own wire, which lights up as it appears.
+  private Content wire() {
+    return fragment()
+        .children(
+            Stream.of("lead climbing", "lead falling", "pad from", "pad to")
+                .map(part ->
+                    div().attr("class", "wire " + part).ariaHidden(true).key(part + selected)));
+  }
+
+  private Content sheet(@Nullable AdfDocument document) {
+    if (editing) {
+      var editor =
+          textarea()
+              .ariaLabel("ADF JSON")
+              .attr("spellcheck", "false")
+              .ariaInvalid(document == null)
+              .onlyIf(document == null, field -> field.ariaErrorMessage(PROBLEMS))
+              .bindValue(
+                  source,
+                  json -> {
+                    cancelOpen();
+                    read(json);
+                  });
+      return fragment(editor, problems());
+    }
+    return document == null ? problems() : new AdfSheet(selected, this::select).sheet(document);
+  }
+
+  private Content problems() {
+    var list = ul().id(PROBLEMS).attr("class", "problems").ariaLive(AriaLive.POLITE);
+    for (var found : parsed.diagnostics()) {
+      if (found.severity() != Diagnostic.Severity.INFO) {
+        list.child(li(found.message() + (found.path().isEmpty() ? "" : " At " + found.path())));
+      }
+    }
+    return list;
+  }
+
+  private Content forms(@Nullable AdfDocument document) {
+    if (document == null) {
+      return p("This is not an ADF document yet. The problems are listed below the JSON.");
+    }
+    var found = selected.isEmpty() ? document : document.nodeAt(selected);
+    var node = found == null ? document : found;
+    return fragment(
+        div(
+                path(document),
+                div(
+                        choice("Previous").onClick(() -> step(-1)),
+                        choice("Next").onClick(() -> step(1)))
+                    .attr("class", "steps"))
+            .attr("class", "node"),
+        div(tab("Markdown"), tab("Java"), tab("ADF JSON")).attr("class", "tabs"),
+        form("Markdown", "markdown", markdown(node)),
+        form("Java", "java", JavaText.of(node)),
+        form("ADF JSON", "json", json(node)));
+  }
+
+  private Content tab(String title) {
+    return choice(title)
+        .ariaPressed(form.equals(title))
+        .onClick(() -> {
+          form = title;
+          editor.get().services().localStorage().write(FORMAT, title);
+        });
+  }
+
+  private Content form(String title, String language, String code) {
+    var block =
+        CodeBlock.of(code)
+            .language(language)
+            .plain()
+            .scopeId(language)
+            .scopeStyles(BenchFrame.compactCode())
+            .scopeStyles(scope ->
+                scope.part(CodeBlock.PRE, s -> s.maxBlockSize(rem(18)).overflowY(Overflow.AUTO)));
+    return div(
+            div(
+                    h3(title),
+                    CopyButton.of(code)
+                        .unstyled()
+                        .label("Copy " + title)
+                        .content(text("Copy"))
+                        // Dispose pending feedback when the document, selection or visible format
+                        // changes.
+                        .key(revision + ":" + selected + ":" + form))
+                .attr("class", "head"),
+            language.equals("markdown") ? block.wrapped() : block)
+        .attr("class", form.equals(title) ? "form open" : "form");
+  }
+
+  /// The nodes from the document down to the selected one, each of which can be selected.
+  private TagElement path(AdfDocument document) {
+    var steps = new ArrayList<Content>();
+    steps.add(step("doc", ""));
+    // A pointer is a run of `/content/<index>`.
+    var parts = selected.split("(?=/content/)");
+    var pointer = "";
+    for (var part : parts) {
+      if (!part.isEmpty()) {
+        pointer += part;
+        var node = document.nodeAt(pointer);
+        if (node != null) {
+          steps.add(step(node.type(), pointer));
+        }
+      }
+    }
+    return ol().ariaLabel("Path to the selected node").children(steps);
+  }
+
+  private TagElement step(String type, String pointer) {
+    var control = choice(type);
+    if (pointer.equals(selected)) {
+      control.ariaCurrent(AriaCurrent.TRUE);
+    }
+    return li(control.onClick(() -> select(pointer)));
+  }
+
+  private Content opener() {
+    return div(
+            div(
+                label("Public Confluence page").attr("for", "bench-address"),
+                input(InputType.URL)
+                    .id(ElementRef.page("bench-address"))
+                    .attr("placeholder", "https://example.atlassian.net/wiki/spaces/\u2026")
+                    .bindValue(
+                        address,
+                        value -> {
+                          cancelOpen();
+                          address = value;
+                        }),
+                choice("Open").onClick(this::open)),
+            p(notice).attr("class", "notice").ariaLive(AriaLive.POLITE))
+        .attr("class", "opener");
+  }
+
+  // --- Forms of a node ----------------------------------------------------------------------
+
+  private static String json(AdfNode node) {
+    if (node instanceof AdfDocument document) {
+      return JsonText.format(AdfJson.write(document));
+    }
+    if (!(node instanceof AdfBlock block)) {
+      return node.type();
+    }
+    var whole = AdfJson.write(new AdfDocument(1, List.of(block)));
+    var own = JsonText.of(whole).source("/content/0");
+    return own == null ? whole : JsonText.format(own);
+  }
+
+  private static String markdown(AdfNode node) {
+    return switch (node) {
+      case AdfDocument whole -> MARKDOWN.convert(whole).body().strip();
+      case AdfBlock block when node instanceof DocContent ->
+          MARKDOWN.convert(new AdfDocument(1, List.of(block))).body().strip();
+      default -> "Written as part of its parent. Select the node above it.";
+    };
+  }
+
+  private String status() {
+    var document = parsed.document();
+    var nodes = document == null ? 0 : document.walk().count();
+    return nodes + " nodes, read in " + millis(reading) + ", written in " + millis(writing);
+  }
+
+  private static String millis(double value) {
+    return Math.round(value * 100) / 100.0 + " ms";
+  }
+
+  // --- Look ---------------------------------------------------------------------------------
+
+  private record Bench(TagElement content) implements Scope {
+    // The wire, in pixels: half its width, the size of a 45 degree bend, how much further the outer
+    // edge of the bend runs, and how far from the panel the wire rises.
+    private static final double HALF = 1.5;
+    private static final double CUT = 14;
+    private static final double SLANT = 0.62;
+    private static final double GUTTER = 30;
+
+    /// A new selection sends a signal through its wire.
+    private static final Keyframes LIT =
+        Keyframes.named("adf-lit").start(s -> s.bg(Look.SIGNAL)).end(s -> s.bg(Look.TRACE));
+
+    private static final Container FRAME = Container.named("adf-bench", Container.Type.INLINE_SIZE);
+
+    @Override
+    public String scopeName() {
+      return "adf-bench";
+    }
+
+    @Override
+    public String scopeId() {
+      return "bench";
+    }
+
+    @Override
+    public TagElement expand(ViewContext context) {
+      return content;
+    }
+
+    @Override
+    public void configureScope(ScopeStyle scope) {
+      var line = Border.solid(px(2), Look.PACKAGE_EDGE);
+      BenchFrame.style(scope);
+      scope
+          .root(s -> s.container(FRAME))
+          .select(":scope :is(.modes,.steps)", s -> s.flex())
+          .select(":scope .surface", s -> s.relative().flex().flexCol().gap(rem(1.5)))
+          .select(":scope :is(.wire, .tabs)", s -> s.hidden())
+          .select(
+              ":scope .sheet",
+              s ->
+                  s.minInlineSize(zero())
+                      .bg(Look.PACKAGE)
+                      .border(line)
+                      .p(fluid(rem(1), cqi(3), rem(2.25))))
+          .select(
+              ":scope textarea",
+              s ->
+                  s.block()
+                      .inlineSize(pct(100))
+                      .minBlockSize(rem(34))
+                      .fontFamily(Tokens.FONT_MONO)
+                      .fontSize(rem(0.8125))
+                      .fontStretch(80)
+                      .lineHeight(1.6)
+                      .textColor(Tokens.TEXT_PRIMARY)
+                      .bg(CssColor.transparent())
+                      .border(Border.none())
+                      .outline(Border.none())
+                      .whiteSpace(WhiteSpace.PRE)
+                      .resize(Resize.NONE))
+          .select(
+              ":scope .sheet:has(textarea:focus)",
+              s -> s.outline(Border.solid(px(2), Look.SIGNAL_LINE)))
+          .select(
+              ":scope .sheet:has(> textarea" + State.selector(State.USER_INVALID) + ")",
+              s -> s.outline(Border.solid(px(2), Tokens.STATUS_DANGER)))
+          .select(":scope .problems", s -> s.ps(rem(1.25)).textColor(Tokens.STATUS_DANGER_TEXT))
+          .select(":scope .forms", s -> s.minInlineSize(zero()).grid().gap(rem(1.25)))
+          .select(
+              ":scope .node", s -> s.flex().flexWrap().itemsCenter().justifyBetween().gap(rem(0.5)))
+          .select(":scope .node ol", s -> s.listStyleNone().flex().flexWrap())
+          .select(":scope .head", s -> s.flex().itemsCenter().justifyBetween().mb(rem(0.375)))
+          .select(":scope .head [aria-live]", s -> s.fontSize(Tokens.FONT_SIZE_SM))
+          .select(":scope .head h3", s -> s.fontSize(rem(1)))
+          .select(":scope .form", s -> s.minInlineSize(zero()))
+          .select(
+              ":scope .opener",
+              s ->
+                  s.mt(rem(1.5)).pt(rem(1)).borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE)))
+          .select(":scope .opener > div", s -> s.flex().flexWrap().itemsCenter().gap(rem(0.625)))
+          .select(":scope .opener label", s -> s.typography(Look.LABEL))
+          .select(
+              ":scope .opener input",
+              s ->
+                  s.flexGrow(1)
+                      .minInlineSize(rem(12))
+                      .fontSize(rem(1))
+                      .px(rem(0.75))
+                      .py(rem(0.375))
+                      .textColor(Tokens.TEXT_PRIMARY)
+                      .bg(Look.PACKAGE)
+                      .border(Border.hairline(Tokens.TEXT_MUTED)))
+          .select(":scope .notice", s -> s.mt(rem(0.5)).minBlockSize(lh(1)))
+          .on(FRAME.atLeast(rem(58)), Bench::wide)
+          .on(FRAME.below(rem(58)), Bench::narrow);
+    }
+
+    /// One above the other, the forms are a drawer at the end of the window while the document is
+    /// in view, so that pressing a block shows what it changes.
+    private static void narrow(ScopeStyle scope) {
+      scope
+          .select(":scope button", s -> s.minBlockSize(rem(2.75)))
+          .select(
+              ":scope.live .forms",
+              s ->
+                  s.sticky()
+                      .insetBlockEnd(zero())
+                      .zIndex(2)
+                      .maxBlockSize(dvh(45))
+                      .overflowY(Overflow.AUTO)
+                      .py(rem(0.75))
+                      .gap(rem(0.75))
+                      .bg(Tokens.SURFACE_CANVAS)
+                      .borderBlockStart(Border.solid(px(2), Look.RULE)))
+          .select(":scope.live .tabs", s -> s.flex())
+          .select(":scope.live .form:not(.open), :scope.live .head h3", s -> s.hidden())
+          // Share the tab row only when the Copy button and feedback fit alongside the formats.
+          .select(":scope.live .head", s -> s.justifyEnd())
+          .on(
+              FRAME.atLeast(rem(30)),
+              row ->
+                  row.select(":scope.live .form", s -> s.relative())
+                      .select(
+                          ":scope.live .head",
+                          s ->
+                              s.absolute()
+                                  .insetBlockStart(rem(-3.5))
+                                  .insetInlineEnd(zero())
+                                  .mb(zero())))
+          .select(":scope.live .status", s -> s.scrollMarginBlockEnd(dvh(70)))
+          .select(":scope [data-selected]", s -> s.scrollMarginBlockEnd(dvh(48)));
+    }
+
+    /// Side by side, a wire runs from the selected block to its forms.
+    private static void wide(ScopeStyle scope) {
+      // How far below its top the panel takes the wire, at the height of the path buttons.
+      var pin = rem(1.0625);
+      var top = anchor(AdfSheet.FORMS, CssLength.AnchorSide.TOP);
+      var picked = anchor(AdfSheet.PICKED, CssLength.AnchorSide.CENTER);
+      scope
+          .select(
+              ":scope .surface",
+              s ->
+                  s.grid()
+                      .gridColumns(TrackList.of(GridTrack.flexible(), GridTrack.flexible()))
+                      .gap(rem(4))
+                      .itemsStart())
+          .select(
+              ":scope .forms", s -> s.sticky().insetBlockStart(rem(5)).anchorName(AdfSheet.FORMS))
+          .select(":scope .wire", s -> s.block())
+          .select(
+              ":scope .pad",
+              s -> s.absolute().inlineSize(px(8)).blockSize(px(8)).bg(Look.PAD).pointerEventsNone())
+          .select(
+              ":scope .pad.from",
+              s ->
+                  s.insetInlineStart(
+                          anchor(AdfSheet.PICKED, CssLength.AnchorSide.RIGHT).plus(px(6)))
+                      .insetBlockStart(picked.minus(px(3))))
+          .select(
+              ":scope .pad.to",
+              s ->
+                  s.insetInlineEnd(anchor(AdfSheet.FORMS, CssLength.AnchorSide.LEFT))
+                      .insetBlockStart(top.plus(pin).minus(px(2.5))))
+          .select(
+              ":scope .lead",
+              s ->
+                  s.absolute()
+                      .insetInlineStart(
+                          anchor(AdfSheet.PICKED, CssLength.AnchorSide.RIGHT).plus(px(6)))
+                      .insetInlineEnd(anchor(AdfSheet.FORMS, CssLength.AnchorSide.LEFT))
+                      .bg(Look.TRACE)
+                      .pointerEventsNone()
+                      .animation(Animation.of(LIT, CssDuration.ms(900), Easing.easeOut())))
+          .select(
+              ":scope .lead.climbing",
+              s -> s.insetBlockStart(top.plus(pin)).insetBlockEnd(picked).clipPath(trace(true)))
+          .select(
+              ":scope .lead.falling",
+              s -> s.insetBlockStart(picked).insetBlockEnd(top.minus(pin)).clipPath(trace(false)));
+    }
+
+    /// A wire across a box, level at both ends and bent at 45 degrees beside the panel. It climbs
+    /// from the box's bottom left to its top right, or falls from the top left to the bottom right.
+    private static CssShape trace(boolean climbing) {
+      return CssShape.polygon(
+          bend(climbing, true, null, 0.0),
+          bend(climbing, true, -CUT + SLANT, 0.0),
+          bend(climbing, true, HALF, CUT + HALF - SLANT),
+          bend(climbing, false, HALF, CUT + HALF + SLANT),
+          bend(climbing, false, CUT + SLANT, 2 * HALF),
+          new CssShape.Point(pct(100), across(climbing, false, 2 * HALF)),
+          new CssShape.Point(pct(100), across(climbing, false, 0)),
+          bend(climbing, false, CUT - SLANT, 0.0),
+          bend(climbing, false, -HALF, CUT + HALF - SLANT),
+          bend(climbing, true, -HALF, CUT + HALF + SLANT),
+          bend(climbing, true, -CUT - SLANT, 2 * HALF),
+          bend(climbing, true, null, 2 * HALF));
+    }
+
+    /// A corner `x` past the middle of the gutter, or at the box's left without one, and `y` from
+    /// the edge where the wire starts or ends.
+    private static CssShape.Point bend(
+        boolean climbing, boolean starting, @Nullable Double x, double y) {
+      return new CssShape.Point(
+          x == null ? zero() : pct(100).minus(px(GUTTER - x)), across(climbing, starting, y));
+    }
+
+    private static CssLength across(boolean climbing, boolean starting, double y) {
+      return climbing == starting ? pct(100).minus(px(y)) : px(y);
+    }
+  }
+}

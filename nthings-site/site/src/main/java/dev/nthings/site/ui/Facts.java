@@ -1,0 +1,66 @@
+package dev.nthings.site.ui;
+
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
+
+import dev.nthings.site.content.Project;
+import dev.nthings.site.design.Look;
+
+/// The characteristics table on the first page of a project's datasheet.
+public record Facts(List<Fact> facts) implements Scope {
+  public record Fact(String label, Content value) {}
+
+  public static Facts of(Project project) {
+    var facts = new ArrayList<Fact>();
+    if (project.repository() != null) {
+      facts.add(new Fact("Source", link(project.repository())));
+    }
+    if (project.website() != null) {
+      facts.add(new Fact("Website", link(project.website())));
+    }
+    var revision = project.revision();
+    if (revision != null) {
+      facts.add(
+          new Fact(
+              "Documented at",
+              fragment(
+                  a(project.commitUrl(), revision.commit()),
+                  text(", " + Look.DAY.format(revision.date())))));
+    }
+    if (!project.tags().isEmpty()) {
+      facts.add(new Fact("Works with", text(String.join(", ", project.tags()))));
+    }
+    return new Facts(facts);
+  }
+
+  private static TagElement link(URI uri) {
+    return a(uri.toString(), uri.getHost() + uri.getPath());
+  }
+
+  @Override
+  public void configureScope(ScopeStyle scope) {
+    scope
+        .root(s ->
+            s.mt(rem(1.75))
+                .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
+                .fontSize(Tokens.FONT_SIZE_SM))
+        .select(
+            ":scope > div",
+            s ->
+                s.grid()
+                    .gridColumns(TrackList.of(rem(8), GridTrack.flexible()))
+                    .gap(rem(1))
+                    .py(rem(0.4375))
+                    .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
+        .select(":scope dt", s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
+        .select(":scope dd", s -> s.overflowWrapAnywhere());
+  }
+
+  @Override
+  public TagElement expand(ViewContext context) {
+    return dl().children(facts.stream().map(fact -> div(dt(fact.label()), dd(fact.value()))));
+  }
+}

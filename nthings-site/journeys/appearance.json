@@ -1,0 +1,29 @@
+{
+  "width": 390,
+  "height": 844,
+  "density": 1,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 30000,
+  "steps": [
+    {"action": "focus", "selector": ".mast tessera-color-scheme button"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitVisible", "selector": "html[data-color-scheme=light]"},
+    {"action": "preferences", "motion": "no-preference"},
+    {"action": "activate", "selector": ".motion"},
+    {"action": "waitAccessible", "selector": ".motion", "role": "button", "name": "Play aurora"},
+    {"action": "reload"},
+    {"action": "waitVisible", "selector": "html[data-color-scheme=light]"},
+    {"action": "waitAccessible", "selector": ".motion", "role": "button", "name": "Play aurora"},
+    {"action": "measure", "selector": ".motion"},
+    {"action": "preferences", "motion": "reduce"},
+    {"action": "waitAccessible", "selector": ".mast tessera-color-scheme button", "role": "button", "name": "Switch to dark mode"},
+    {"action": "measure", "selector": ".mast tessera-color-scheme button"},
+    {"action": "activate", "selector": ".mast nav a[href$='#labs']"},
+    {"action": "waitState", "selector": "#labs", "state": "focused", "value": "true"},
+    {"action": "waitAccessible", "selector": ".mast nav [aria-current='location']", "role": "link", "name": "Labs"},
+    {"action": "activate", "selector": ".mast nav a:text-is('Home')"},
+    {"action": "waitAccessible", "selector": ".mast nav [aria-current='page']", "role": "link", "name": "Home"}
+  ]
+}

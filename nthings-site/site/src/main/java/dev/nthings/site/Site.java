@@ -1,0 +1,97 @@
+package dev.nthings.site;
+
+import module dev.nthings.tessera.compiler;
+import module java.base;
+
+import dev.nthings.site.content.Library;
+import dev.nthings.site.design.Look;
+import dev.nthings.site.lab.search.Related;
+import dev.nthings.site.lab.search.SearchIndex;
+import dev.nthings.site.ui.Reading;
+import dev.nthings.site.ui.Shell;
+import dev.nthings.site.ui.Symbols;
+import dev.nthings.site.ui.Trial;
+import org.jspecify.annotations.Nullable;
+
+/// Builds nthings.dev.
+public final class Site implements SiteProject {
+  @Override
+  public SiteDefinition definition() {
+    var local = System.getenv("NTHINGS_SOURCES");
+    var images = Path.of("lab/target");
+    if (Boolean.getBoolean("tessera.sources")) images = images.resolve("inspection");
+    try {
+      var library =
+          Library.read(
+              Path.of("site/content"),
+              Path.of("site/target/sources"),
+              local == null ? null : Path.of(local));
+      var labs = new Trial.Labs(lab(images, "adf"), lab(images, "otlp"), lab(images, "lucene"));
+      var site = definition(library, labs);
+      var url = System.getenv("RECONSTRUCTION_URL");
+      return url == null ? site : site.withBaseUrl(URI.create(url));
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
+    }
+  }
+
+  /// A browser image that `./mvnw -pl lab -Pwasm package` leaves in `directory`.
+  private static WasmBundle lab(Path directory, String name) {
+    return GraalWebImage.read(directory.resolve(name + ".twi"));
+  }
+
+  /// Compile a first pass to feed search and related sections with the text of all pages.
+  SiteDefinition definition(Library library, Trial.Labs labs) throws IOException {
+    var entries = Entries.of(library, compiler().compile(pages(library, labs, null)));
+    var related = new HashMap<String, List<Related>>();
+    for (var project : library.projects()) {
+      related.putAll(Related.of(Entries.docs(entries, project)));
+    }
+    // The index stores site-relative links. Only the final publication adds the host path.
+    return pages(library, labs, new Pages.Findings(SearchIndex.write(entries), related))
+        .withBaseUrl(URI.create("https://nthings.dev"));
+  }
+
+  private static SiteDefinition pages(
+      Library library, Trial.Labs labs, Pages.@Nullable Findings findings) throws IOException {
+    var pages = new Pages(library, labs, findings);
+    return SiteDefinition.of(pages.routes())
+        .withLayout(pages::chrome)
+        .withTitleSuffix(" | " + Shell.NAME)
+        .withAssets(library.assets())
+        .withFonts(fonts())
+        .withIcon(resource("favicon.svg"))
+        .withDynamicRoutes("/api/confluence-adf.json");
+  }
+
+  @Override
+  public Compiler compiler() {
+    ScopeBlock base = Look::document;
+    return Compiler.forSite()
+        .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
+        .withTheme(Look.theme())
+        .withDocumentStyles(
+            base.andThen(Shell::document).andThen(Symbols::document).andThen(Reading::document));
+  }
+
+  private static List<FontFace> fonts() throws IOException {
+    var regular = font("archivo");
+    return List.of(
+        FontFace.of(Look.SANS, regular)
+            .withWeight(100, 900)
+            .withStretch(62, 125)
+            .withPreload(regular),
+        FontFace.of(Look.SANS, font("archivo-italic")).withWeight(100, 900).withItalic(),
+        FontFace.of(Look.MONO, font("martian-mono")).withWeight(100, 800).withStretch(75, 112.5));
+  }
+
+  private static Asset resource(String name) throws IOException {
+    try (var file = Site.class.getResourceAsStream(name)) {
+      return Asset.of("/" + name, Objects.requireNonNull(file).readAllBytes());
+    }
+  }
+
+  private static Asset font(String name) throws IOException {
+    return resource("fonts/" + name + ".woff2");
+  }
+}

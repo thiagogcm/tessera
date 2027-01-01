@@ -47,6 +47,29 @@ class PaintTest {
     assertThatIllegalArgumentException().isThrownBy(() -> ImageLayer.of(stack));
     assertThatIllegalArgumentException()
         .isThrownBy(() -> ImageLayer.of(CssImage.lightDark(stack, CssImage.none())));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> ImageLayer.of(CssImage.lightDark(CssImage.none(), stack)));
+  }
+
+  @Test
+  void imagePairsCoverBothSchemesLayerByLayer() {
+    var day = CssImage.solid(WHITE);
+    var night = CssImage.solid(CLEAR);
+    var pair = CssImage.lightDark(day, night);
+    assertThat(pair.toCss())
+        .isEqualTo(
+            "light-dark(linear-gradient(#ffffff, #ffffff),"
+                + " linear-gradient(transparent, transparent))");
+    // Layers that do not depend on the scheme stay plain, and the shorter side ends in `none`.
+    assertThat(CssImage.of(CssImage.none(), pair).toCss()).isEqualTo("none, " + pair.toCss());
+    assertThat(CssImage.lightDark(CssImage.of(day, CssImage.of(day, night)), night).toCss())
+        .isEqualTo(
+            pair.toCss()
+                + ", light-dark("
+                + day.toCss()
+                + ", none), light-dark("
+                + night.toCss()
+                + ", none)");
   }
 
   @Test

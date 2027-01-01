@@ -380,6 +380,10 @@ class SiteLinkValidationTest {
     return Stream.of(
         argumentSet("a background", div().backgroundImage(missing), "div"),
         argumentSet(
+            "the dark side of a background",
+            div().backgroundImage(CssImage.lightDark(CssImage.none(), missing)),
+            "div"),
+        argumentSet(
             "a layer among others",
             section(div().background(Background.over(CssColor.white(), layer.cover(), layer))),
             "div"),

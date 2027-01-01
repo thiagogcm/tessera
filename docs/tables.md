@@ -128,7 +128,7 @@ Content passed to `caption` replaces what readers see. The plain caption keeps n
 
 ## Classify headers and align cells
 
-`TableGrid` distinguishes four header roles so `DataTable` can name each cell. A [flat grid](#scroll-stick-and-stack-on-narrow-viewports) needs only the `scope` of its headers. Other grids, and tables in card mode, also get table-local IDs and accurate HTML `headers` attributes:
+`TableGrid` distinguishes four header roles so `DataTable` can name each cell. A flat grid, with one head row, no merged cells and no section headers or foot, needs only the `scope` of its headers. Other grids, and tables in card mode, also get table-local IDs and accurate HTML `headers` attributes:
 
 | Cell factory | Role and header scope |
 | --- | --- |
@@ -182,13 +182,15 @@ To scroll a long table inside a box of its own, limit the height of its region. 
 table.stickyHead().scopeStyles(s -> s.root(r -> r.overflow(Overflow.AUTO).maxBlockSize(rem(30))));
 ```
 
-Card mode (`stackBelow`) applies only to flat grids and throws `IllegalArgumentException` otherwise. A flat grid has:
+In card mode every row below the head becomes a card, and a section header becomes the heading of the cards after it. Each value carries the labels of its column headers, joined when the head has several rows, as in `2026, Q1: 12`. Card mode needs a grid in which each row can stand alone:
 
-1. Exactly one `head` row containing only column headers.
-2. No merged or spanned cells.
-3. No `foot` group, and `body` groups containing only data cells or row headers.
+1. The `head` holds only column and corner headers, in one or more rows.
+2. The `body` and `foot` groups hold data, row headers and section headers. A cell may span columns.
+3. No cell below the head spans rows. Repeat the cell in each of those rows instead.
 
-In card mode, visible cell labels are hidden from assistive technology because the emitted `headers` attributes already name each cell. Stacking resets numeric alignment and sticky row headers so every card reads cleanly from inline start to end.
+`stackBelow` throws `IllegalArgumentException` for other grids.
+
+Visible cell labels are hidden from assistive technology because the emitted `headers` attributes already name each cell. Stacking resets numeric alignment and sticky row headers so every card reads cleanly from inline start to end.
 
 ## Print a table
 

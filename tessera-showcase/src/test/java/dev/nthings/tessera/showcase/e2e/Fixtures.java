@@ -35,6 +35,7 @@ import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.components.TableGrid;
+import dev.nthings.tessera.components.TableGrid.Merge;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
@@ -208,7 +209,7 @@ final class Fixtures {
   }
 
   /// Two tables wider than the page, one of them with sticky headers and more rows than fit the
-  /// window, and a long code line.
+  /// window, a long code line, and a table with grouped headers that becomes cards.
   private static TagElement tablesPage() {
     return main()
         .child(
@@ -218,7 +219,22 @@ final class Fixtures {
                 CodeBlock.of("var line = \"" + "long ".repeat(60) + "end\";"),
                 DataTable.of("Sixty rows", grid(20, 60))
                     .stickyHead(CssLength.px(40))
-                    .stickyFirstColumn()));
+                    .stickyFirstColumn(),
+                DataTable.of("Sales by quarter", groupedSales()).stackBelow(CssLength.rem(36))));
+  }
+
+  private static TableGrid groupedSales() {
+    return TableGrid.of(
+        TableGrid.head(
+            TableGrid.row(
+                TableGrid.cornerHeader("Region"), TableGrid.columnHeader("2026"), Merge.LEFT),
+            TableGrid.row(Merge.UP, TableGrid.columnHeader("Q1"), TableGrid.columnHeader("Q2"))),
+        TableGrid.body(
+            TableGrid.row(TableGrid.sectionHeader("Americas"), Merge.LEFT, Merge.LEFT),
+            TableGrid.row(TableGrid.rowHeader("East"), TableGrid.data("12"), TableGrid.data("15"))),
+        TableGrid.foot(
+            TableGrid.row(
+                TableGrid.rowHeader("Total"), TableGrid.data("12"), TableGrid.data("15"))));
   }
 
   /// A grid whose cells read `row.column`, with one row header per row.

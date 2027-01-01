@@ -31,15 +31,15 @@ import org.jspecify.annotations.Nullable;
 /// markup with resolved spans, and header references where a header's `scope` is not enough. Create
 /// one with [#of] for merged cells or [TableColumns#table] for typed rows and sortable columns.
 ///
-/// Scrolling is the default narrow layout. [#stackBelow] enables labelled cards for flat grids.
-/// Sticky head groups and the first row-header column are opt-in. All generated ids are local to
-/// the table's [#scopeId(String)]; unnamed instances use `data-table-<n>`.
+/// Scrolling is the default narrow layout. [#stackBelow] enables labelled cards. Sticky head groups
+/// and the first row-header column are opt-in. All generated ids are local to the table's
+/// [#scopeId(String)]; unnamed instances use `data-table-<n>`.
 public final class DataTable extends BuiltinScope<DataTable> {
 
   private static final Container TABLE = Container.unnamed(Container.Type.INLINE_SIZE);
   private static final String CELLS =
       ":scope > table > :is(thead, tbody, tfoot) > tr > :is(th, td)";
-  private static final String BODY_ROWS = ":scope > table > tbody > tr";
+  private static final String CARDS = ":scope > table > :is(tbody, tfoot) > tr";
   private static final String STICKY_CELLS = CELLS + "[data-sticky]";
 
   /// Tables with more columns than this are set in small type on paper.
@@ -162,14 +162,18 @@ public final class DataTable extends BuiltinScope<DataTable> {
     return this;
   }
 
-  /// Makes flat body rows into cards below `width`. Requires one head row of column headers, no
-  /// spans, and only data or row-header cells in body groups. Other grids throw
-  /// IllegalArgumentException. Rich headers supply their card label through
-  /// [TableGrid#columnHeader(String, Content)].
+  /// Makes each row below the head a card when the table is narrower than `width`. Its cells carry
+  /// the labels of their column headers, joined when the head has several rows, as in `2026, Q1`.
+  /// Rich headers supply their label through [TableGrid#columnHeader(String, Content)].
+  ///
+  /// The grid needs a head of column and corner headers, and no such header below it. Throws
+  /// IllegalArgumentException for other grids and for a cell that spans rows below the head, since
+  /// it belongs to several cards.
   public DataTable stackBelow(CssLength width) {
-    if (!grid.isFlat()) {
+    if (!grid.isStackable()) {
       throw new IllegalArgumentException(
-          "Stacked cards require a flat grid with one column-header row");
+          "Stacked cards need a head of column and corner headers, and no cell that spans rows below"
+              + " it. Repeat such a cell in each row");
     }
     stackBelow = width;
     return this;
@@ -280,8 +284,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
           TABLE.below(breakpoint),
           c ->
               c.select(
-                      ":scope > table, :scope > table > caption, :scope > table > tbody, "
-                          + BODY_ROWS,
+                      ":scope > table, :scope > table > :is(caption, tbody, tfoot), " + CARDS,
                       s -> s.block())
                   .select(":scope > table > thead:not([data-sort-controls])", s -> s.hidden())
                   .select(":scope > table > thead[data-sort-controls]", s -> s.block())
@@ -291,11 +294,14 @@ public final class DataTable extends BuiltinScope<DataTable> {
                       ":scope > table > thead[data-sort-controls] > tr > th:not([data-sort])",
                       s -> s.visuallyHidden())
                   .select(
-                      BODY_ROWS,
+                      CARDS,
                       s ->
                           s.m(Tokens.SPACE_3)
                               .border(Border.hairline(Tokens.BORDER_SUBTLE))
                               .rounded(Tokens.RADIUS_LG))
+                  // A section header is the heading of the cards after it.
+                  .select(
+                      CARDS + ":has(> th[scope=rowgroup]:only-child)", s -> s.border(Border.none()))
                   .select(
                       CELLS + ", " + CELLS + "[data-align]",
                       s -> s.block().textAlign(TextAlign.START))
@@ -339,16 +345,6 @@ public final class DataTable extends BuiltinScope<DataTable> {
   private TagElement table(Map<Integer, Element> controls) {
     var captionRef = ElementRef.scoped("caption");
     var references = new IdentityHashMap<Anchor, ElementRef>();
-    var cardLabels =
-        stackBelow == null
-            ? List.<TagElement>of()
-            : grid.firstRow().stream()
-                .map(head ->
-                    Elements.span()
-                        .attr("class", "table-cell-label")
-                        .ariaHidden(true)
-                        .text(head.cell().label() + ": "))
-                .toList();
     var captionEl = Elements.caption();
     var region = Elements.div().tabIndex(0).role(Role.REGION);
     if (captionContent == null) {
@@ -383,7 +379,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
       for (var row : group.rows()) {
         var tr = Elements.tr();
         for (var cell : row.cells()) {
-          tr.child(renderCell(cell, references, cardLabels, controls));
+          tr.child(renderCell(cell, references, controls));
         }
         var key = row.key();
         section.child(key == null ? tr : tr.key(groupNumber + "/" + key));
@@ -394,10 +390,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
   }
 
   private TagElement renderCell(
-      Anchor anchor,
-      Map<Anchor, ElementRef> references,
-      List<TagElement> cardLabels,
-      Map<Integer, Element> controls) {
+      Anchor anchor, Map<Anchor, ElementRef> references, Map<Integer, Element> controls) {
     var cell = anchor.cell();
     // In a flat grid, the scope of each header names the same cells at a fraction of the markup.
     // Cards hide the head row, so their cells still have to name it.
@@ -442,8 +435,12 @@ public final class DataTable extends BuiltinScope<DataTable> {
         tag.idRef("headers", headers);
       }
     }
-    if (!cardLabels.isEmpty() && cell.kind() == Kind.DATA) {
-      tag.child(cardLabels.get(anchor.column()));
+    if (stackBelow != null && cell.kind() == Kind.DATA) {
+      var label = grid.cardLabel(anchor);
+      if (!label.isEmpty()) {
+        tag.child(
+            Elements.span().attr("class", "table-cell-label").ariaHidden(true).text(label + ": "));
+      }
     }
     var key = anchor.row() == 0 ? sortKeys.get(anchor.column()) : null;
     if (key == null) {

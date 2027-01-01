@@ -44,6 +44,21 @@ class DataIT {
   }
 
   @BrowserTest
+  @DisplayName("on a phone, each row below grouped headers becomes a card, the total included")
+  void groupedTableStacksIntoCards(Session session) {
+    session.width(Session.PHONE_WIDTH).open("/fixtures/tables/");
+    var table = session.role(AriaRole.TABLE, "Sales by quarter");
+
+    assertThat(Session.role(table, AriaRole.COLUMNHEADER, "2026")).isHidden();
+    assertThat(table.locator("tfoot").innerText())
+        .containsSubsequence("Total", "2026, Q1:", "12", "2026, Q2:", "15");
+    var width = Session.box(table).width;
+    for (var cell : table.locator("tbody :is(th, td), tfoot :is(th, td)").all()) {
+      assertThat(Session.box(cell).width).as("one cell per line").isGreaterThan(width * 0.8);
+    }
+  }
+
+  @BrowserTest
   @DisplayName("headers line up with the cells they label, in both writing directions")
   void headersFollowCellAlignment(Session session) {
     session.open("/data/");

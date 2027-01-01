@@ -9,6 +9,7 @@ import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.Media;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Tables and code")
@@ -73,6 +74,33 @@ class DataIT {
     assertThat(Session.box(head).y).isEqualTo(40);
     assertThat(Session.box(region.locator("tbody th").nth(30)).x)
         .isEqualTo(Session.box(region).x + 1);
+  }
+
+  @BrowserTest
+  @DisplayName("a shadow marks each edge of a table that hides columns, with reduced motion too")
+  void edgesShowHiddenColumns(Session session) {
+    session.width(Session.PHONE_WIDTH).reducedMotion().open("/fixtures/tables/");
+    var wide = session.role(AriaRole.REGION, "Twenty columns");
+    assertThat(edges(wide)).containsExactly(0.0, 1.0);
+    wide.evaluate("el => el.scrollLeft = el.scrollWidth / 2");
+    Session.waitUntil(wide, "el => getComputedStyle(el, '::before').opacity === '1'");
+    assertThat(edges(wide)).containsExactly(1.0, 1.0);
+    wide.evaluate("el => el.scrollLeft = el.scrollWidth");
+    Session.waitUntil(wide, "el => getComputedStyle(el, '::after').opacity === '0'");
+    assertThat(edges(wide)).containsExactly(1.0, 0.0);
+
+    session.width(Session.DESKTOP_WIDTH).open("/data/");
+    assertThat(edges(session.role(AriaRole.REGION, "Service health by region")))
+        .containsExactly(0.0, 0.0);
+  }
+
+  /// The opacity of the shadow at the start and end edge of `region`.
+  private static List<Double> edges(Locator region) {
+    return Stream.of("::before", "::after")
+        .map(box ->
+            Session.number(
+                region.evaluate("(el, box) => Number(getComputedStyle(el, box).opacity)", box)))
+        .toList();
   }
 
   @BrowserTest

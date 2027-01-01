@@ -62,6 +62,44 @@ class LayoutIT {
     }
   }
 
+  @BrowserTest
+  @DisplayName("a heading stands nearer to its own text than to the text before, and never smaller")
+  void headingsLeadTheirText(Session session) {
+    var page = session.open("/fixtures/article/");
+    for (var container : List.of("layout", "prose")) {
+      var text = page.locator("[data-scope-id=" + container + "]");
+      for (var level = 1; level <= 6; level++) {
+        var heading = text.getByRole(AriaRole.HEADING, level(level));
+        var first = text.getByText("First paragraph at level " + level);
+        var second = text.getByText("Second paragraph").nth(level - 1);
+        assertThat(fontSize(heading)).isGreaterThanOrEqualTo(fontSize(first));
+        var paragraphs = gap(first, second);
+        assertThat(paragraphs).isPositive().isLessThan(lineHeight(first));
+        assertThat(gap(heading, first)).isLessThan(paragraphs);
+        if (level > 1) {
+          var before = text.getByText("Second paragraph").nth(level - 2);
+          assertThat(gap(before, heading)).isGreaterThan(paragraphs);
+        }
+      }
+    }
+    assertThat(session.width(Session.PHONE_WIDTH).fitsViewport())
+        .as("a word wider than the page breaks")
+        .isTrue();
+  }
+
+  private static Locator.GetByRoleOptions level(int level) {
+    return new Locator.GetByRoleOptions().setLevel(level);
+  }
+
+  private static double gap(Locator above, Locator below) {
+    var box = Session.box(above);
+    return Session.box(below).y - box.y - box.height;
+  }
+
+  private static double lineHeight(Locator element) {
+    return Session.number(element.evaluate("el => parseFloat(getComputedStyle(el).lineHeight)"));
+  }
+
   private static final Locator.GetByTextOptions EXACT =
       new Locator.GetByTextOptions().setExact(true);
 

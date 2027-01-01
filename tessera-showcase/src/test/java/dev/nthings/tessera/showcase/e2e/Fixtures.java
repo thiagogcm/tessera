@@ -4,6 +4,7 @@ import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.blockquote;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.li;
@@ -28,6 +29,7 @@ import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.components.Prose;
@@ -37,6 +39,7 @@ import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.components.TableGrid;
 import dev.nthings.tessera.components.TableGrid.Merge;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animatable;
@@ -125,6 +128,7 @@ final class Fixtures {
     sites.put("controls", site("External controls", controlsPage()));
     sites.put("ids", site("Fragment links", idsPage()));
     sites.put("text", site("Long-form text", textPage()));
+    sites.put("article", site("Headings in long text", articlePage()));
     sites.put("tables", site("Wide and long tables", tablesPage()));
     sites.put("font-settings", site("Font settings", fontSettingsPage()));
     sites.put("motion", motion());
@@ -276,6 +280,25 @@ final class Fixtures {
         ul(li("Item"), li(span("Parent"), ol(li("Nested")))),
         blockquote(p("Quote"), ul(li("Quoted"))),
         StepList.of("Step"));
+  }
+
+  /// Every heading level between paragraphs, one of them with a word wider than a phone, in each of
+  /// the two containers for long text.
+  private static TagElement articlePage() {
+    return main()
+        .child(DocLayout.of(article()).scopeId("layout"))
+        .child(Prose.of(article()).scopeId("prose"));
+  }
+
+  private static FragmentElement article() {
+    var article = fragment();
+    for (var level = 1; level <= 6; level++) {
+      article.children(
+          Heading.of(level, "Level " + level),
+          p("First paragraph at level " + level),
+          p("Second paragraph with " + "a".repeat(64) + " at level " + level));
+    }
+    return article;
   }
 
   private static TagElement fontSettingsPage() {

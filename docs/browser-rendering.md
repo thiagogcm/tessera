@@ -188,6 +188,7 @@ to apply the change now. After the root closes the action does nothing.
 | User edit of a control with `bindValue`, `bindChecked` or `bindSelectedValues` | After the edit. Accept the edit in the bound state or the render restores the old value. |
 | `services.timeout` or `interval` | After the callback. |
 | `services.frame` | After the batch of frame callbacks, before that frame paints. |
+| `services.element(ref).simulate` | Model and draw callbacks run on preview frames. A motion preference change requests a render. |
 | `services.element(ref).pollVisible` | Only when the poll returns `true`. |
 | `submit` on a `services.previewFrame()` slot | No render. Keep one slot per gesture. Only its latest pending task runs in a frame. |
 | `services.afterRender` | Scheduling requests a render. The callback runs after the DOM commit and requests no further render. |
@@ -197,6 +198,54 @@ to focus a newly created element. If that callback also changes state that the v
 call `root.invalidate()` again. Pending requests coalesce. A request during a render schedules
 another turn. After eight consecutive turns the root yields to paint. After 32 it reports a
 runaway and waits for an outside request.
+
+### Advance a model at a fixed rate
+
+A model can take several steps between paints or wait for the next step while an interactive
+view keeps drawing. Open `/queue/` in the showcase, press **Jump to peak**, then **Next minute**.
+The forecast advances one minute at a time. The bar can move at the display refresh rate.
+
+In an effect, bind a [Simulation](../tessera-browser/src/main/java/dev/nthings/tessera/browser/Simulation.java)
+to a stable, visible element. Keep the returned handle for the controls.
+
+```java
+var clock = SimulationClock.fixedStep(4).maxBatch(4);
+var bar = owner.element(QUEUE);
+run = owner.element(PANEL).simulate(clock, batch -> {
+  if (batch.reset()) {
+    minute = 0;
+    waiting = 0;
+  }
+  for (int i = 0; i < batch.steps(); i++) {
+    int arrivals = minute % 20 < 10 ? 5 : 1;
+    waiting = Math.max(0, waiting + arrivals - 3);
+    minute++;
+  }
+  root.invalidate();
+}, seconds -> draw(bar, seconds));
+```
+
+The [complete queue example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/QueueDemo.java)
+uses `previewNumber` to update the bar. The draw callback receives unscaled seconds since the last
+active paint opportunity. A pause or the first frame after a suspension gives zero. Use
+`root.invalidate()` only for changes the component tree should display.
+
+- `run.speed(2)` doubles the rate of model steps. `pause()` stops automatic advancement,
+  `step()` queues one step and leaves playback paused, and `play()` resumes.
+  `requestFrame()` redraws a paused model after a view change.
+- `reset()` starts a new generation at tick zero, preserving the play state. Each generation
+  starts with a reset batch of zero steps. `seek(10)` pauses, resets and replays the first ten
+  steps in batches of at most four. Reproducible replay requires restoring the original state,
+  seed and inputs in the application. Tessera keeps no model snapshots.
+- The clock suspends while the element is offscreen or the page is hidden. It discards time
+  spent away. If the user prefers reduced motion at startup or enables it later, the simulation
+  pauses until explicit play. Use `reducedMotion()` to skip decorative motion even during play.
+- For asynchronous models, pass a readiness predicate before the batch consumer. Return
+  `false` while work is outstanding. The clock waits for the initial result before timing
+  starts. During playback a slow producer can owe at most one batch of real-time steps.
+  Explicit steps and replay wait their turn. Compare the result's `batch.generation()` with
+  `run.generation()` before committing it. Signal `run.requestFrame()` when ready again,
+  including after discarding an obsolete result. `run.tick()` counts dispatched steps.
 
 ### Try a pointer preview
 
@@ -775,6 +824,20 @@ group.submit(10, terms, results -> {
   Java values writes to browser storage through Web Image interop.
 - Startup, execution and reply errors stop all partitions and request a render after the failure
   handler. Removing the effect or cancelling the group terminates the workers without a callback.
+
+To connect partitioned work to a fixed-step model, bind the group and clock to the same effect.
+
+```java
+var simulation = owner.element(surface).simulate(
+    SimulationClock.fixedStep(100), group,
+    batch -> new NumericFrame().put("rate", rate),
+    (batch, frames) -> model.accept(batch.tick(), frames),
+    elapsed -> draw());
+```
+
+The zero-step request initializes each worker. On reset or seek, the simulation discards any
+outstanding result and requests fresh initial state. Calculation time during preparation adds
+no extra model steps. The draw callback can still run between normal batches for camera motion.
 
 Try the [savings calculator](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/SavingsDemo.java)
 at `/savings/` and its [calculation](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/CompoundInterest.java).

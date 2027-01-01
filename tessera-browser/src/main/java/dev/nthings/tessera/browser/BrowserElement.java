@@ -4,13 +4,17 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.CustomProperty;
 import dev.nthings.tessera.css.Keyframes;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.internal.dom.Dom;
 import dev.nthings.tessera.internal.mount.Lifetime;
 import dev.nthings.tessera.internal.mount.MountedRoot;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
 import java.util.function.Function;
 import org.graalvm.webimage.api.JSObject;
 
@@ -243,8 +247,91 @@ public final class BrowserElement {
             root.invalidate();
           }
         };
-    return start(
-        handle -> Lifetime.releasing(Dom.visibleInterval(node(), delay, () -> handle.run(poll))));
+    return start(handle ->
+        Lifetime.releasing(
+            Dom.whileVisible(node(), delay, () -> handle.run(poll), Lifetime.NO_CLEANUP)));
+  }
+
+  /// Drive a local model and draw it at the display refresh rate. See [#simulate(SimulationClock,
+  /// BooleanSupplier, Consumer, DoubleConsumer)] for asynchronous work.
+  public Simulation simulate(
+      SimulationClock clock, Consumer<SimulationClock.Batch> advance, DoubleConsumer draw) {
+    return simulate(clock, () -> true, advance, draw);
+  }
+
+  /// Drive a group of Java workers from the same clock. Build one input per batch, including a
+  /// zero-step request to prepare the initial state. The receiver borrows complete results in
+  /// partition order and runs only for the current generation. Resetting while a batch is busy
+  /// discards that batch and prepares the latest request as soon as the workers are free. Keep the
+  /// simulation and workers in the same owning effect.
+  public Simulation simulate(
+      SimulationClock clock,
+      NumericWorkers workers,
+      Function<SimulationClock.Batch, NumericFrame> input,
+      BiConsumer<SimulationClock.Batch, List<NumericFrame>> receive,
+      DoubleConsumer draw) {
+    return simulation(
+        clock,
+        workers::available,
+        (simulation, batch) ->
+            workers.submit(
+                batch.steps(),
+                input.apply(batch),
+                results -> {
+                  if (!lifetime.ended() && batch.generation() == simulation.generation()) {
+                    receive.accept(batch, results);
+                  }
+                  simulation.requestFrame();
+                }),
+        draw);
+  }
+
+  /// Bind one fixed-step simulation to a stable surface in an effect. The clock runs only while the
+  /// element intersects the viewport of a visible page. Reduced motion pauses playback on startup
+  /// and on preference change. The user can explicitly play again.
+  ///
+  /// The model first receives a reset, even when paused. Return false from `ready` while a previous
+  /// batch is in flight. Call [Simulation#requestFrame()] on completion, including after discarding
+  /// a late reply. The clock excludes preparation time and limits any later backlog to one batch.
+  /// Each draw receives unscaled elapsed seconds, zero after a suspension or while paused. Model
+  /// and draw callbacks run on preview frames and do not invalidate the tree.
+  public Simulation simulate(
+      SimulationClock clock,
+      BooleanSupplier ready,
+      Consumer<SimulationClock.Batch> advance,
+      DoubleConsumer draw) {
+    return simulation(clock, ready, (_, batch) -> advance.accept(batch), draw);
+  }
+
+  private Simulation simulation(
+      SimulationClock clock,
+      BooleanSupplier ready,
+      BiConsumer<Simulation, SimulationClock.Batch> advance,
+      DoubleConsumer draw) {
+    var owner = new BrowserServices(lifetime);
+    var slot = owner.previewFrame();
+    var simulation =
+        new Simulation(
+            frame -> slot.submit(() -> frame.accept(System.nanoTime())),
+            clock,
+            !lifetime.ended() && !owner.matchesMedia(Media.MOTION_SAFE),
+            ready,
+            advance,
+            draw);
+    start(handle ->
+        Lifetime.releasing(
+            Dom.whileVisible(
+                node(),
+                0,
+                () -> handle.run(() -> simulation.visible(true)),
+                () ->
+                    handle.run(() -> {
+                      simulation.visible(false);
+                      slot.cancel();
+                    }))));
+    owner.onDispose(() -> simulation.visible(false));
+    owner.onMediaChange(Media.MOTION_SAFE, allowed -> simulation.reducedMotion(!allowed));
+    return simulation;
   }
 
   // --- Gestures and feedback ---------------------------------------------------------------

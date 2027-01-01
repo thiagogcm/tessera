@@ -466,19 +466,21 @@ public final class Dom {
 
   @JS.Coerce
   @JS(
-      args = {"node", "millis", "task"},
+      args = {"node", "millis", "task", "leave"},
       value =
           """
-          let intersects = false, closed = false, timer = null;
+          let intersects = false, visible = false, closed = false, timer = null;
           const doc = node.ownerDocument;
           const refresh = () => {
-            if (intersects && !doc.hidden) {
-              if (timer !== null) return;
-              timer = setInterval(() => task(), millis);
+            const shown = intersects && !doc.hidden;
+            if (visible === shown) return;
+            visible = shown;
+            if (shown) {
+              if (millis > 0) timer = setInterval(() => task(), millis);
               task();
-            } else if (timer !== null) {
+            } else {
               clearInterval(timer);
-              timer = null;
+              leave();
             }
           };
           const observer = new IntersectionObserver(entries => {
@@ -495,7 +497,8 @@ public final class Dom {
             clearInterval(timer);
           };
           """)
-  public static native JSObject visibleInterval(JSObject node, int millis, Runnable task);
+  public static native JSObject whileVisible(
+      JSObject node, int millis, Runnable task, Runnable leave);
 
   @JS.Coerce
   @JS(

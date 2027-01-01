@@ -104,7 +104,7 @@ public class ComponentLab {
             new CssImage.Stop(hex(yes ? "#d5d5d9" : "#373737"), pct(100))))
         .textColor(hex(yes ? "#101010" : "#ededed"))
         .border(Border.solid(px(1), hex(yes ? "#dfdfe2" : "#565656")))
-        .on(State.HOVER, s -> s.bg(hex(yes ? "#ffffff" : "#444444")))
+        .on(State.HOVER, s -> s.backgroundImage(CssImage.none()).bg(hex(yes ? "#ffffff" : "#444444")))
         .on(State.ACTIVE, s -> s.transform(Transform.scale(.97)));
   }
 
@@ -129,13 +129,12 @@ public class ComponentLab {
       int offset = -18 * i;
       StyleBlock place = s -> s.transform(translateY(px(offset)));
       double begin = i == 0 ? 0 : 100.0 * (1 + (i - 1) * period) / (period * sequence.length());
-      double end = 100.0 * (1 + i * period) / (period * sequence.length());
-      steps = steps.at(begin, place).at(end - .001, place);
+      steps = steps.at(begin, place);
     }
     // The tens strip ends on 1 at 0:10, then holds 0 from 0:09 through 0:01.
     if (period == 10) steps = steps.at(85, s -> s.transform(translateY(zero())));
     strip.animation(Animation.of(steps.end(s -> s.transform(translateY(zero()))),
-        ms(1000 * period * sequence.length()), Easing.linear()).repeat(repetitions));
+        ms(1000 * period * sequence.length()), Easing.steps(1)).repeat(repetitions));
     return div(strip).blockSize(px(18)).overflow(Overflow.HIDDEN);
   }
 
@@ -147,10 +146,11 @@ public class ComponentLab {
         .gap(px(4)).fontSize(px(12)).lineHeight(px(18)).textColor(muted);
     var controls = column(timer, row(decision(false), decision(true)).justifyBetween())
         .gap(px(14)).mt(px(1));
-    var timeout = Keyframes.named("timeout").start(s -> s.flex()).end(s -> s.hidden());
+    var timeout = Keyframes.named("timeout").start(s -> s.visibility(Visibility.VISIBLE))
+        .end(s -> s.visibility(Visibility.HIDDEN).blockSize(zero()).overflow(Overflow.CLIP));
     var show = Keyframes.named("expiry").start(s -> s.opacity(0).blockSize(zero()))
         .end(s -> s.opacity(1).blockSize(px(21)));
-    controls.animation(Animation.of(timeout, ms(540000), Easing.linear()).fill(Animation.Fill.FORWARDS));
+    controls.animation(Animation.of(timeout, ms(540000), Easing.steps(1)).fill(Animation.Fill.FORWARDS));
     var expired = div("Expired").textColor(muted).opacity(0).blockSize(zero()).overflow(Overflow.HIDDEN)
         .animation(Animation.of(show, ms(1), Easing.linear()).delay(ms(540000)).fill(Animation.Fill.FORWARDS));
     return div(controls, expired)
@@ -193,6 +193,7 @@ public class ComponentLab {
     var bottom = row(panel).justifyCenter().p(px(18)).minBlockSize(px(488)).bg(hex("#1b1b1b"));
     var page = PageDocument.of("Thinking Loader and Approval Request · Tessera",
         Elements.main(top, bottom).fontFamily(sans).bg(hex("#1b1b1b")).minBlockSize(dvh(100)));
-    Files.writeString(Path.of("index.html"), Compiler.forPage().compile(page).html());
+    var inter = FontFace.of("Inter", Asset.file("/inter.woff2", Path.of("inter.woff2"))).withWeight(100, 900);
+    Files.writeString(Path.of("index.html"), Compiler.forPage().compile(page, inter).html());
   }
 }

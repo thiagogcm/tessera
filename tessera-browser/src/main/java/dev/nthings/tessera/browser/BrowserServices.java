@@ -238,6 +238,7 @@ public final class BrowserServices {
               name,
               peer ->
                   handle.run(() -> worker.ready((data, binary) -> Dom.post(peer, data, binary))),
+              null,
               (kind, value) ->
                   handle.update(() -> {
                     var event = workerEvent(text(kind), text(value));
@@ -252,6 +253,15 @@ public final class BrowserServices {
       };
     });
     return worker;
+  }
+
+  /// Start independent Web Images for partitioned numerical work. Each submission produces one
+  /// ordered result. Only failures automatically invalidate the component tree.
+  public NumericWorkers numericWorkers(
+      String name, int partitions, Consumer<WorkerEvent.Failure> failed) {
+    var workers = new NumericWorkers(name, partitions, failed);
+    start(handle -> workers.start(handle));
+    return workers;
   }
 
   private static WorkerEvent workerEvent(String kind, String data) {

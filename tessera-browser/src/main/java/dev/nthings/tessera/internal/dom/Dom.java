@@ -466,19 +466,21 @@ public final class Dom {
 
   @JS.Coerce
   @JS(
-      args = {"node", "millis", "task"},
+      args = {"node", "millis", "task", "leave"},
       value =
           """
-          let intersects = false, closed = false, timer = null;
+          let intersects = false, visible = false, closed = false, timer = null;
           const doc = node.ownerDocument;
           const refresh = () => {
-            if (intersects && !doc.hidden) {
-              if (timer !== null) return;
-              timer = setInterval(() => task(), millis);
+            const shown = intersects && !doc.hidden;
+            if (visible === shown) return;
+            visible = shown;
+            if (shown) {
+              if (millis > 0) timer = setInterval(() => task(), millis);
               task();
-            } else if (timer !== null) {
+            } else {
               clearInterval(timer);
-              timer = null;
+              leave();
             }
           };
           const observer = new IntersectionObserver(entries => {
@@ -495,7 +497,8 @@ public final class Dom {
             clearInterval(timer);
           };
           """)
-  public static native JSObject visibleInterval(JSObject node, int millis, Runnable task);
+  public static native JSObject whileVisible(
+      JSObject node, int millis, Runnable task, Runnable leave);
 
   @JS.Coerce
   @JS(
@@ -946,7 +949,7 @@ public final class Dom {
 
   @JS.Coerce
   @JS(
-      args = {"name", "ready", "receive"},
+      args = {"name", "ready", "numeric", "receive"},
       value =
           CHARACTERS
               + """
@@ -959,7 +962,9 @@ public final class Dom {
                 const worker = job.worker;
                 worker.onmessage = ({data}) => {
                   if (!active) return;
-                  if (typeof data === 'string') receive('text', data);
+                  if (numeric && data && typeof data === 'object') numeric(data);
+                  else if (numeric) receive('DECODE', 'Expected a numerical result from worker '+name);
+                  else if (typeof data === 'string') receive('text', data);
                   else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data))
                     receive('bytes', characters(data));
                   else receive('DECODE', 'Expected text or binary data from worker ' + name);
@@ -991,7 +996,10 @@ public final class Dom {
               };
               """)
   public static native JSObject worker(
-      String name, Consumer<JSObject> ready, BiConsumer<Object, Object> receive);
+      String name,
+      Consumer<JSObject> ready,
+      @Nullable Consumer<JSObject> numeric,
+      BiConsumer<Object, Object> receive);
 
   @JS.Coerce
   @JS(

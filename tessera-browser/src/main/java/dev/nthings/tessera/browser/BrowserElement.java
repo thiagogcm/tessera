@@ -213,6 +213,18 @@ public final class BrowserElement {
         Dom.number(box, "height"));
   }
 
+  /// Bind an exclusive particle renderer to this committed canvas until its owner is disposed. Give
+  /// the canvas an explicit CSS size and the same lifetime as the effect. The history includes the
+  /// latest position. No worker is required for locally produced frames.
+  public ParticlePlot particles(int history) {
+    if (lifetime.ended()) {
+      throw new IllegalStateException("Canvas owner disposed");
+    }
+    var plot = new ParticlePlot(node(), history);
+    lifetime.onDispose(plot::close);
+    return plot;
+  }
+
   /// Maps viewport CSS pixels into local SVG units, including viewBox and ancestor transforms.
   /// Empty if the element has no invertible 2D screen matrix.
   public Optional<SvgPoint> svgPoint(double clientX, double clientY) {

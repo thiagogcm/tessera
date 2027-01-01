@@ -505,3 +505,47 @@ return chart.layout(cursor.current(data), plots.plot(surface, chart.plot(), this
 
 Give the slider a meaningful value even when the hint is dismissed. The [monitor example](../examples/live/example/Monitor.java)
 includes the empty-series case. Run `tessera api "keyboard cursor"` and `tessera examples check monitor`.
+
+## Draw trajectories on a canvas
+
+Give `canvas().id(field)` an accessible name and an explicit CSS size. In a keyed effect with
+the same lifetime as the canvas, prepare the plot and a reusable builder.
+
+```java
+var plot = owner.element(field).particles(60);
+plot.background(0x081424);
+plot.palette(0x27f3ff, 0xffc738);
+plot.colorAxis(0, 0, 1);
+var camera = new ParticlePlot.Camera(.55, .35, 0, 1);
+var path = new ParticleFrame.Builder(2, 2);
+var paint = owner.previewFrame();
+owner.interval(Duration.ofMillis(50), () -> {
+  double angle = System.nanoTime() * 1e-9;
+  double cos = Math.cos(angle), sin = Math.sin(angle);
+  path.point(cos, 0, sin);
+  path.point(0, cos, -sin);
+  plot.update(path.build());
+  paint.submit(() -> plot.draw(camera, 59));
+});
+```
+
+Here the color follows world height from −1 to 1. A camera change reprojects the stored
+positions and preserves each particle's color. The plot keeps 60 rows including the current
+position, so a trail can show up to 59 segments. Use `plot.reset()` to start a new history.
+See [Orbital paths](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/OrbitDemo.java)
+for manual steps and a temporary preview.
+
+Use `plot.background(rgb, layer -> ...)` to draw static reference marks in CSS pixels.
+The orbital example draws two axes with `layer.rectangle`. The layer stays fixed as
+the camera moves. Both renderers include it in a PNG. A plain background uses
+`plot.background(rgb)` and clears any earlier drawing callback.
+
+The first particles in a frame have trails. Keep particle order stable. When advancing
+several steps, supply all intermediate rows of trail positions before the current row of
+all particles. Use `path.preview()` to display the last row between samples. The next update
+replaces that row.
+
+For worker data, form one `ParticleFrame.view(buffer, particles, trails, preview)` for each
+partition. Each buffer contains x, y, z triples in the same row order. Pass all views to
+`plot.update(partitions)` before returning from the callback. The plot copies the data it
+needs, so a later draw can safely use it after the workers reclaim their buffers.

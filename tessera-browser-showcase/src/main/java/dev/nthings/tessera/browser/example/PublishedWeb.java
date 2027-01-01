@@ -146,6 +146,7 @@ public final class PublishedWeb implements SiteProject {
             application("/monitor/static", "Checkout monitor", ServiceDemo.fallback()),
             application("/build", "Release build", mount("build", demo, BuildDemo.fallback())),
             application("/build/static", "Release build", BuildDemo.fallback()),
+            page("/orbits", "Orbital paths", mount("orbits", demo, p("Loading orbits."))),
             page("/events", "Events", mount("events", demo, p("Loading."))),
             page("/services", "Services", mount("services", demo, p("Loading."))),
             page("/queue", "Lunch counter", mount("queue", demo, p("Loading."))),

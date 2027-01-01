@@ -28,6 +28,7 @@ public final class WebImageDemo {
             Map.entry("search", SearchDemo::mount),
             Map.entry("monitor", ServiceDemo::mount),
             Map.entry("build", BuildDemo::mount),
+            Map.entry("orbits", OrbitDemo::mount),
             Map.entry("waterfall", WaterfallDemo::mount),
             Map.entry("events", EventsDemo::mount),
             Map.entry("services", ServicesDemo::mount),

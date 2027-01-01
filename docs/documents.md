@@ -69,6 +69,8 @@ Heading.of(2, "Install", code().text("mvn"), text(" verify"))
 
 `TableOfContents.of(title)` uses a late callback to render the page's collected outline in the order it was collected, so you can place it before the sections. Heading levels 3 through 6 indent progressively. Call `.levels(min, max)` (within `1` through `6`) to filter entries to a heading level range, use `TableOfContents.headings(list)` for a fixed list, or use `DocLayout.of(sections...)` to pair sections with a sticky table of contents.
 
+`DocLayout` keeps a long outline inside the window. Beside the sections, the outline scrolls in its own box and follows the reader: the link of the section in view returns to the center. It holds still while the pointer or the keyboard focus is in it, so that a reader can browse it. Above the sections, in a narrow container, it takes at most 40% of the window height. On paper it lists every entry.
+
 The title also names the navigation landmark by default. To keep the same visible title on two responsive outlines, give each landmark a distinct name with `TableOfContents.of("On this page").label("On this page, sidebar")` and `TableOfContents.of("On this page").label("On this page, compact")`. Keep the visible words in the accessible name.
 
 For a compact outline, use `TableOfContents.of("On this page").initiallyCollapsed()`. The built-in disclosure starts closed and opens with a click or the keyboard. Omit the call to start open. Use [`scopeStyles`](components.md#customize-a-scoped-component) to adjust the navigation and its links, including when the compiler collects the headings later.

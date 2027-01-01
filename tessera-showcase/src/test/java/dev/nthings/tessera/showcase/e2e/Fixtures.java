@@ -130,6 +130,7 @@ final class Fixtures {
     sites.put("text", site("Long-form text", textPage()));
     sites.put("article", site("Headings in long text", articlePage()));
     sites.put("tables", site("Wide and long tables", tablesPage()));
+    sites.put("handbook", site("A long handbook", handbookPage()));
     sites.put("font-settings", site("Font settings", fontSettingsPage()));
     sites.put("motion", motion());
     sites.put("density-regular", site(Theme.defaults(), "Regular density", densityPage()));
@@ -288,6 +289,18 @@ final class Fixtures {
     return main()
         .child(DocLayout.of(article()).scopeId("layout"))
         .child(Prose.of(article()).scopeId("prose"));
+  }
+
+  /// Sixty sections, more than an outline can list in one window.
+  private static TagElement handbookPage() {
+    return main()
+        .child(
+            DocLayout.of(h1("A long handbook"))
+                .children(
+                    IntStream.rangeClosed(1, 60)
+                        .mapToObj(i ->
+                            Section.of("rule-" + i, "Rule " + i)
+                                .child(p("What rule " + i + " asks for. ".repeat(40))))));
   }
 
   private static FragmentElement article() {

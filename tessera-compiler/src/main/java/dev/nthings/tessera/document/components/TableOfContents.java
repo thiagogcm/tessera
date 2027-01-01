@@ -24,6 +24,7 @@ import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.SnapAlign;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -260,7 +261,8 @@ public final class TableOfContents extends BuiltinDocumentComponent
                   s.textColor(Tints.CURRENT_ENTRY.text(Tone.ACCENT))
                       .fontWeight(600)
                       .borderInlineStart(Border.solid(CssLength.px(3), Tokens.ACCENT_PRIMARY))
-                      .bg(Tints.CURRENT_ENTRY.fill(Tone.ACCENT)));
+                      .bg(Tints.CURRENT_ENTRY.fill(Tone.ACCENT))
+                      .scrollSnapAlign(SnapAlign.CENTER));
       refinements.forEach(styles::styles);
     }
 

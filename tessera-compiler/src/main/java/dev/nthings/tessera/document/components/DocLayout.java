@@ -13,7 +13,9 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.ScrollAxis;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.document.DocumentContext;
@@ -33,6 +35,9 @@ import org.jspecify.annotations.Nullable;
 /// table of contents stacks above the sections. Headings and text, such as a Markdown body, look as
 /// in [dev.nthings.tessera.components.Prose].
 ///
+/// An outline taller than the window scrolls in a box of its own. Beside the sections, it follows
+/// the reader to the section in view, except while the pointer or the keyboard focus is in it.
+///
 /// A table that needs more room than a line of text takes the free space beside the text, when it
 /// stands in the layout itself, in a plain `<section>`, or in a `Section` without a card around it.
 /// A table with [dev.nthings.tessera.components.DataTable#stackBelow] keeps to the width of the
@@ -47,10 +52,15 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   private static final Container LAYOUT = Container.unnamed(Container.Type.INLINE_SIZE);
 
+  private static final String ASIDE = ":scope > .doc-grid > aside";
+
   /// The column that holds the sections.
   private static final String COLUMN = ":scope > .doc-grid > .doc-prose-col";
 
   private static final CssLength RAIL = CssLength.rem(15);
+
+  /// Where the outline stays in the window, below a page header.
+  private static final CssLength RAIL_TOP = CssLength.rem(6.75);
 
   /// The scrolling boxes of tables whose start edge is that of the column. One attribute of
   /// specificity outranks the size that a table gives itself, but not its refinements.
@@ -139,9 +149,12 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
               ":scope > .doc-grid",
               s -> s.grid().gridColumns(TrackList.of(GridTrack.flexible())).gap(Tokens.SPACE_6))
           .select(
-              ":scope > .doc-grid > aside",
+              ASIDE,
               s ->
                   s.gridRow(GridPlacement.at(1))
+                      .maxBlockSize(CssLength.dvh(40))
+                      .overflow(Overflow.AUTO)
+                      .scrollbarColor(Tokens.BORDER_SUBTLE, CssColor.transparent())
                       .bg(Tokens.SURFACE_CARD)
                       .border(Border.hairline(Tokens.BORDER_SUBTLE))
                       .rounded(Tokens.RADIUS_LG)
@@ -173,14 +186,21 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
                                   .maxInlineSize(
                                       CssLength.cqi(100).minus(RAIL).minus(Tokens.SPACE_10)))
                       .select(
-                          ":scope > .doc-grid > aside",
+                          ASIDE,
                           s ->
                               s.gridColumn(GridPlacement.at(2))
                                   .sticky()
-                                  .insetBlockStart(CssLength.rem(6.75))
+                                  .insetBlockStart(RAIL_TOP)
+                                  .maxBlockSize(
+                                      CssLength.dvh(100).minus(RAIL_TOP).minus(Tokens.SPACE_4))
                                   .bg(CssColor.transparent())
                                   .border(Border.none())
-                                  .p(CssLength.px(0))))
+                                  .p(CssLength.px(0)))
+                      // The current link is the only snap target, so the browser brings it back to
+                      // the center whenever it changes.
+                      .select(
+                          ASIDE + ":not(:hover, :has(:focus-visible))",
+                          s -> s.scrollSnapMandatory(ScrollAxis.BLOCK)))
           // Paper has no rail: the outline stays above sections that may be wider than their
           // column.
           .on(
@@ -191,9 +211,11 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
                           s -> s.gridColumns(TrackList.of(GridTrack.flexible())))
                       .select(COLUMN, s -> s.gridRow(GridPlacement.at(2)))
                       .select(
-                          ":scope > .doc-grid > aside",
+                          ASIDE,
                           s ->
                               s.gridColumn(GridPlacement.at(1))
+                                  .maxBlockSize(CssLength.pct(100))
+                                  .overflow(Overflow.VISIBLE)
                                   .relative()
                                   .insetBlockStart(CssLength.px(0))));
     }

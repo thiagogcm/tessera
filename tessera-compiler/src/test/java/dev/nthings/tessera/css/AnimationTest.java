@@ -13,6 +13,22 @@ class AnimationTest {
       Animation.of(Keyframes.FADE_IN, CssDuration.ms(200), Easing.ease());
 
   @Test
+  void discreteFramesKeepTheLastValueAtEachOffset() {
+    var blink =
+        Keyframes.named("blink")
+            .start(s -> s.opacity(1))
+            .at(50, s -> s.opacity(0.6))
+            .at(50, s -> s.opacity(0))
+            .end(s -> s.opacity(1));
+    var page =
+        renderMain(div().animation(Animation.of(blink, CssDuration.ms(800), Easing.steps(1))));
+    assertThat(page.css())
+        .contains("steps(1)", "50%{opacity:0}")
+        .doesNotContain("50%{opacity:0.6}");
+    assertThatIllegalArgumentException().isThrownBy(() -> Easing.steps(0));
+  }
+
+  @Test
   void scopesSiblingScrollersAndKeepsAnimationColumnsAligned() {
     var track = ScrollTimeline.named("track");
     var named =

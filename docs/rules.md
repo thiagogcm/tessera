@@ -56,6 +56,24 @@ An SVG shape sits outside `<svg>`, or an HTML element sits inside `<svg>`
 
 Place shapes inside SVG and move HTML outside the SVG namespace.
 
+## math-namespace
+
+A MathML element sits outside `<math>` or directly in an element for text such as `<mi>`, or another element sits in a formula outside those
+
+Start the formula with `el(MathTag.MATH)`. Put HTML inside `<mtext>` or outside the formula.
+
+## invalid-nesting
+
+An HTML parser would move, split or drop an element because of the elements around it: a block in a `<p>`, a form in a form, a heading in a heading, a list or description item in another, or content outside its place in a table
+
+Place the element in a parent that keeps it. For Markdown blocks, use a `<div>` or `<section>` in place of a `<p>`.
+
+## nesting-depth
+
+Content is nested more than 512 levels deep, counting elements, components and fragments
+
+Check whether the component named by the diagnostic places itself without an end. Flatten content that is deep on purpose.
+
 ## script-url
 
 A `javascript:` URL appears in `href`, `xlink:href`, `src`, `srcset`, `imagesrcset`, `action`, `formaction`, `poster`, or `data`, or an `<iframe>` `src` holds a `data:` URL (checked case-insensitively)
@@ -64,7 +82,7 @@ Remove executable URLs and use a trusted resource URL or a live event handler.
 
 ## invalid-url
 
-A URL in `href`, `src`, `poster`, `srcset` or `imagesrcset`, or on a site a root-relative one in `CssImage.url`, cannot be parsed
+A URL in `href`, `src`, `poster`, `action`, `formaction`, `srcset` or `imagesrcset`, or on a site a root-relative one in `CssImage.url`, cannot be parsed
 
 Check the URL syntax and percent-encode literal spaces and percent signs.
 
@@ -86,11 +104,17 @@ A built-in command targets an incompatible element
 
 Match the command to its required host, such as a dialog for a modal command.
 
-## foreign-placement
+## document-only-content
 
-A place made by `Live.compose` or `Documents.compose` is used outside the layout of that composition
+A browser root holds content that works only in a static page, such as raw HTML or a table of contents
 
-Return the placed content inside the same composition that called `place`.
+Place it in the page around the browser root, or build it from elements.
+
+## live-outside-root
+
+A page holds content that works only in a browser root, such as an element with a handler or an effect
+
+Mount the view that holds it with `Documents.wasmMount`, or show its initial state with `Documents.still`.
 
 ## image-alt
 
@@ -178,15 +202,15 @@ Choose one source of defaults and remove competing attributes or text.
 
 ## control-value
 
-A live value binding or change callback uses an incompatible host
+The host cannot handle a live value, or two bindings control its value
 
-Bind the value of a supported input, textarea or single select.
+Bind the value once on a supported input, textarea or single select.
 
 ## control-checked
 
-A checked binding or change callback uses an incompatible host
+The host cannot handle a checked state, or two bindings control that state
 
-Use `bindChecked` on a checkbox or radio input.
+Use `bindChecked` once on a checkbox or radio input.
 
 ## control-selection
 
@@ -224,6 +248,12 @@ A `WasmActivation.PRESS` fallback has no start button
 
 Place `Documents.wasmStart(label)` in the fallback, or choose `LOAD` or `VISIBLE`.
 
+## wasm-policy
+
+The `Content-Security-Policy` in `withHeaders` blocks WebAssembly on a site with a browser bundle
+
+Add `'wasm-unsafe-eval'` to `script-src`. This is a warning, so the site is still published.
+
 ## script-module-conflict
 
 A page imports two different modules under one name or declares conflicting workers
@@ -240,7 +270,7 @@ Follow the reported path from the entry. Supply missing files inside the module 
 
 A declared module worker has an unresolved dependency or an unsupported import
 
-Follow the chain to the importing file. Use static relative imports and literal asset URLs within the worker directory. Remove cycles and bundle bare dependencies. A worker has no page import map.
+Follow the chain to the importing file. Use static relative imports and literal asset URLs within the worker directory. Remove cycles and bundle bare dependencies. For a loader generated for Node and browsers, write an entry that imports only its browser files. A worker has no page import map.
 
 ## page-script-conflict
 
@@ -268,7 +298,7 @@ Compare the page titles at both locations and change one normalized route path.
 
 ## file-path-collision
 
-Two outputs claim the same URL or file, or a file is also needed as a directory
+Two outputs claim the same URL or file, differ only in letter case, or need a path both as a file and as a directory
 
 Move one output and check each parent directory for competing file paths.
 
@@ -280,7 +310,7 @@ Start internal paths with `/` so they work at any depth.
 
 ## missing-route-or-asset
 
-An internal link or root-relative style image has no registered destination
+An internal link, form target or root-relative style image has no registered destination
 
 Check the resolved path against registered routes, assets and dynamic endpoints. Write it from the site root, without the path of the base URL.
 
@@ -360,7 +390,7 @@ Remove the unsupported state or use the appropriate native control.
 
 Repeated landmarks of the same kind lack distinct accessible names
 
-Give repeated landmarks distinct names using `.ariaLabel(...)` or `.ariaLabelledBy(...)`.
+Give repeated landmarks distinct names using `.ariaLabel(...)` or `.ariaLabelledBy(...)`. Tables are named by their [plain caption](tables.md#caption-a-table).
 
 ## multiple-main
 

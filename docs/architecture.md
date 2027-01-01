@@ -6,7 +6,7 @@ This guide helps maintainers navigate module boundaries, placement types, identi
 
 ## Rendering paths
 
-Static compilation prepares complete HTML pages, shared stylesheets, and static assets. Browser rendering produces a linked `ViewSnapshot` for a single mounted root and reconciles it against the live DOM. Compile-time placement types guarantee that document-only content never reaches a browser root and live content never reaches the static compiler.
+Static compilation prepares complete HTML pages, shared stylesheets, and static assets. Browser rendering produces a linked `ViewSnapshot` for a single mounted root and reconciles it against the live DOM. Every kind of content shares the `Content` type, so diagnostics keep each kind in its place: [`document-only-content`](rules.md#document-only-content) keeps document content out of browser roots, and [`live-outside-root`](rules.md#live-outside-root) keeps event handlers out of static pages.
 
 ```mermaid
 flowchart LR
@@ -32,14 +32,13 @@ The reactor defines four library artifacts, each a JPMS module, plus two showcas
 | `dev.nthings.tessera` | `diagnostic` | Public `Diagnostic`, `Location`, and `SourceLocation`, shared by every package that reports authoring problems |
 | `dev.nthings.tessera` | `css` | Public typed CSS values, tokens, declarations, `ScopeStyle`, `TransitionKey`, and `Theme`, which reports its own contrast failures; serialization stays package-private |
 | `dev.nthings.tessera` | `visualization` | Public data and geometry for plots: series, intervals, scales, selections and the SVG they draw; needs no browser |
-| `dev.nthings.tessera` | `core` | Public portable elements, `Component`, `Scope`, `ViewContext`, `ElementRef`, `OutlineHeading`, and the `DocumentContent` type that portable content extends |
+| `dev.nthings.tessera` | `core` | Public portable elements, `Component`, `Scope`, `ViewContext`, `ElementRef`, `OutlineHeading`, and `Content`, the one type every builder accepts |
 | `dev.nthings.tessera` | `components` | Public portable widgets |
 | `dev.nthings.tessera` | `internal.authoring`, `internal.diagnostic`, `internal.foundation` | Closed builder data, source capture, and the `DiagnosticSink` every check reports to, shared by the compiler and browser, and the `BasePath` that each backend adds to the URLs it emits. Only the compiler also uses the internal hashing and identifier helpers. Markdown imports content through the public `Elements.at` API |
 | `dev.nthings.tessera` | `internal.css`, `internal.components`, `internal.engine` | Shared `StyleSheet`, the `Tints` that components paint with and the `ContrastPairs` measured for them, structured SVG icons, the `LongForm` text styles of `Prose` and `DocLayout`, widget bridges, `Placement`, `ViewExpansion`, `ReferenceLinker`, `LinkedNode`, `ViewValidation`, and the `UrlAttributes` and `CssUrls` that find the URLs of a page; qualified-exported to `dev.nthings.tessera.compiler` and `dev.nthings.tessera.browser` |
-| `dev.nthings.tessera` | `internal.live` | Live rendering entry point (`ViewRenderer`, `EffectPlacement`, `ViewSnapshot`, `ViewException`); qualified-exported only to `dev.nthings.tessera.browser` |
 | `dev.nthings.tessera.compiler` (`tessera-compiler`) | `asset` | Public `Asset`, `OutputPath`, and `OutputMode`: published files, their paths, and whether a page links or holds them |
 | `dev.nthings.tessera.compiler` | `image` | Public `ImageVariants`: resolution variants of a local image and the component that shows them; the only package that uses `java.desktop` |
-| `dev.nthings.tessera.compiler` | `document`, `document.components` | Public document placement (`DocumentElement`, `Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, and document-only components |
+| `dev.nthings.tessera.compiler` | `document`, `document.components` | Public document placement (`Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, and document-only components |
 | `dev.nthings.tessera.compiler` | `page` | Public `PageDocument` and `SeoMetadata`, the definition of one page, its results `CompiledPage` and `CompilationException`, and what a result published: `PublicationSizes`, `PublishedBundle`, and `EmbeddedResource` |
 | `dev.nthings.tessera.compiler` | `site` | Public `SiteDefinition`, `SiteRoute`, route-derived `SiteNavigation`, `FontFace`, `LinkSpeculation`, and the result `CompiledSite` |
 | `dev.nthings.tessera.compiler` | `compiler` | Public `Compiler`, the entry point that compiles pages and sites, `Inspector`, which explains what a compiler does with a page, and `SiteProject`, which pairs a site with its compiler for tools |
@@ -51,7 +50,7 @@ The reactor defines four library artifacts, each a JPMS module, plus two showcas
 | `dev.nthings.tessera.compiler` | `internal.site` | Unexported site coordination, validation, and generated files (`SiteCompiler`, `SiteValidator`, `SiteArtifacts`) |
 | `dev.nthings.tessera.compiler` | `internal.document` | Unexported `DocumentTree`, its document-only placements, the attributes of a Wasm mount host, and cross-package builder access |
 | `dev.nthings.tessera.markdown` (`tessera-markdown`) | `markdown` | Public `Markdown` parser and `MarkdownPage`; converts commonmark-java syntax trees to document content |
-| `dev.nthings.tessera.browser` (`tessera-browser`) | `browser` | Public live authoring (`LiveContent`, `LiveElement`, `Live`, `BrowserEntry`, `BrowserRoot`, `BrowserServices`, `BrowserElement`, live adapters), a thin layer over the runtime packages |
+| `dev.nthings.tessera.browser` (`tessera-browser`) | `browser` | Public live authoring (`LiveElement`, `Live`, `BrowserEntry`, `BrowserRoot`, `BrowserServices`, `BrowserElement`, live adapters), a thin layer over the runtime packages |
 | `dev.nthings.tessera.browser` | `browser.event` | Public `Events` keys, `EventOption`, and the event interfaces that handlers receive; needs no DOM |
 | `dev.nthings.tessera.browser` | `browser.visualization` | Public browser input for plots (`TimeCursor`, `TimeBrush`, `TimeControls`, `SeriesOverview`, `LiveSeries`, `LinkedMarks`, `FacetMenu`), built only on the public API of `browser` |
 | `dev.nthings.tessera.browser` | `internal.mount` | Unexported runtime of a root: `MountedRoot` renders and commits, `Lifetime` owns browser work, `DomReconciler` and `FormControl` patch the DOM, and `WidgetController` is the contract of a stateful widget and of the controls a root runs without an adapter |
@@ -72,11 +71,11 @@ Inside `tessera`, the engine knows `core` and `css` but no built-in component, s
 ```mermaid
 flowchart TD
     accTitle: Package dependencies inside tessera
-    accDescr: Visualization uses components. Components use core, internal.components and internal.css. Internal.live uses internal.engine. The engine uses core, internal.authoring and internal.css. Core uses css. Css uses diagnostic and foundation.
+    accDescr: Visualization uses components. Components use core, internal.components and internal.css. The engine uses core, internal.authoring and internal.css. Core uses css. Css uses diagnostic and foundation.
     visualization --> components
     components --> core
     components --> icss["internal.css"]
-    live["internal.live"] --> engine["internal.engine"]
+    engine["internal.engine"]
     engine --> core
     engine --> icss
     core --> css
@@ -122,12 +121,12 @@ On the module path, portable component libraries require only `dev.nthings.tesse
 
 ## Content families and contexts
 
-Three placement families separate capabilities at compile time:
+Every builder accepts one type, `Content`. The context a component receives separates capabilities at compile time, and each backend reports content that only the other can lower:
 
 ```mermaid
 classDiagram
-    accTitle: Expansion contexts and placement families
-    accDescr: DocumentContext and LiveContext extend ViewContext. Portable, document, and live components each produce their own content family; only document and live builders accept portable children.
+    accTitle: Component contracts, contexts and content
+    accDescr: DocumentContext and LiveContext extend ViewContext. Portable, document, and live components each receive their own context, and all of them are Content and produce Content.
     direction LR
     class ViewContext
     class DocumentContext
@@ -135,53 +134,36 @@ classDiagram
     ViewContext <|-- DocumentContext
     ViewContext <|-- LiveContext
 
-    class Component
-    class Scope
-    class IntoElement
+    class Content
     class TagElement
-
-    class DocumentComponent
-    class DocumentScope
-    class DocumentContent
-    class DocumentElement
-
-    class LiveComponent
-    class LiveScope
-    class LiveContent
     class LiveElement
+    Content <|-- TagElement
+    Content <|-- LiveElement
+
+    class Component
+    class DocumentComponent
+    class LiveComponent
+    Content <|-- Component
+    Content <|-- DocumentComponent
+    Content <|-- LiveComponent
 
     Component ..> ViewContext : receives
-    Component ..> IntoElement : produces
-    Scope ..> ViewContext : receives
-    Scope ..> TagElement : host
-
     DocumentComponent ..> DocumentContext : receives
-    DocumentComponent ..> DocumentContent : produces
-    DocumentScope ..> DocumentContext : receives
-    DocumentScope ..> DocumentElement : host
-    DocumentElement ..> IntoElement : wraps
-    DocumentContent <|-- IntoElement
-    DocumentContent <|-- DocumentComponent
-    DocumentContent <|-- DocumentScope
-
     LiveComponent ..> LiveContext : receives
-    LiveComponent ..> LiveContent : produces
-    LiveScope ..> LiveContext : receives
-    LiveScope ..> LiveElement : host
-    LiveElement ..> IntoElement : wraps or accepts
 ```
 
-- **Closed portable tree**: `Element` is sealed. Concrete builders (`TagElement`, `FragmentElement`) write into package-internal storage. Each package that keeps such data (`core`, `css`, `components`, `document`) opens it to the library through one accessor, implemented beside the data and registered at class load: `AuthoringAccess`, `CssAccess`, `WidgetBridge`, and `DocumentAccess`. These four pairs are the only packages that depend on each other in both directions. Public builders stay free of inspection escape hatches.
-- **Parameterized backend payloads**: Document lowering (`DocumentPass`) and live lowering (`ViewRenderer`) both extend `ViewExpansion<C, M>`, which expands every `Placement<C, M>`. `C` is the context the callbacks of the family receive, and `M` is backend-owned data. Each backend lowers only the placements that extend `Placement.Extension`. Document leaves carry trusted HTML or a script, and Wasm mount hosts their activation (`DocumentPayload`); live hosts carry event/control/widget bindings and live leaves carry effects.
-- **Composition across families**: `Live.compose` and `Documents.compose` place content of their family in a portable layout. The layout holds only an opaque `PortableNode.Place`, and `internal.authoring.Composition` keeps the content each place stands for. `ViewExpansion` resolves a place while it expands that composition, so portable components never see a backend type.
-- **Explicit scope hosts**: Every scope family returns its single authored host (`TagElement`, `DocumentElement`, or `LiveElement`). `ScopeDefinition` shares `scopeName()`, `scopeId()`, and `configureScope(ScopeStyle)`. Expansion stamps `data-scope` and `data-scope-id` directly onto the returned host without inserting wrapper elements or overwriting inner scopes.
+- **Closed portable tree**: `Element` is sealed. Concrete builders (`TagElement`, `FragmentElement`) write into package-internal storage. Each package that keeps such data (`core`, `css`, `components`) opens it to the library through one accessor, implemented beside the data and registered at class load: `AuthoringAccess`, `CssAccess`, and `WidgetBridge`. These three pairs are the only packages that depend on each other in both directions. Public builders stay free of inspection escape hatches.
+- **Parameterized backend payloads**: Document lowering (`DocumentPass`) and live lowering (`LivePass`) both extend `ViewExpansion<C, M>`, which expands every `Placement<C, M>`. `C` is the context the callbacks of the family receive, and `M` is backend-owned data. Each backend lowers only the placements that extend `Placement.Extension`. Document leaves carry trusted HTML or a script, and Wasm mount hosts their activation (`DocumentPayload`); live hosts carry event/control/widget bindings and live leaves carry effects.
+- **Content of one backend**: Content that only one backend lowers enters the shared tree as an opaque `internal.authoring.BackendContent`. `ViewExpansion` hands it to the backend where it appears, so shared components never see a backend type. The backend that owns it lowers it there. A browser root reports content of a document as `document-only-content`. A document shows the `still()` content that live content supplies, but only inside a mount fallback or `Documents.still`. Elsewhere it reports `live-outside-root`.
+- **Handlers on portable elements**: `TagElement` keeps its click handler and bound values in `internal.authoring.Interaction`. `ViewExpansion.interact` hands them to the backend. `LivePass` turns them into the same bindings that `LiveElement` creates, and `DocumentPass` leaves the element in its initial state.
+- **Explicit scope hosts**: Every scope family returns its single authored host (`TagElement` or `LiveElement`). `ScopeDefinition` shares `scopeName()`, `scopeId()`, and `configureScope(ScopeStyle)`. Expansion stamps `data-scope` and `data-scope-id` directly onto the returned host without inserting wrapper elements or overwriting inner scopes.
 - **Context isolation and lifetime**: Every callback receives a context backed by `internal.engine.ExpansionContext`. Portable components always receive `ViewContext` even when expanded inside a document or live root, preventing cross-family leakage. `internal.engine.ViewState` owns `StateKey` state, bound identities, and diagnostics for one expansion (one compiled page or one attempted live render); rejected browser renders discard it. `internal.page.DocumentPass`, the document expansion, also holds static outline headings and head, document-end, and script contributions.
 
 ## Built-in components and widgets
 
-Portable built-in widgets extend package-private `BuiltinComponent` (no new identity scope; records class name in diagnostics) or `BuiltinScope<B>` (adapts a private `Scope` for stable scope naming, CSS scoping, and instance ID). `Modal` and `Drawer` share `DialogView`; `DocumentElement.of(...)` and `LiveElement.of(...)` each call `TagHost.toTagElement()` once. Implementations return a fresh tag. For a stored tag, use `tag.copy()` to isolate host edits while preserving child objects and reference handles.
+Portable built-in widgets extend package-private `BuiltinComponent` (no new identity scope; records class name in diagnostics) or `BuiltinScope<B>` (adapts a private `Scope` for stable scope naming, CSS scoping, and instance ID). `Modal` and `Drawer` share `DialogView`; `LiveElement.of(...)` calls `TagHost.toTagElement()` once. Implementations return a fresh tag. For a stored tag, use `tag.copy()` to isolate host edits while preserving child objects and reference handles.
 
-Widgets that number, collect, or preload across a page (`Footnote`, `Footnotes`, `TableOfContents`, `DocLayout`, `HeroImage`, `DocumentSection`) live in `tessera-compiler`'s `document.components`. Portable widgets never import `document` or `browser`. Interactive portable widgets (`ContentTabs`, `SearchPalette`, `Dropdown` command menus, `ColorSchemeToggle`, `CopyButton`) declare an `internal.authoring.BundledBehavior`: static lowering attaches its bundled ES module. In a browser root, `internal.mount.LiveBehavior` finds copy buttons, color scheme pickers and tooltips by their markup and attaches a controller. Widgets whose state an application can own have `tessera-browser` adapters instead, which read the widget's parts through `internal.components.WidgetBridge` and attach the Java controllers of `internal.widget` to the same markup.
+Widgets that number, collect, or preload across a page (`Footnote`, `Footnotes`, `TableOfContents`, `DocLayout`, `HeroImage`) live in `tessera-compiler`'s `document.components`. Portable widgets never import `document` or `browser`. Interactive portable widgets (`ContentTabs`, `SearchPalette`, `Dropdown` command menus, `ColorSchemeToggle`, `CopyButton`) declare an `internal.authoring.BundledBehavior`: static lowering attaches its bundled ES module. In a browser root, `internal.mount.LiveBehavior` finds copy buttons, color scheme pickers and tooltips by their markup and attaches a controller. Widgets whose state an application can own have `tessera-browser` adapters instead, which read the widget's parts through `internal.components.WidgetBridge` and attach the Java controllers of `internal.widget` to the same markup.
 
 A `Heading` attaches `OutlineHeading` metadata to its element. `DocumentPass` collects it and resolves each target's fragment ID after linking, for both `TableOfContents` and `search-index.json`.
 

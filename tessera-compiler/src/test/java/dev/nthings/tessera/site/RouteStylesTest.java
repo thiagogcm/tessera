@@ -32,16 +32,16 @@ class RouteStylesTest {
   @Test
   void sharesThePrefixAndKeepsLaterRepeatedRulesInOrder() {
     var site = COMPILER.compile(SiteDefinition.of(article("/", 19), article("/guide", 21)));
-    var home = site.stylesheets("/");
-    var guide = site.stylesheets("/guide/");
+    var home = site.page("/").stylesheets();
+    var guide = site.page("/guide/").stylesheets();
     assertThat(guide).hasSize(2).startsWith(home.getFirst()).doesNotContain(home.getLast());
     assertThat(site.assets().get(home.getFirst()).textContent())
         .contains("max-inline-size:1072px", "font-size:37px")
         .doesNotContain("font-size:17px", "font-size:19px", "font-size:21px");
-    assertThat(site.page("/").css())
+    assertThat(site.css("/"))
         .containsSubsequence("font-size:19px", "font-size:17px")
         .doesNotContain("font-size:21px");
-    assertThat(site.page("/guide/").css())
+    assertThat(site.css("/guide/"))
         .containsSubsequence("font-size:17px", "font-size:21px")
         .doesNotContain("font-size:19px");
     var rendered = RenderedPage.of(site, "/guide/");
@@ -57,10 +57,10 @@ class RouteStylesTest {
     var after =
         COMPILER.compile(
             SiteDefinition.of(article("/", 18), article("/first", 21), article("/second", 21)));
-    assertThat(before.stylesheets("/first")).isEqualTo(before.stylesheets("/second"));
-    assertThat(after.stylesheets("/")).isNotEqualTo(before.stylesheets("/"));
-    assertThat(after.stylesheets("/second")).isEqualTo(before.stylesheets("/second"));
-    assertThat(after.pages().get("/first")).isEqualTo(before.pages().get("/first"));
+    assertThat(before.page("/first").stylesheets()).isEqualTo(before.page("/second").stylesheets());
+    assertThat(after.page("/").stylesheets()).isNotEqualTo(before.page("/").stylesheets());
+    assertThat(after.page("/second").stylesheets()).isEqualTo(before.page("/second").stylesheets());
+    assertThat(after.page("/first").html()).isEqualTo(before.page("/first").html());
   }
 
   @Test
@@ -77,13 +77,11 @@ class RouteStylesTest {
                 SiteRoute.of(
                     "/languages",
                     PageDocument.of("Languages", main(tabs, p("Compare").fontSize(px(33)))))));
-    assertThat(site.stylesheets("/")).hasSize(1);
-    assertThat(site.page("/").css())
-        .contains("@keyframes attention")
-        .doesNotContain("font-size:33px");
-    var shared = site.stylesheets("/").getFirst();
-    assertThat(site.stylesheets("/languages")).startsWith(shared).hasSize(2);
+    assertThat(site.page("/").stylesheets()).hasSize(1);
+    assertThat(site.css("/")).contains("@keyframes attention").doesNotContain("font-size:33px");
+    var shared = site.page("/").stylesheets().getFirst();
+    assertThat(site.page("/languages").stylesheets()).startsWith(shared).hasSize(2);
     var single = COMPILER.compile(SiteDefinition.of(article("/", 19)));
-    assertThat(single.stylesheets("/")).hasSize(1);
+    assertThat(single.page("/").stylesheets()).hasSize(1);
   }
 }

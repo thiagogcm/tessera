@@ -9,10 +9,10 @@ import static dev.nthings.tessera.core.Elements.span;
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ClosedBy;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -31,6 +31,7 @@ import dev.nthings.tessera.internal.components.Icons;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.components.WidgetBridge.SearchParts;
 import dev.nthings.tessera.internal.components.WidgetBridge.SearchResult;
+import dev.nthings.tessera.internal.css.Tint;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -98,6 +99,11 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   public static final ComponentPart<SearchPalette> DESCRIPTION =
       new ComponentPart<>(":scope .palette-item-desc");
 
+  /// The matched text in the description of an [#INDEXED_RESULT]. It has no box, so only colors and
+  /// text decorations apply.
+  public static final ComponentPart<SearchPalette> MATCH =
+      new ComponentPart<>(DESCRIPTION.selector() + "::highlight(tessera-search-match)");
+
   /// Close of this SearchPalette.
   public static final ComponentPart<SearchPalette> CLOSE =
       new ComponentPart<>(":scope .palette-header > button[command=close]");
@@ -108,7 +114,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   private @Nullable Slot<Result> resultSlot;
   private @Nullable Slot<String> triggerSlot;
   private @Nullable Slot<String> emptySlot;
-  private @Nullable IntoElement footerContent;
+  private @Nullable Content footerContent;
 
   /// Replaces the inside of each authored result link. The title, description and badge remain its
   /// accessible name, including those the slot omits. Results fetched from an index use the browser
@@ -131,7 +137,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   /// Replaces the keyboard hints at the bottom of the palette.
-  public SearchPalette footerContent(IntoElement content) {
+  public SearchPalette footerContent(Content content) {
     footerContent = content;
     return this;
   }
@@ -221,6 +227,10 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   private List<Shortcut> shortcuts = List.of(Shortcut.MOD_K, Shortcut.SLASH);
   private String placeholder = "Search documentation, routes, and sections...";
   private String triggerLabel = "Search docs...";
+  private String label = "Quick open command palette";
+  private String inputLabel = "Search query";
+  private String resultsLabel = "Search navigation links";
+  private String closeLabel = "Esc, close search palette";
   private final Map<String, List<Item>> groupedItems = new LinkedHashMap<>();
 
   private SearchPalette() {}
@@ -239,6 +249,31 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   /// Sets the visible text of the [#triggerButton()]. The default is `Search docs...`.
   public SearchPalette triggerLabel(String label) {
     this.triggerLabel = label;
+    return this;
+  }
+
+  /// Sets the accessible name of the dialog. The default is `Quick open command palette`.
+  public SearchPalette label(String label) {
+    this.label = label;
+    return this;
+  }
+
+  /// Sets the accessible name of the search field. The default is `Search query`.
+  public SearchPalette inputLabel(String label) {
+    this.inputLabel = label;
+    return this;
+  }
+
+  /// Sets the accessible name of the list of links. The default is `Search navigation links`.
+  public SearchPalette resultsLabel(String label) {
+    this.resultsLabel = label;
+    return this;
+  }
+
+  /// Sets the accessible name of the close button, which shows `Esc`. Start with that text, so
+  /// speech input finds the button by what it shows. The default is `Esc, close search palette`.
+  public SearchPalette closeLabel(String label) {
+    this.closeLabel = label;
     return this;
   }
 
@@ -266,7 +301,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   /// A search icon that opens the palette, named by the trigger label, for a bar too narrow for
   /// [#triggerButton()]. It advertises the same shortcuts without showing a key hint.
   public TagElement triggerIcon() {
-    return opener(Button.icon(triggerLabel, Icons.search()));
+    return opener(Button.icon(triggerLabel, Icons.search()), shortcuts);
   }
 
   /// Creates a button that opens the palette with `command="show-modal"`, showing the trigger label
@@ -274,11 +309,16 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   /// lists every shortcut, and in a static document the palette's script opens the first palette
   /// whose trigger advertises the chord pressed. Returns a plain [TagElement].
   public TagElement triggerButton() {
+    return triggerButton(shortcuts);
+  }
+
+  TagElement triggerButton(List<Shortcut> shortcuts) {
     if (triggerSlot != null || !styled()) {
       return opener(
-          Button.of(triggerLabel, triggerSlot).tone(Tone.NEUTRAL).variant(Variant.OUTLINE));
+          Button.of(triggerLabel, triggerSlot).tone(Tone.NEUTRAL).variant(Variant.OUTLINE),
+          shortcuts);
     }
-    var content = new ArrayList<IntoElement>();
+    var content = new ArrayList<Content>();
     content.add(Icons.search());
     content.add(span().text(triggerLabel));
     if (!shortcuts.isEmpty()) {
@@ -294,9 +334,10 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
       content.add(hint.ariaHidden(true));
     }
     return opener(
-            Button.showing(content.toArray(IntoElement[]::new))
+            Button.showing(content.toArray(Content[]::new))
                 .tone(Tone.NEUTRAL)
-                .variant(Variant.OUTLINE))
+                .variant(Variant.OUTLINE),
+            shortcuts)
         .justifyStart()
         .bg(Tokens.SURFACE_CARD)
         .textColor(Tokens.TEXT_MUTED)
@@ -304,7 +345,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   /// The element of `trigger`, set to open this palette and to advertise its shortcuts.
-  private TagElement opener(Button trigger) {
+  private TagElement opener(Button trigger, List<Shortcut> shortcuts) {
     return trigger
         .onlyIf(!styled(), Button::unstyled)
         .command(dialog, BuiltinCommand.SHOW_MODAL)
@@ -344,11 +385,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     var input = ElementRef.scoped("input");
     var empty = ElementRef.scoped("empty");
     var results = new ArrayList<SearchResult>();
-    var list =
-        div()
-            .attr("class", "palette-results")
-            .role(Role.REGION)
-            .ariaLabel("Search navigation links");
+    var list = div().attr("class", "palette-results").role(Role.REGION).ariaLabel(resultsLabel);
     groupedItems.forEach((title, items) -> {
       var group =
           div()
@@ -373,7 +410,6 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     var status =
         Elements.p().id(empty).attr("class", "palette-empty").boolAttr("hidden").role(Role.STATUS);
     list.child(emptySlot == null ? status.text(message) : status.child(emptySlot.render(message)));
-    var close = "Esc, close search palette";
     var footer = footer().attr("class", "palette-footer");
     if (footerContent != null) {
       footer.child(footerContent);
@@ -384,7 +420,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
         Elements.dialog()
             .id(dialog)
             .closedBy(ClosedBy.ANY)
-            .ariaLabel("Quick open command palette")
+            .ariaLabel(label)
             .children(
                 Elements.search()
                     .attr("class", "palette-header")
@@ -396,10 +432,10 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                             .attr("placeholder", placeholder)
                             .attr("autocomplete", "off")
                             .boolAttr("autofocus")
-                            .ariaLabel("Search query"),
+                            .ariaLabel(inputLabel),
                         (styled()
-                                ? Button.of(close, Formatting.keybinding("Esc"))
-                                : Button.of(close, span("Esc")).unstyled())
+                                ? Button.of(closeLabel, Formatting.keybinding("Esc"))
+                                : Button.of(closeLabel, span("Esc")).unstyled())
                             .tone(Tone.NEUTRAL)
                             .variant(Variant.GHOST)
                             .size(Size.SM)
@@ -507,6 +543,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
         .select(":scope .palette-item-main", s -> s.flex().flexCol().gap(CssLength.rem(0.15)))
         .part(RESULT_TITLE, s -> s.fontSize(Tokens.FONT_SIZE_SM).fontWeight(500))
         .part(DESCRIPTION, s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
+        .part(MATCH, s -> s.bg(Tint.HIGHLIGHT.fill(Tone.ACCENT)).textColor(Tokens.TEXT_PRIMARY))
         .select(
             // The arrow of a result without a badge.
             RESULT.selector() + ":has(> .palette-item-main:only-child)::after",

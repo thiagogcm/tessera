@@ -1,4 +1,4 @@
-package dev.nthings.tessera.internal.live;
+package dev.nthings.tessera.internal.portable;
 
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.fragment;
@@ -6,9 +6,9 @@ import static dev.nthings.tessera.core.Elements.li;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.ul;
-import static dev.nthings.tessera.internal.live.LiveDom.dom;
-import static dev.nthings.tessera.internal.live.LiveDom.page;
-import static dev.nthings.tessera.internal.live.LiveDom.semantics;
+import static dev.nthings.tessera.internal.portable.LinkedDom.dom;
+import static dev.nthings.tessera.internal.portable.LinkedDom.page;
+import static dev.nthings.tessera.internal.portable.LinkedDom.semantics;
 import static dev.nthings.tessera.support.Snapshots.render;
 import static dev.nthings.tessera.support.Snapshots.styleRules;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,12 +23,11 @@ import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.ImageSources;
 import dev.nthings.tessera.core.BuiltinCommand;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.Scope;
@@ -48,7 +47,6 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.page.PageDocument;
@@ -63,11 +61,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@DisplayName("Static and live backend parity")
-class BackendParityTest {
+@DisplayName("Document and portable tree parity")
+class DocumentParityTest {
 
   @Test
-  @DisplayName("both backends render the same semantics and the same component and utility rules")
+  @DisplayName(
+      "the document and portable tree render the same semantics and the same component and utility"
+          + " rules")
   void expansionPreservesSemanticsAndStyles() {
     var content =
         main()
@@ -97,7 +97,9 @@ class BackendParityTest {
   }
 
   @Test
-  @DisplayName("both backends compile spring, state, container and scope rules byte-identically")
+  @DisplayName(
+      "the document and portable tree compile spring, state, container and scope rules"
+          + " byte-identically")
   void conditionalRulesMatchAcrossBackends() {
     var wide = Container.unnamed(Container.Type.INLINE_SIZE).atLeast(CssLength.rem(30));
     var content =
@@ -145,8 +147,8 @@ class BackendParityTest {
 
   @ParameterizedTest
   @MethodSource("invalidContent")
-  @DisplayName("both backends reject the same element and reference errors")
-  void bothBackendsRejectTheSameErrors(IntoElement content, List<String> rules) {
+  @DisplayName("the document and portable tree reject the same element and reference errors")
+  void bothBackendsRejectTheSameErrors(Content content, List<String> rules) {
     assertThat(Diagnostics.rules(() -> render(content))).containsExactlyInAnyOrderElementsOf(rules);
     assertThat(Diagnostics.rules(() -> page(content))).containsExactlyInAnyOrderElementsOf(rules);
   }
@@ -172,12 +174,14 @@ class BackendParityTest {
   }
 
   @Test
-  @DisplayName("an outline heading renders alike in both backends and feeds the document outline")
+  @DisplayName(
+      "an outline heading renders alike in the document and portable tree and feeds the document"
+          + " outline")
   void outlineHeadingFeedsTheDocumentOutline() {
     var target = ElementRef.page("intro");
     var heading = Heading.of(2, "Intro").id(target).outline(target);
     var live = dom(render(main().child(heading)));
-    var page = page(DocumentElement.of(main()).child(heading).child(new OutlineEcho()));
+    var page = page(main().child(heading).child(new OutlineEcho()));
 
     for (var document : List.of(live, page)) {
       assertThat(document.select("h2").text()).isEqualTo("Intro");
@@ -187,7 +191,7 @@ class BackendParityTest {
   }
 
   @Test
-  @DisplayName("an unbound outline fails static linking and still renders live")
+  @DisplayName("an unbound outline fails static linking and renders in the portable tree")
   void unboundOutlineFailsStaticLinking() {
     var content = main().child(Heading.of(2, "Missing").outline(ElementRef.page("missing")));
 
@@ -198,7 +202,7 @@ class BackendParityTest {
   }
 
   @Test
-  @DisplayName("bundled icons render as SVG elements in both backends")
+  @DisplayName("bundled icons render as SVG elements in the document and portable tree")
   void bundledIconsRenderAsSvg() {
     var content = main().child(Callout.of(Callout.Kind.NOTE, "Read this"));
     var page = page(content);
@@ -280,7 +284,7 @@ class BackendParityTest {
   /// Renders the titles collected before this component expands.
   private static final class OutlineEcho implements DocumentComponent {
     @Override
-    public DocumentContent expand(DocumentContext context) {
+    public Content expand(DocumentContext context) {
       var titles = context.headings().stream().map(OutlineHeading::title).toList();
       return p().text(String.join(",", titles));
     }

@@ -4,42 +4,42 @@ import dev.nthings.tessera.browser.event.BrowserEvent;
 import dev.nthings.tessera.browser.event.EventOption;
 import dev.nthings.tessera.browser.event.EventType;
 import dev.nthings.tessera.browser.event.Events;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.core.Element;
+import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.foundation.FluentBuilder;
-import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.authoring.ControlValues;
 import dev.nthings.tessera.internal.engine.Placement;
-import dev.nthings.tessera.internal.mount.ControlProperties;
 import dev.nthings.tessera.internal.mount.EventListener;
 import dev.nthings.tessera.internal.mount.LiveBehavior;
 import dev.nthings.tessera.internal.mount.WidgetBinding;
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
-/// A portable host element with live behavior: Java event handlers, controlled form properties and
-/// live children. Wrapping does not change the portable element, which stays valid for static
-/// pages; the live behavior belongs to this wrapper. The host keeps its own attributes, styles and
-/// children; children added here follow them.
+/// An element that handles any browser event or controls form properties one by one. A click
+/// handler or a bound value needs no wrapper: see [TagElement#onClick(Runnable)] and
+/// [TagElement#bindValue(String, Consumer)]. Where the element and this wrapper handle one event,
+/// the element's handler runs first, and the options given here apply to both. Wrapping does not
+/// change the original element, which stays valid for static pages; the live behavior belongs to
+/// this wrapper. The host keeps its own attributes, styles and children; children added here follow
+/// them.
 ///
 /// ```java
-/// LiveElement.of(Button.of("Save")).onClick(root.update(this::save));
-/// LiveElement.of(Forms.input("name", InputType.TEXT)).bindValue(name).onValueChange(value -> name = value);
+/// LiveElement.of(Elements.textarea().bindValue(draft, text -> draft = text))
+///     .on(Events.KEYDOWN, event -> submitOnEnter(event));
 /// ```
-public final class LiveElement implements LiveContent, FluentBuilder<LiveElement> {
+public final class LiveElement
+    implements Content, ParentElement<LiveElement>, FluentBuilder<LiveElement> {
 
   private final TagElement host;
   private final Map<EventListener.Key, EventListener> events = new LinkedHashMap<>();
-  private ControlProperties controls = ControlProperties.UNCONTROLLED;
+  private ControlValues controls = ControlValues.NONE;
   private @Nullable WidgetBinding widget;
-  private final List<Placement<LiveContext, LiveBehavior>> children = new ArrayList<>();
 
   private LiveElement(TagElement host) {
     this.host = host;
@@ -75,10 +75,12 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
     return this;
   }
 
-  /// Runs `handler` synchronously when the host is clicked, within the click's user activation, so
-  /// it may open a modal dialog.
-  public LiveElement onClick(Runnable handler) {
-    return on(Events.CLICK, _ -> handler.run());
+  /// Runs `action` when the host is clicked and then renders the root again, as
+  /// [TagElement#onClick(Runnable)] does. To handle a click without a render, use `on(Events.CLICK,
+  /// handler)`.
+  public LiveElement onClick(Runnable action) {
+    host.onClick(action);
+    return this;
   }
 
   /// Binds the current value of a value-editable input, textarea or single select to application
@@ -118,7 +120,7 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
         EventListener.of(
             Events.INPUT,
             event -> handler.accept(event.control().value()),
-            ControlProperties.Kind.VALUE));
+            EventListener.Kind.VALUE));
   }
 
   /// Reports the checked state on a native `change` event from a checkbox or radio.
@@ -127,7 +129,7 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
         EventListener.of(
             Events.CHANGE,
             event -> handler.accept(event.control().checked()),
-            ControlProperties.Kind.CHECKED));
+            EventListener.Kind.CHECKED));
   }
 
   /// Reports the selected values of a multiple select in option order on a native `input` event.
@@ -136,58 +138,13 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
         EventListener.of(
             Events.INPUT,
             event -> handler.accept(event.control().selectedValues()),
-            ControlProperties.Kind.SELECTION));
+            EventListener.Kind.SELECTION));
   }
 
-  /// Adds portable `child` as the next child. Throws IllegalStateException for a void host.
-  public LiveElement child(IntoElement child) {
-    return append(new Placement.Portable<>(child.intoElement()));
-  }
-
-  /// Adds live `child` as the next child. Throws IllegalStateException for a void host.
-  public LiveElement child(LiveContent child) {
-    return append(LiveTree.capture(child));
-  }
-
-  /// Adds a text child, escaped on output.
-  public LiveElement text(String text) {
-    return child(Elements.text(text));
-  }
-
-  /// Adds portable children in order.
-  public LiveElement children(IntoElement first, IntoElement... rest) {
-    child(first);
-    for (var child : rest) {
-      child(child);
-    }
-    return this;
-  }
-
-  /// Adds each live child in order.
-  public LiveElement children(LiveContent... children) {
-    for (var child : children) {
-      append(LiveTree.capture(child));
-    }
-    return this;
-  }
-
-  /// Adds each live child in iteration order.
-  public LiveElement children(Collection<? extends LiveContent> children) {
-    for (var child : children) {
-      append(LiveTree.capture(child));
-    }
-    return this;
-  }
-
-  /// Adds each live child from `stream` in order. The stream is consumed.
-  public LiveElement children(Stream<? extends LiveContent> stream) {
-    stream.sequential().forEachOrdered(this::child);
-    return this;
-  }
-
-  private LiveElement append(Placement<LiveContext, LiveBehavior> child) {
-    AuthoringAccess.get().tag(host).requireChildren();
-    children.add(child);
+  /// Adds `child` as the next child. Throws IllegalStateException for a void host.
+  @Override
+  public LiveElement child(Content child) {
+    host.child(child);
     return this;
   }
 
@@ -197,12 +154,33 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
   }
 
   @Override
-  public LiveTree intoLiveTree() {
-    return new LiveTree(capture());
+  public Element intoElement() {
+    return new LiveTree(capture(), this::still).intoElement();
+  }
+
+  /// The host without its handlers. A button that waits for them is disabled, and a bound control
+  /// shows its state.
+  private Content still() {
+    var still = host.copy();
+    if (events.keySet().stream().anyMatch(key -> key.type().equals(Events.CLICK.name()))) {
+      still.onClick(() -> {});
+    }
+    var value = controls.value();
+    if (value != null) {
+      still.initialValue(value);
+    }
+    var checked = controls.checked();
+    if (checked != null) {
+      still.initialChecked(checked);
+    }
+    var selected = controls.selectedValues();
+    if (selected != null) {
+      still.initialSelectedValues(selected);
+    }
+    return still;
   }
 
   Placement.Host<LiveContext, LiveBehavior> capture() {
-    return new Placement.Host<>(
-        host, children, new LiveBehavior.Bindings(events, controls, widget));
+    return new Placement.Host<>(host, new LiveBehavior.Bindings(events, controls, widget, false));
   }
 }

@@ -1,16 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.label;
-import static dev.nthings.tessera.core.Elements.select;
-import static dev.nthings.tessera.core.Elements.strong;
+import module java.base;
+import module dev.nthings.tessera.browser;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.visualization.FacetMenu;
-import dev.nthings.tessera.core.AriaLive;
-import dev.nthings.tessera.visualization.CrossFilter;
-import java.util.List;
+import static dev.nthings.tessera.core.Elements.*;
 
 public class Filters {
   record Request(String service, boolean failed, int millis) {}
@@ -27,14 +20,14 @@ public class Filters {
       failed -> failed ? "error" : "ok", failed -> failed ? "Failed" : "Succeeded");
   private CrossFilter<Request> filter = new CrossFilter<>();
 
-  private LiveElement view() {
+  private TagElement view() {
     var matches = filter.matches(requests);
     var counts = filter.counts(services.facet(), requests);
     var service = services.bind(select(), "All services", counts, () -> filter, next -> filter = next);
     var outcome = outcomes.bind(select(), "All outcomes", () -> filter, next -> filter = next);
-    var panel = LiveElement.of(div())
-        .child(LiveElement.of(label("Service ")).child(service))
-        .child(LiveElement.of(label("Outcome ")).child(outcome))
+    var panel = div()
+        .child(label("Service ").child(service))
+        .child(label("Outcome ").child(outcome))
         .child(strong("Matching requests " + matches.size()).ariaLive(AriaLive.POLITE));
     for (var row : matches) {
       panel.child(div(row.service() + " · " + row.millis() + " ms"));
@@ -49,6 +42,6 @@ public class Filters {
   public static void main(String[] args) {
     var app = new Filters();
     app.filter = app.filter.where(app.outcomes.facet(), true);
-    app.view().intoLiveTree();
+    app.view().intoElement();
   }
 }

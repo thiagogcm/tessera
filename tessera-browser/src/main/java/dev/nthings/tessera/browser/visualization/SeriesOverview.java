@@ -1,10 +1,9 @@
 package dev.nthings.tessera.browser.visualization;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveComponent;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
@@ -16,7 +15,6 @@ import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesView;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.LongFunction;
@@ -37,8 +35,10 @@ public final class SeriesOverview<T> implements LiveComponent {
   private final CssColor accent;
   private final LongFunction<String> format;
   private final Function<RegularSeries<T>, SeriesChart<T>> prepare;
-  private @Nullable RegularSeries<T> prepared;
-  private @Nullable SeriesChart<T> chart;
+
+  private record Prepared<T>(RegularSeries<T> source, SeriesChart<T> chart) {}
+
+  private @Nullable Prepared<T> prepared;
   private @Nullable TimeBrush brush;
 
   /// Prepare the chart once per displayed overview snapshot. Use the supplied series and a stable
@@ -62,8 +62,8 @@ public final class SeriesOverview<T> implements LiveComponent {
   }
 
   /// Native endpoints and range actions sharing this view and its time formatter.
-  public TimeControls controls(BrowserRoot root) {
-    return new TimeControls(root, view, format);
+  public TimeControls controls() {
+    return new TimeControls(view, format);
   }
 
   /// Pass this to [LiveSeries#watch] to hold the displayed domain during a drag.
@@ -72,27 +72,26 @@ public final class SeriesOverview<T> implements LiveComponent {
   }
 
   @Override
-  public LiveContent expand(LiveContext context) {
+  public Content expand(LiveContext context) {
     var series = view.overview();
-    if (chart == null || prepared != series) {
+    if (prepared == null || prepared.source() != series) {
       var next = prepare.apply(series);
       var plot = next.plot();
       if (!plot.window().equals(series.window())
-          || (chart != null && plot.width() != chart.plot().width())) {
+          || (prepared != null && plot.width() != prepared.chart().plot().width())) {
         throw new IllegalArgumentException("Use the full time domain and a stable SVG width");
       }
-      chart = next;
-      prepared = series;
+      prepared = new Prepared<>(series, next);
     }
+    var chart = prepared.chart();
     if (brush == null) {
-      brush = TimeBrush.svg(chart.plot().width(), (_, point) -> center(point.x()));
+      brush = TimeBrush.timeline(chart.plot().width(), this::center);
     }
     return overview(context.root(), chart, brush);
   }
 
-  private void center(double x) {
+  private void center(long time) {
     var current = view.viewport();
-    long time = Objects.requireNonNull(chart).plot().timeAt(x);
     view.navigate(
         current.window().equals(current.domain())
             ? current.centeredBuckets(time, tapBuckets)
@@ -100,7 +99,7 @@ public final class SeriesOverview<T> implements LiveComponent {
   }
 
   /// The full series with the current interval outlined and a translucent drag preview.
-  private LiveContent overview(BrowserRoot root, SeriesChart<T> chart, TimeBrush brush) {
+  private Content overview(BrowserRoot root, SeriesChart<T> chart, TimeBrush brush) {
     var window = view.viewport().window();
     var selection =
         chart
@@ -122,27 +121,25 @@ public final class SeriesOverview<T> implements LiveComponent {
                 Elements.span(view.following() ? "" : summary).role(Role.STATUS))
             .id(range)
             .tabularNums();
-    return Live.compose(at ->
-        Elements.div(
-            label,
-            chart.layout(
-                Optional.empty(),
-                svg -> {
-                  var keys = ElementRef.anonymous();
-                  svg.ariaDescribedBy(range, keys)
-                      .cursor(Cursor.GRAB)
-                      .on(
-                          State.FOCUS_VISIBLE,
-                          s -> s.outline(Border.solid(CssLength.px(2), accent)))
-                      .child(selection);
-                  return Elements.div(
-                          Elements.span(
-                                  "Use arrows to pan, plus and minus to zoom, Home to reset and Escape to cancel a drag.")
-                              .id(keys)
-                              .visuallyHidden(),
-                          at.place(brush.bind(root, svg, view)),
-                          brush.overlay().bg(accent).opacity(.3))
-                      .relative();
-                })));
+    return Elements.div(
+        label,
+        chart.layout(
+            Optional.empty(),
+            svg -> {
+              var keys = ElementRef.anonymous();
+              svg.ariaDescribedBy(range, keys)
+                  .cursor(Cursor.GRAB)
+                  .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(CssLength.px(2), accent)))
+                  .child(selection);
+              return Elements.div(
+                      Elements.span(
+                              "Use arrows to pan, plus and minus to zoom, Home to reset and Escape"
+                                  + " to cancel a drag.")
+                          .id(keys)
+                          .visuallyHidden(),
+                      brush.bind(root, svg, view),
+                      brush.overlay().bg(accent).opacity(.3))
+                  .relative();
+            }));
   }
 }

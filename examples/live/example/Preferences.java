@@ -1,11 +1,8 @@
 package example;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.css.ColorScheme;
-import dev.nthings.tessera.css.Media;
+import module dev.nthings.tessera.browser;
+
+import static dev.nthings.tessera.core.Elements.*;
 
 public class Preferences {
   private static final String DARK = "(prefers-color-scheme: dark)";
@@ -13,20 +10,20 @@ public class Preferences {
   private boolean motionSafe;
   private boolean lockLight;
 
-  private LiveElement view(Runnable toggle) {
+  private TagElement view() {
     // The application can override the system palette without changing the browser query.
-    return LiveElement.of(Elements.div()
-            .colorScheme(lockLight ? ColorScheme.LIGHT : ColorScheme.LIGHT_DARK))
-        .child(Elements.p(dark ? "System prefers dark" : "System prefers light"))
-        .child(Elements.p(motionSafe ? "Motion allowed" : "Motion reduced"))
-        .child(LiveElement.of(Elements.button(lockLight ? "Follow system" : "Use light"))
-            .onClick(toggle));
+    return div()
+        .colorScheme(lockLight ? ColorScheme.LIGHT : ColorScheme.LIGHT_DARK)
+        .child(p(dark ? "System prefers dark" : "System prefers light"))
+        .child(p(motionSafe ? "Motion allowed" : "Motion reduced"))
+        .child(button(lockLight ? "Follow system" : "Use light")
+            .onClick(() -> lockLight = !lockLight));
   }
 
   public BrowserRoot mount(String hostId) {
     return BrowserRoot.mount(hostId, context -> {
       var root = context.root();
-      return view(root.update(() -> lockLight = !lockLight))
+      return view()
           .child(Live.effect("preferences", services -> {
             dark = services.matchesMedia(DARK);
             motionSafe = services.matchesMedia(Media.MOTION_SAFE);
@@ -38,8 +35,6 @@ public class Preferences {
   }
 
   public static void main(String[] args) {
-    var example = new Preferences();
-    example.view(() -> example.lockLight = true).intoLiveTree();
-    assert !example.lockLight;
+    new Preferences().view().intoElement();
   }
 }

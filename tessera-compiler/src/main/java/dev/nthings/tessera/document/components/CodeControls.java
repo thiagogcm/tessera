@@ -7,13 +7,15 @@ import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.CopyButton;
 import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.Variant;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.WidgetBridge;
+import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
 
 /// Adds optional document controls to a portable [CodeBlock]. Each placement has independent
 /// controls. The original listing can still be placed by itself without a script.
@@ -23,8 +25,8 @@ public final class CodeControls extends BuiltinDocumentComponent
       PageScript.fromResource("tessera-code-controls", CodeControls.class, "code-controls.js");
 
   private final CodeBlock block;
-  private boolean copy;
-  private boolean wrap;
+  private @Nullable Consumer<CopyButton> copy;
+  private @Nullable String wrap;
   private boolean separate;
 
   private CodeControls(CodeBlock block) {
@@ -44,13 +46,23 @@ public final class CodeControls extends BuiltinDocumentComponent
   /// Copies [CodeBlock#source()] through the browser clipboard API, which requires a secure
   /// context.
   public CodeControls copyButton() {
-    copy = true;
+    return copyButton(_ -> {});
+  }
+
+  /// As [#copyButton()], with `configure` applied to the button, such as to set its labels.
+  public CodeControls copyButton(Consumer<CopyButton> configure) {
+    copy = configure;
     return this;
   }
 
   /// Toggles wrapping, initially following [CodeBlock#wrapped()].
   public CodeControls wrapButton() {
-    wrap = true;
+    return wrapButton("Wrap");
+  }
+
+  /// As [#wrapButton()], with `label` as the text of the button.
+  public CodeControls wrapButton(String label) {
+    wrap = label;
     return this;
   }
 
@@ -61,19 +73,21 @@ public final class CodeControls extends BuiltinDocumentComponent
   }
 
   @Override
-  DocumentContent expand(DocumentContext context) {
-    if (!copy && !wrap) {
+  Content expand(DocumentContext context) {
+    if (copy == null && wrap == null) {
       return block;
     }
     var target = ElementRef.anonymous();
     var toolbar = div().attr("class", "code-toolbar").boolAttr("data-tessera-code-controls");
-    if (wrap) {
+    if (wrap != null) {
       context.contributeScript(SCRIPT);
       toolbar.child(
-          control("Wrap", target).boolAttr("data-code-wrap").ariaPressed(block.isWrapped()));
+          control(wrap, target).boolAttr("data-code-wrap").ariaPressed(block.isWrapped()));
     }
-    if (copy) {
-      toolbar.child(CopyButton.of(block.source()).ariaControls(target));
+    if (copy != null) {
+      var button = CopyButton.of(block.source());
+      copy.accept(button);
+      toolbar.child(button.ariaControls(target));
     }
     return WidgetBridge.get().codeBlock(block, toolbar, separate, target);
   }

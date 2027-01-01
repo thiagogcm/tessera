@@ -3,8 +3,8 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.span;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.CssColor;
@@ -86,7 +86,7 @@ public final class Badge extends BuiltinComponent implements Styled<Badge>, Flue
   }
 
   /// Adds `icon`, such as structured SVG from [Icon], in an `aria-hidden` span before the text.
-  public Badge icon(IntoElement icon) {
+  public Badge icon(Content icon) {
     this.icon = icon.intoElement();
     return this;
   }

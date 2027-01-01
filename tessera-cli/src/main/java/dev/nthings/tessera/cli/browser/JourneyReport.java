@@ -1,12 +1,13 @@
 package dev.nthings.tessera.cli.browser;
 
 import dev.nthings.tessera.cli.browser.JourneyPlan.Preferences;
+import dev.nthings.tessera.cli.browser.JourneyPlan.Viewport;
 import dev.nthings.tessera.cli.publication.Publications;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// What a journey asks for and, after a run, what the browser showed. Plan values, page text and
-/// URLs stay out of it.
+/// URLs stay out of it. `width` and `height` are the viewport at the start.
 record JourneyReport(
     Publications.Snapshot snapshot,
     String engine,
@@ -23,7 +24,12 @@ record JourneyReport(
 
   /// The page after one step.
   record Observation(
-      int step, String action, Preferences preferences, Object focus, Object measurement) {}
+      int step,
+      String action,
+      Viewport viewport,
+      Preferences preferences,
+      Object focus,
+      Object measurement) {}
 
   /// One request to the site.
   record Transfer(
@@ -65,6 +71,10 @@ record JourneyReport(
           .append(step.step())
           .append(" ")
           .append(step.action())
+          .append(" at ")
+          .append(step.viewport().width())
+          .append("x")
+          .append(step.viewport().height())
           .append(" focus ")
           .append(step.focus())
           .append(" ")

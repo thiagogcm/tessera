@@ -1,4 +1,4 @@
-package dev.nthings.tessera.internal.live;
+package dev.nthings.tessera.internal.mount;
 
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.internal.css.StyleSheet;
@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/// Backend-facing: the linked view tree of one live render ([ViewRenderer]), with its generated
-/// CSS. Linking has resolved element references, control defaults and tooltip companions, so every
-/// node is ready for DOM reconciliation.
+/// Backend-facing: the linked view tree of one live render, with its generated CSS. Linking has
+/// resolved element references, control defaults and tooltip companions, so every node is ready for
+/// DOM reconciliation.
 ///
 /// - `roots`: the top-level nodes.
 /// - `styles`: this render's stylesheet. Its [#styleRules()] are self-contained embedded rules,
@@ -21,8 +21,8 @@ import java.util.Set;
 ///   committed element of a ref.
 /// - `ids`: every DOM id the tree renders, generated or explicit, so a backend can detect
 ///   collisions with other roots.
-public record ViewSnapshot<M>(
-    List<LinkedNode<M>> roots,
+public record ViewSnapshot(
+    List<LinkedNode<LiveBehavior>> roots,
     StyleSheet styles,
     Map<ElementRef, String> references,
     Set<String> ids) {

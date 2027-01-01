@@ -17,8 +17,13 @@ import dev.nthings.tessera.css.PositionArea;
 import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
+import dev.nthings.tessera.support.RenderedPage;
 import java.net.URI;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -32,7 +37,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ElementIdentityTest {
 
   /// Wraps content in a nested id scope.
-  record Panel(String id, IntoElement content) implements Scope {
+  record Panel(String id, Content content) implements Scope {
 
     @Override
     public String scopeId() {
@@ -168,7 +173,7 @@ class ElementIdentityTest {
   @ParameterizedTest
   @MethodSource("ambiguousTargets")
   @DisplayName("an ambiguous command target reports only its binding error")
-  void reportsAmbiguousTargets(IntoElement body, String rule, String domId) {
+  void reportsAmbiguousTargets(Content body, String rule, String domId) {
     assertThat(Diagnostics.of(() -> render(body)))
         .singleElement()
         .satisfies(found -> {
@@ -255,6 +260,26 @@ class ElementIdentityTest {
                 () -> renderMain(Elements.el(HtmlTag.A).attr("HREF", "#missing").text("Jump"))))
         .extracting(Found::rule)
         .containsExactly("missing-fragment");
+  }
+
+  @Test
+  @DisplayName("pages that compile at once can link to the elements they share")
+  void sharedElementsLinkAcrossThreads() throws Exception {
+    try (var threads = Executors.newFixedThreadPool(4)) {
+      for (var round = 0; round < 20; round++) {
+        var notes = Stream.generate(() -> div().text("Note")).limit(500).toList();
+        var start = new CyclicBarrier(4);
+        Callable<RenderedPage> compile =
+            () -> {
+              start.await();
+              var links = notes.stream().map(note -> a(note.ref()).text("Go to note")).toList();
+              return renderMain(div().children(links), div().children(notes));
+            };
+        for (var page : threads.invokeAll(Collections.nCopies(4, compile))) {
+          assertThat(page.get().elements("a[href]")).hasSize(500);
+        }
+      }
+    }
   }
 
   private static String match(Pattern pattern, String css) {

@@ -7,7 +7,7 @@ import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 /// browser roots alike. See [ScopeDefinition] for its id, name and styles. Use [Component] for
 /// markup that needs no scope of its own, and `DocumentScope` for a scope whose host holds document
 /// content.
-public interface Scope extends ScopeDefinition, IntoElement {
+public interface Scope extends ScopeDefinition, Content {
 
   /// Builds the scope's host element, which carries `data-scope` and `data-scope-id`. Place nested
   /// scopes and other content inside it: a list scope returns `ul` or `ol`, and a table-row scope

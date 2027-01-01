@@ -4,8 +4,7 @@ import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Cancellable;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Media;
 import java.time.Duration;
@@ -60,22 +59,20 @@ final class PreferencePanel {
     }
   }
 
-  LiveContent view(BrowserRoot root) {
+  Content view(BrowserRoot root) {
     var showForced = forced;
-    return LiveElement.of(
-            Elements.section(
-                Elements.h3("Display preferences"),
-                Elements.p(motionLabel()),
-                Elements.p(pending == null ? "Slide " + slide : "Advancing soon"),
-                Elements.p(reading)))
+    return Elements.section(
+            Elements.h3("Display preferences"),
+            Elements.p(motionLabel()),
+            Elements.p(pending == null ? "Slide " + slide : "Advancing soon"),
+            Elements.p(reading))
         .children(
-            Ui.button("Next slide", root.update(() -> next(root.services()))),
+            Ui.button("Next slide", () -> next(root.services())),
             Ui.checkbox("Track forced colors", forced, value -> forced = value),
             frozen
-                ? Live.fragment()
+                ? Elements.fragment()
                 : Live.effect("palette-" + showForced, effect -> watch(effect, root, showForced)),
-            Ui.button(
-                frozen ? "Resume reading" : "Freeze reading", root.update(() -> frozen = !frozen)));
+            Ui.button(frozen ? "Resume reading" : "Freeze reading", () -> frozen = !frozen));
   }
 
   private void watch(BrowserServices effect, BrowserRoot root, boolean showForced) {

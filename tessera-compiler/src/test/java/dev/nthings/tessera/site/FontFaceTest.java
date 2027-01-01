@@ -22,6 +22,22 @@ class FontFaceTest {
   private static final Asset INTER_ITALIC =
       Asset.of("/fonts/inter-italic.woff2", new byte[] {4, 5, 6});
 
+  @Test
+  void standaloneFontFollowsThePublicationMode() {
+    var page = PageDocument.of("Proof", main().text("Sample"));
+    var face = FontFace.of("Inter", INTER).withWeight(100, 900).withPreload(INTER);
+    var inline = Compiler.forPage().compile(page, face);
+    assertThat(inline.html())
+        .contains("data:font/woff2;base64,AQID", "font-weight:100 900")
+        .doesNotContain("/fonts/inter.woff2");
+    assertThat(inline.assets()).isEmpty();
+    var linked = Compiler.forSite().compile(page, face);
+    assertThat(linked.assets()).contains(INTER);
+    assertThat(linked.css()).contains("/fonts/inter.woff2").doesNotContain("data:font");
+    assertThat(Jsoup.parse(linked.html()).select("link[as=font]").eachAttr("href"))
+        .containsExactly("/fonts/inter.woff2");
+  }
+
   private static CompiledSite site() {
     return Compiler.forSite()
         .compile(
@@ -47,10 +63,11 @@ class FontFaceTest {
                     .withFonts(
                         family.withUnicodeRange("u+0-ff", "U+20AC").withPreload(backup),
                         family.withUnicodeRange("U+4??").withItalic().withPreload(backup)));
-    var css = compiled.page("/").css();
+    var css = compiled.css("/");
     assertThat(css)
         .contains(
-            "src:url(\"/fonts/inter.woff2\") format(\"woff2\"),url(\"/fonts/100%25%20Regular.ttf\") format(\"truetype\")")
+            "src:url(\"/fonts/inter.woff2\") format(\"woff2\"),url(\"/fonts/100%25%20Regular.ttf\")"
+                + " format(\"truetype\")")
         .contains(
             "font-weight:100 900;font-style:normal;unicode-range:U+0-FF,U+20AC;font-display:swap")
         .contains("font-style:italic;unicode-range:U+4??;font-display:swap");
@@ -94,7 +111,7 @@ class FontFaceTest {
                 SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))))
                     .withFonts(List.of(FontFace.of("Inter", INTER).withStretch(37.5, 250))));
 
-    assertThat(site.page("/").css())
+    assertThat(site.css("/"))
         .contains("font-style:normal;font-stretch:37.5% 250%;font-display:swap");
   }
 
@@ -116,7 +133,8 @@ class FontFaceTest {
   @Test
   @DisplayName("every page preloads only the preloaded faces, before the stylesheet")
   void preloadsOnEveryPage() {
-    for (var html : site().pages().values()) {
+    for (var page : site().pages().values()) {
+      var html = page.html();
       var preloads = Jsoup.parse(html).head().select("link[rel=preload][as=font]");
       assertThat(preloads).hasSize(1);
       assertThat(preloads.getFirst().attr("href")).isEqualTo("/fonts/inter.woff2");
@@ -171,7 +189,6 @@ class FontFaceTest {
         .compile(
             SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))))
                 .withFonts(face))
-        .page("/")
-        .css();
+        .css("/");
   }
 }

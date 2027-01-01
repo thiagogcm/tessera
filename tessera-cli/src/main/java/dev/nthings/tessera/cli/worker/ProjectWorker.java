@@ -199,7 +199,7 @@ public final class ProjectWorker {
     private static Reply routes(SiteProject site) {
       var routes =
           site.definition().routes().stream()
-              .map(r -> new Route(r.documentUri().toString(), r.document().title()))
+              .map(r -> new Route(r.path(), r.document().title()))
               .toList();
       return Reply.ok(
           routes,

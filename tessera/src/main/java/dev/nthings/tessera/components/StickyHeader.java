@@ -3,8 +3,8 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.header;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Animatable;
@@ -21,7 +21,7 @@ import dev.nthings.tessera.css.Transition;
 /// surface turns translucent, blurs what is behind it and casts a shadow. Browsers with
 /// scroll-state container queries use `scroll-state(stuck: top)`; engines without it (such as
 /// Firefox) fall back to a scroll-driven animation over the first `24px` of document scroll when
-/// motion is allowed. Create one with [#of(IntoElement)]; the content is placed inside a `<header>`
+/// motion is allowed. Create one with [#of(Content)]; the content is placed inside a `<header>`
 /// element.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `sticky-header-<n>`.
@@ -48,7 +48,7 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
   }
 
   /// Creates a sticky header around `content`.
-  public static StickyHeader of(IntoElement content) {
+  public static StickyHeader of(Content content) {
     return new StickyHeader(content.intoElement());
   }
 

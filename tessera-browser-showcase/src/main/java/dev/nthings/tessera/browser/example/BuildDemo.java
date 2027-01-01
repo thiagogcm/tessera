@@ -13,16 +13,14 @@ import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.example.BuildRun.Task;
 import dev.nthings.tessera.browser.visualization.LinkedMarks;
 import dev.nthings.tessera.browser.visualization.TimeBrush;
 import dev.nthings.tessera.browser.visualization.TimeControls;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
@@ -48,7 +46,7 @@ final class BuildDemo {
   private final TimeBrush brush =
       TimeBrush.svg(plot, (services, row) -> services.element(row.value().detail()).goToFragment());
 
-  static IntoElement fallback() {
+  static Content fallback() {
     var chart = new BuildChart();
     var panel =
         chart
@@ -69,7 +67,7 @@ final class BuildDemo {
     return BrowserRoot.mount(host, new BuildDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var marks = new LinkedMarks<>(root, selection);
     var selected = selection.selected();
@@ -82,18 +80,16 @@ final class BuildDemo {
         || navigation.viewport().window().clip(pinned).isEmpty()) {
       inspector.child(small("Outside the visible tasks").textColor(GOLD));
     }
-    return LiveElement.of(chart.panel().id(panel))
-        .child(
-            Live.compose(at -> {
-              BiFunction<String, TagElement, IntoElement> bind =
-                  (key, link) -> at.place(marks.bind(link, key));
-              return Elements.fragment(
-                  chart.graph(selected, active, bind),
-                  inspector,
-                  at.place(controls(root)),
-                  at.place(overview(root)),
-                  chart.rows(navigation.viewport().window(), selected, active, critical, bind));
-            }))
+    BiFunction<String, TagElement, Content> bind = (key, link) -> marks.bind(link, key);
+    return chart
+        .panel()
+        .id(panel)
+        .children(
+            chart.graph(selected, active, bind),
+            inspector,
+            controls(),
+            overview(root),
+            chart.rows(navigation.viewport().window(), selected, active, critical, bind))
         .child(
             Live.effect(
                 "navigation",
@@ -103,7 +99,7 @@ final class BuildDemo {
                 }));
   }
 
-  private LiveContent overview(BrowserRoot root) {
+  private Content overview(BrowserRoot root) {
     var window = navigation.viewport().window();
     var svg =
         plot.svg("Build overview")
@@ -123,17 +119,25 @@ final class BuildDemo {
       }
       svg.child(rect);
     }
-    return LiveElement.of(div().relative().my(px(10)))
+    return div()
+        .relative()
+        .my(px(10))
         .child(brush.bind(root, svg, navigation))
         .child(brush.overlay().bg(PAPER).opacity(.32));
   }
 
-  private LiveContent controls(BrowserRoot root) {
+  private Content controls() {
     var pinned = run.row(selection.selected());
-    var range = new TimeControls(root, navigation, n -> n + " s");
-    return LiveElement.of(div().grid().gap(px(10)))
+    var range = new TimeControls(navigation, n -> n + " s");
+    return div()
+        .grid()
+        .gap(px(10))
         .child(
-            LiveElement.of(div().flex().flexWrap().itemsCenter().gap(px(8)))
+            div()
+                .flex()
+                .flexWrap()
+                .itemsCenter()
+                .gap(px(8))
                 .child(
                     BuildChart.kicker(
                             "TIMELINE   /   "
@@ -145,27 +149,26 @@ final class BuildDemo {
                 .child(
                     action(
                         "Zoom to task",
-                        root.update(() -> {
+                        () -> {
                           critical = false;
                           navigation.navigate(
                               navigation.viewport().brush(pinned.start(), pinned.end()));
+                        }))
+                .child(
+                    action("Reset range", () -> navigation.navigate(navigation.viewport().reset())))
+                .child(
+                    button("Critical path")
+                        .ariaPressed(critical)
+                        .on(State.PRESSED, s -> s.bg(MINT).textColor(INK))
+                        .onClick(() -> {
+                          selection.clearPreview();
+                          critical = !critical;
                         })))
-                .child(
-                    action(
-                        "Reset range",
-                        root.update(() -> navigation.navigate(navigation.viewport().reset()))))
-                .child(
-                    LiveElement.of(
-                            button("Critical path")
-                                .ariaPressed(critical)
-                                .on(State.PRESSED, s -> s.bg(MINT).textColor(INK)))
-                        .onClick(
-                            root.update(() -> {
-                              selection.clearPreview();
-                              critical = !critical;
-                            }))))
         .child(
-            LiveElement.of(div().textColor(MUTED).accentColor(MINT).fontSize(px(13)))
+            div()
+                .textColor(MUTED)
+                .accentColor(MINT)
+                .fontSize(px(13))
                 .child(range.endpoints("Start", "End")))
         .child(
             small(
@@ -189,7 +192,7 @@ final class BuildDemo {
         .on(Media.FORCED_COLORS, s -> s.underline());
   }
 
-  private static LiveElement action(String label, Runnable act) {
-    return LiveElement.of(button(label)).onClick(act);
+  private static TagElement action(String label, Runnable act) {
+    return button(label).onClick(act);
   }
 }

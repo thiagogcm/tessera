@@ -8,9 +8,11 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.components.Callout;
+import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.diagnostic.SourceLocation;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
@@ -48,13 +50,13 @@ class MarkdownTest {
     return render(MARKDOWN, source);
   }
 
-  private static Document render(DocumentContent body) {
+  private static Document render(Content body) {
     var page = Compiler.forPage().compile(PageDocument.of("Test", inMain(body)));
     return Jsoup.parse(page.html());
   }
 
-  private static DocumentContent inMain(DocumentContent body) {
-    return DocumentElement.of(main()).child(body);
+  private static Content inMain(Content body) {
+    return main().child(body);
   }
 
   private static Element first(Document dom, String selector) {
@@ -106,6 +108,16 @@ class MarkdownTest {
             assertThat(d.rule()).isEqualTo("script-url");
             assertThat(d.location().source()).isEqualTo(SourceLocation.diagnostic("sync.md", 1, 4));
           });
+    }
+
+    @Test
+    @DisplayName("Markdown inside Java is named by its first words, so its call can be found")
+    void namesMarkdownInsideJava() {
+      var body = Markdown.md("Read **all** of [the guide](/gone) before you start, please.");
+      var site = SiteDefinition.of(SiteRoute.of("/", "Home", inMain(body)));
+      assertThatExceptionOfType(CompilationException.class)
+          .isThrownBy(() -> Compiler.forSite().compile(site))
+          .withMessageContaining("(md(\"Read **all** of [the guide](/gone) befor...\"):1:17)");
     }
 
     @Test
@@ -250,7 +262,7 @@ class MarkdownTest {
                       .collect(Collectors.joining("|")))
                   .attr("class", "outline"));
 
-      var dom = render(Documents.fragment(body, outline));
+      var dom = render(Elements.fragment(body, outline));
 
       assertThat(dom.select("main > h1, main > h2").eachAttr("id"))
           .containsExactly("hello-world", "setup-mvn", "hello-world-1");
@@ -340,6 +352,15 @@ class MarkdownTest {
 
       assertThat(image.attr("width")).isEqualTo("640");
       assertThat(image.hasAttr("height")).isFalse();
+    }
+
+    @Test
+    @DisplayName("an image without alternative text is decorative")
+    void marksDecorativeImages() {
+      var image = first(render("![](wave.png){width=64 height=8}"), "img");
+
+      assertThat(image.attr("alt")).isEmpty();
+      assertThat(image.attr("role")).isEqualTo("presentation");
     }
 
     @Test
@@ -520,7 +541,7 @@ class MarkdownTest {
           Markdown.of()
               .withCode(code -> {
                 lines.add(code.code() + " at " + code.line());
-                return Documents.fragment();
+                return Elements.fragment();
               });
 
       markdown.parse(
@@ -534,7 +555,7 @@ class MarkdownTest {
     @DisplayName("rejects a blank fence language")
     void rejectsBlankFenceLanguage() {
       assertThatIllegalArgumentException()
-          .isThrownBy(() -> Markdown.of().withFence(" ", fence -> Documents.fragment()));
+          .isThrownBy(() -> Markdown.of().withFence(" ", fence -> Elements.fragment()));
     }
   }
 
@@ -590,7 +611,7 @@ class MarkdownTest {
     void combinesBodies() {
       var dom =
           render(
-              Documents.fragment(
+              Elements.fragment(
                   MARKDOWN.parse("One[^1].\n\n[^1]: First.").body(),
                   MARKDOWN.parse("Two[^1].\n\n[^1]: Second.").body()));
 
@@ -623,6 +644,27 @@ class MarkdownTest {
       assertThat(first(dom, "table.matrix td").attr("colspan")).isEqualTo("2");
       assertThat(first(dom, "main > p kbd").text()).isEqualTo("Ctrl");
       assertThat(first(dom, "main > p span.hint em").text()).isEqualTo("go");
+    }
+
+    @Test
+    @DisplayName("links to its anchors, and reports its broken links at their position")
+    void checksLinksInHtml() {
+      var dom = render("See [the setup](#setup).\n\n<a name=\"setup\"></a>\n\nInstall it.");
+      assertThat(first(dom, "main > p a").attr("href")).isEqualTo("#setup");
+
+      var body =
+          MARKDOWN
+              .parse("guide.md", "Intro.\n\n<p align=\"center\"><img src=\"/gone.png\"></p>")
+              .body();
+      var site = SiteDefinition.of(SiteRoute.of("/", "Home", inMain(body)));
+      var failure =
+          assertThatExceptionOfType(CompilationException.class)
+              .isThrownBy(() -> Compiler.forSite().compile(site))
+              .actual();
+      assertThat(failure.diagnostics())
+          .extracting(d -> d.rule(), d -> d.location().tag(), d -> d.location().source())
+          .containsExactly(
+              tuple("missing-route-or-asset", "img", SourceLocation.diagnostic("guide.md", 3, 1)));
     }
 
     @Test
@@ -685,6 +727,41 @@ class MarkdownTest {
     void facesQuotes(String source, String expected) {
       assertThat(render(MARKDOWN.withSmartPunctuation(), source).select("main > p").text())
           .isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("the texts added to a document can be in its language")
+    void translatesAddedTexts() {
+      var markdown =
+          MARKDOWN
+              .withHeadingPermalinks(title -> "Link para " + title)
+              .withTaskLabels("Feito", "A fazer")
+              .withAlertTitles(kind -> kind == Callout.Kind.NOTE ? "Nota" : "Atenção");
+      var dom =
+          render(
+              markdown,
+              "## Início\n\n- [x] Um\n- [ ] Dois\n\n> [!NOTE]\n> Um\n\n> [!TIP] Dica\n> Dois");
+
+      assertThat(first(dom, "h2 a").attr("aria-label")).isEqualTo("Link para Início");
+      assertThat(dom.select("input").eachAttr("aria-label")).containsExactly("Feito", "A fazer");
+      assertThat(dom.select(".callout-title").eachText()).containsExactly("Nota", "Dica");
+    }
+
+    @Test
+    @DisplayName("a prefix lets texts with the same headings share a page, with their own links")
+    void prefixesHeadingIds() {
+      var source = "## Início\n\nVer [início](#in%C3%ADcio) ou [o índice](#index).\n\n## Início";
+      var dom =
+          render(
+              Elements.fragment(
+                  Elements.div().id(ElementRef.page("index")).text("Índice"),
+                  MARKDOWN.withHeadingIdPrefix("java-").parse(source).body(),
+                  MARKDOWN.withHeadingIdPrefix("kotlin-").parse(source).body()));
+
+      assertThat(dom.select("h2").eachAttr("id"))
+          .containsExactly("java-início", "java-início-1", "kotlin-início", "kotlin-início-1");
+      assertThat(dom.select("main > p a").eachAttr("href"))
+          .containsExactly("#java-in%C3%ADcio", "#index", "#kotlin-in%C3%ADcio", "#index");
     }
 
     @Test

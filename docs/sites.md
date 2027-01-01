@@ -4,34 +4,71 @@ Compile routes and static assets together into a validated, publishable site. Th
 
 ## Define routes
 
-`SiteDefinition` requires at least one `SiteRoute`. Each route pairs a logical path with a `PageDocument`:
+`SiteDefinition` requires at least one `SiteRoute`. Each route has a path, a title and a body:
 
 ```java
 var site =
     SiteDefinition.of(
-        SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.h1("Home")))),
-        SiteRoute.of(
-            "/guide",
-            PageDocument.of("Guide", Elements.main(Elements.h1("Guide")))
-                .withDescription("Publishing guide")));
+            SiteRoute.of("/", "Home", main(h1("Home")))
+                .withDocumentTitle("Tessera, a static site compiler"),
+            SiteRoute.of("/guide", "Installation guide", main(h1("Guide")))
+                .withDescription("How to set up Tessera")
+                .withLabel("Install")
+                .withGroup("Guides"))
+        .withTitleSuffix(" | Tessera");
 
 var compiled = Compiler.forSite().compile(site);
 SiteWriter.writeToDirectory(compiled, Path.of("target/site"));
 ```
 
-`PageDocument.of(title, body)` defaults to `Locale.ENGLISH`. Page metadata belongs to the document, and each `with...` call returns a new document:
+The title is also the label of the page in navigation and search. Each `with...` call returns a changed copy:
+
+| Call | Changes |
+| --- | --- |
+| `SiteRoute.withDescription(String)` | `<meta name="description">`, the entry in `search-index.json`, and the item in `SiteNavigation.searchPalette` |
+| `SiteRoute.withLabel(String)` | The text of navigation links to the page |
+| `SiteRoute.withGroup(String)` | The navigation group and the search category |
+| `SiteRoute.withDocumentTitle(String)` | The whole `<title>`, without the suffix of the site |
+| `SiteDefinition.withTitleSuffix(String)` | The end of the `<title>` of every other page. Labels stay as they are |
+
+### Share a layout
+
+Set what every page shows around its body with `withLayout`. The layout receives the page and all the pages of the site:
+
+```java
+static Content layout(SiteRoute page, List<SiteRoute> pages) {
+  var menu = nav().ariaLabel("Pages");
+  for (var other : pages) {
+    menu.child(
+        a(other.path(), other.navigation().label())
+            .onlyIf(other == page, link -> link.ariaCurrent(AriaCurrent.PAGE)));
+  }
+  return fragment(menu, page.document().body());
+}
+
+SiteDefinition.of(routes).withLayout(Docs::layout);
+```
+
+- `SiteRoute.path()` is the path to link to, such as `/guide/`.
+- `page.document().title()` is the title without the suffix, for example for the `<h1>`.
+- To give some pages another frame, return it for their path or group.
+- The compiler lays out pages concurrently, so keep no state between calls.
+
+### Set the language, search engine and search details
+
+Use a `PageDocument` for a page in another language or with settings for search engines:
 
 | Call | Emits |
 | --- | --- |
-| `.withLang(Locale)` | `<html lang>` with the BCP 47 language tag |
-| `.withDescription(String)` | `<meta name="description">`, the route's `search-index.json` entry, and its `SiteNavigation.searchPalette` item |
-| `.withSeo(SeoMetadata)` | Canonical URL, robots directives, and sitemap settings |
+| `PageDocument.withLang(Locale)` | `<html lang>` with the BCP 47 language tag. The default is `Locale.ENGLISH` |
+| `PageDocument.withSeo(SeoMetadata)` | Canonical URL, robots directives, and sitemap settings |
 
-Navigation and site search each default to the document title. Set them independently when several projects share a heading:
+Set navigation and search independently when several projects share a heading:
 
 ```java
 var seo = SeoMetadata.defaults().withLastModified(LocalDate.of(2026, 1, 5));
-var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
+var document = PageDocument.of("Architecture | Tessera", body).withSeo(seo);
+var route = SiteRoute.of("/tessera/architecture", document)
     .withNavigation(NavigationMetadata.of("Architecture").withGroup("tessera"))
     .withSearch(SearchMetadata.of("Architecture (Tessera)").withCategory("Docs")
         .withDescription("How Tessera compiles a site"));
@@ -41,7 +78,9 @@ The pager skips `.withHidden()` routes and stays in the current group. A hidden 
 
 `SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.withLastModified(date)` supplies `<lastmod>`. Add link previews with the [`SocialMeta`](documents.md#add-link-preview-tags) component. These settings leave site search and navigation unchanged.
 
-| Logical route | Public document URL (`documentUri()`) | Generated file     |
+### Know the paths of a page
+
+| Logical route | Link path (`SiteRoute.path()`)        | Generated file     |
 | ------------- | ------------------------------------- | ------------------ |
 | `/`           | `/`                                   | `index.html`       |
 | `/guide`      | `/guide/`                             | `guide/index.html` |
@@ -67,14 +106,15 @@ A GitHub Pages project site shares the origin of its owner and lives under a pat
 ```java
 var site =
     SiteDefinition.of(
-            SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.a("/guide/", "Guide")))),
-            SiteRoute.of("/guide", PageDocument.of("Guide", Elements.main(Elements.h1("Guide")))))
+            SiteRoute.of("/", "Home", main(a("/guide/", "Guide"))),
+            SiteRoute.of("/guide", "Guide", main(h1("Guide"))))
         .withBaseUrl(URI.create("https://user.github.io/project"));
 ```
 
 The compiler publishes the link as `/project/guide/`. It adds the path to URLs in attributes, typed CSS images, fonts, script modules, workers, browser bundles, search results, speculation rules and redirect targets. To move the site to its own domain, change the base URL. Path segments use letters, digits and `_~.-`. A link that already includes the path reports `missing-route-or-asset`.
 
-- Raw HTML, CSS text passed to `stylesheet(...)`, script sources and the contents of assets are published as written. Use relative URLs there. A script can also read `document.documentElement.dataset.basePath`, which is absent without a path.
+- URLs in the attributes of [raw HTML](documents.md#placement-order-and-trust-boundaries) follow the same rule.
+- CSS text passed to `stylesheet(...)`, script sources and the contents of assets are published as written. Use relative URLs there. A script can also read `document.documentElement.dataset.basePath`, which is absent without a path.
 - [Live views](browser-rendering.md) write links and call `fetchText("/greeting.txt", ...)` from the site root too.
 - Files are written without the path. Upload the contents of `target/site` as the project's site. GitHub Pages reads neither `_headers` nor `_redirects`.
 - The preview answers under the same path, such as `http://localhost:8080/project/`, so a URL that misses it fails there as it does on the host.
@@ -88,7 +128,7 @@ Configure themes and output modes on the immutable [`Compiler`](#choose-an-outpu
 | Mode | Stylesheet | Page scripts | Publication contract |
 | --- | --- | --- | --- |
 | `OutputMode.inline()` | Embedded `<style>` | Embedded `<script type="module">` | Standalone pages only; `assets()` is always empty |
-| `OutputMode.external("/assets")` | `/assets/styles-<hash>.css` | `/assets/scripts/<sanitized-id>-<hash>.js` | Publish every returned asset at its path |
+| `OutputMode.external("/assets")` | `/assets/styles/main-<hash>.css` | `/assets/scripts/<sanitized-id>-<hash>.js` | Publish every returned asset at its path |
 
 Compile a standalone page with external assets:
 
@@ -108,7 +148,7 @@ Share one sheet for sites whose visitors move between many similar pages. If vis
 var compiler = Compiler.forSite()
     .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE));
 var site = compiler.compile(definition);
-for (var url : site.stylesheets("/guide/")) {
+for (var url : site.page("/guide/").stylesheets()) {
   System.out.println(url + " " + site.assets().get(url).byteLength());
 }
 ```
@@ -129,15 +169,38 @@ If you set a `Content-Security-Policy` that restricts `style-src`, add this sour
 'sha256-Gf7GwWFMdNGCTu6tqOt5jY3AwXItYXg3NVhcuQZ77QY='
 ```
 
-Without it, the browser blocks the `<style>` and reports a policy violation. The page still works, and the copy of the rule in the stylesheet still animates navigation when the stylesheet arrives in time. Pages with a browser bundle allow the rule in their own policy.
+Without it, the browser blocks the `<style>` and reports a policy violation. The page still works, and the copy of the rule in the stylesheet still animates navigation when the stylesheet arrives in time. Pages with a browser bundle allow the rule in their own policy, unless [yours replaces it](#replace-the-policy-of-browser-bundle-pages).
 
 ### Hold everything in one document
 
-With `OutputMode.inline()` one HTML document holds every file Tessera generates: the stylesheet, page scripts, vendored modules, and browser bundles. Use it for a page that travels as a single file, such as the content of a sandboxed frame. URLs you write, such as an image `src`, stay as written.
+With `OutputMode.inline()` one HTML document holds every file Tessera generates: the stylesheet, page scripts, vendored modules, and browser bundles. Use it for a page that travels as a single file, such as the content of a sandboxed frame. URLs you write, such as an image `src`, stay as written. To hold your own files too, [write them as data URLs](#hold-images-and-fonts).
 
 - Compiling a `SiteDefinition` with this mode throws `IllegalStateException`: the pages of a site share their files, so a site needs `OutputMode.external(assetBase)`.
 - When the page runs code, `headers()` holds the policy it needs: `script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:`, with `data:` and `blob:` also allowed for images and connections. A host that embeds the HTML another way must allow the same sources.
 - That policy protects less against script injection than the one of external output, so serve the page isolated from your other pages.
+
+#### Hold images and fonts
+
+`asset.dataUrl()` gives the content of a file as a URL. Pass it where you would write `asset.url()`:
+
+```java
+var paper = Asset.file("/paper.webp", Path.of("assets/paper.webp"));
+var inter = Asset.file("/inter.woff2", Path.of("assets/inter.woff2"));
+var texture = new DesignToken.Image("texture", CssImage.none());
+
+var page =
+    Compiler.forPage()
+        .withTheme(Theme.defaults().with(texture, CssImage.url(paper.dataUrl())))
+        .compile(PageDocument.of("Report", main(
+            header(h1("Report")).backgroundImage(texture),
+            footer(p("End")).backgroundImage(texture))),
+            FontFace.of("Inter", inter).withWeight(100, 900));
+```
+
+- The compiler embeds each standalone font source in inline output. External output publishes the files and honors font preloads. Use `SiteDefinition.withFonts` for a site.
+- A data URL takes about a third more bytes than its file, and each place that writes it holds a copy. Store an image that several styles use in a `DesignToken.Image`, as above. The page then holds it once, in a custom property.
+- `sizes().embedded()` counts these bytes in the `stylesheet` entry. Compare them with `asset.byteLength()`.
+- Under external output, register the file and use `asset.url()`, so that the browser can cache it.
 
 ### Understand compiled outputs
 
@@ -153,15 +216,16 @@ erDiagram
     SITE_DEFINITION ||--|| COMPILED_SITE : "Compiler.forSite().compile()"
     COMPILED_SITE ||--|{ HTML_PAGE : "pages() in route order"
     COMPILED_SITE ||--|{ PUBLISHED_FILE : "assets(): files, CSS, JS, wasm, search-index.json, sitemap.xml"
-    COMPILED_SITE ||--o{ PAGE_HEADERS : "headers() by route"
+    HTML_PAGE ||--o{ PAGE_HEADERS : "headers()"
 ```
 
 | Result type | Accessors |
 | --- | --- |
-| `CompiledPage` | `html()`, `css()`, `assets()`, `headers()`, `bundles()`, `embedded()`, `warnings()`, `sizes()` |
-| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `redirects()`, `bundles()`, `embedded()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
+| `CompiledPage` | `html()`, `css()`, `assets()`, `headers()`, `bundles()`, `workers()`, `embedded()`, `warnings()`, `sizes()` |
+| `CompiledSite` | `pages()` in route order, `page(route)`, `css(route)`, `assets()`, `siteHeaders()`, `redirects()`, `siteWarnings()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
+| `CompiledSite.Route` | `html()`, `stylesheets()`, `headers()`, `bundles()`, `workers()`, `embedded()`, `warnings()` |
 
-`site.stylesheets("/guide/")` gives the generated stylesheet URLs in link order. The full map uses the same normalized keys as `site.pages()`. Read the files from `site.assets()` or use `site.page("/guide/").css()` for the combined text. Use `site.pages()` to read HTML without decoding CSS.
+`site.page("/guide/")` looks up the normalized route. Its `stylesheets()` lists the generated paths in link order. Read individual files from `site.assets()` or call `site.css("/guide/")` to decode and join them. Route lookup leaves the stylesheets encoded. `site.warnings()` combines route and site diagnostics in publication order.
 
 ## Measure published bytes
 
@@ -193,6 +257,8 @@ var label = "Start search (" + search.activationBytes() + " bytes)";
 
 `activationBytes()` sums the launcher, image and declared dependencies before HTTP compression. It excludes the shared bootstrap. The manifest reports zero external activation bytes for embedded output, which cannot publish separate dependencies. A shared index can appear under several entries. Use the file list for site totals and browser observations for actual requests.
 
+`sizes.workers()` lists the files behind each [dedicated worker](documents.md#dedicated-module-workers) of a page. A resource ID joins the name of the worker and the path of the file in its module, as in `sum:lib/add.wasm`. It stays the same when an edit changes the hashed output path. `bytes()` adds up the files, which `files()` already counts. Inline output lists no worker here, because `embedded()` holds it under its name.
+
 ## Register assets and images
 
 Register static files with absolute logical paths so site validation recognizes them as valid link and media destinations:
@@ -214,7 +280,7 @@ Style an `Image` directly or pass a shared block to `styles(...)`. Use `element(
 Image.of("/assets/divider.svg", "")
     .dimensions(640, 8)
     .element(img -> img.ariaHidden(true))
-    .inlineSize(CssLength.pct(100));
+    .inlineSize(pct(100));
 ```
 
 The compiler requires non-empty `alt` text and explicit dimensions or an aspect ratio. When an image comes from an external or user-supplied source whose intrinsic dimensions are unknown at authoring time, opt out of `image-dimensions` explicitly with `.unknownDimensions()` on `Image` or `Elements.img(...)` rather than guessing a fixed ratio. Decorative images must use empty `alt` text paired with `role(Role.PRESENTATION)` or `ariaHidden(true)`.
@@ -267,8 +333,8 @@ The browser sees a normal responsive image. Try `tessera examples check images`.
 var original = Asset.file("/images/coast.jpg", Path.of("art/coast.jpg"));
 var coast = ImageVariants.of(original, "(min-width: 60rem) 45vw, 100vw", 480, 960, 1440);
 var hero = HeroImage.of(coast.image("Lighthouse at dusk"));
-var home = PageDocument.of("The coast", hero);
-var site = SiteDefinition.of(SiteRoute.of("/", home)).withAssets(coast.assets());
+var home = SiteRoute.of("/", "The coast", hero);
+var site = SiteDefinition.of(home).withAssets(coast.assets());
 ```
 
 Call this once while assembling the site. Each `image(alt)` creates a fresh
@@ -283,8 +349,9 @@ its width and a hash of the encoded bytes. Widths are positive, capped at
 the source width after EXIF orientation, deduplicated and sorted. Every
 result keeps the original aspect ratio to the nearest pixel. Generation
 applies orientation to the pixels, preserves PNG transparency and encodes
-JPEG at 90% quality. It drops source metadata and rejects animated PNG and
-multi-picture JPEG. The source is limited to 64 MiB and 40 million pixels.
+JPEG at 90% quality. At the source width, an upright image keeps its original
+encoding and color profile when that is smaller. Generation drops all other
+source metadata and rejects animated PNG and multi-picture JPEG. The source is limited to 64 MiB and 40 million pixels.
 The combined outputs are limited to 80 million pixels per operation.
 
 To reuse work across builds, substitute
@@ -303,7 +370,7 @@ switches to a landscape at 640 CSS pixels, and offers two resolutions of a panor
 ```java
 var detail = Image.of("/assets/detail.jpg", "Fishing boats in the harbor")
     .dimensions(480, 480)
-    .inlineSize(CssLength.pct(100));
+    .inlineSize(pct(100));
 var panorama = ImageSources.widths("100vw",
     new ImageSources.Width("/assets/harbor.jpg", 1280),
     new ImageSources.Width("/assets/harbor-large.jpg", 2560));
@@ -341,10 +408,10 @@ The same point drives both crops.
 ```java
 var frame = Container.named("headland", Container.Type.INLINE_SIZE);
 var lantern = new ImageFocus(1080, 600, 720, 210);
-Elements.div().container(frame).child(
+div().container(frame).child(
     Image.of("/assets/coast.svg", "Lighthouse at dusk")
         .styles(lantern.crop(1, 1))
-        .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1)));
+        .on(frame.atLeast(px(480)), lantern.crop(3, 1)));
 ```
 
 Run `tessera examples check crop` for the [complete example](../examples/static/example/Crop.java).
@@ -415,7 +482,7 @@ See `tessera examples show site` for an application with an optional font direct
 
 ## Write links as browser URLs
 
-Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `imagesrcset` against the source route's public `documentUri()`.
+Site validation resolves local URLs in `href`, `src`, `poster`, `action`, `formaction`, `srcset` and `imagesrcset`, also in raw HTML, against the source route's public `documentUri()`.
 
 - Query strings remain in output but are ignored during target lookup.
 - Percent-encoded paths and fragments are decoded for comparison (`+` in a fragment stays `+`).
@@ -429,7 +496,7 @@ Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `im
 | `/` | `/guides/caf%C3%A9/#caf%C3%A9%2Bintro` | Route `/guides/café`, ID `café+intro` |
 | `/guide` | `../assets/manual%20v1.pdf?download=1` | Asset `/assets/manual v1.pdf` |
 
-Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Use `asset.url()` for the encoded link, including filenames with spaces or percent signs. Keep `asset.path().value()` for a lookup in `CompiledSite.assets()`. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
+Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Use `asset.url()` for the encoded link, including filenames with spaces or percent signs. Keep `asset.path().value()` for a lookup in `CompiledSite.assets()`. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Paths that differ only in letter case collide, because macOS and Windows disks usually ignore case. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
 
 ### Combine static pages with a backend
 
@@ -440,7 +507,7 @@ var site = SiteDefinition.of(routes)
     .withRedirect("/old-guide", "/guide/");
 ```
 
-`withDynamicRoutes` replaces the set of endpoints served by your application. Use exact root-relative paths, including any trailing slash. Query strings and fragments do not participate in endpoint matching. These declarations allow links without creating pages, search results, sitemap entries or preview handlers. Browsers do not prefetch or prerender these endpoints, so hovering over a link such as `/logout` sends no request.
+`withDynamicRoutes` replaces the set of endpoints served by your application. Use exact root-relative paths, including any trailing slash. Query strings and fragments do not participate in endpoint matching. These declarations allow links and form targets without creating pages, search results, sitemap entries or preview handlers. Browsers do not prefetch or prerender these endpoints, so hovering over a link such as `/logout` sends no request.
 
 Each `withRedirect` adds one permanent redirect. Endpoints and redirects use only letters, digits and `_~.-/`, since host rule files hold them verbatim. A path cannot be both an endpoint and a redirect, and a redirect cannot point at another redirect; both throw `IllegalArgumentException` when the site is defined. The destination must resolve directly to a page, asset or declared endpoint, or compilation reports `invalid-redirect` before any page renders. Links through redirects retain fragment validation for static pages. The preview server returns HTTP 301 and preserves the query. Deploy the generated `/_redirects` file on hosts that support it or apply `compiled.redirects()` in your backend.
 
@@ -448,25 +515,25 @@ Each `withRedirect` adds one permanent redirect. Endpoints and redirects use onl
 
 The compiler builds `search-index.json` automatically from routes and [outlined headings](documents.md#outline-headings-and-build-a-table-of-contents) (`Section` and outlined `Heading` elements), independent of `TableOfContents`.
 
-`SiteNavigation` (in `dev.nthings.tessera.site`) derives navigation components directly from your routes:
+`SiteNavigation` (in `dev.nthings.tessera.site`) derives navigation components from the pages that a [layout](#share-a-layout) receives, or from `site.routes()`:
 
-- `SiteNavigation.searchPalette(site.routes(), "Pages")` groups included routes by search category, using "Pages" as the default.
-- `SiteNavigation.docPager(site.routes(), current)` links adjacent visible routes in the current navigation group, in declaration order.
+- `SiteNavigation.searchPalette(pages, "Pages")` groups included routes by search category, using "Pages" as the default.
+- `SiteNavigation.docPager(pages, page.address())` links adjacent visible routes in the current navigation group, in declaration order.
 
-### Know the current page in a shared layout
+### Know the current page in a component
 
-Inside a `DocumentComponent` or `DocumentScope`, `context.address()` returns the `PageAddress` of the route being compiled, so one layout can serve every route:
+A layout receives the address of the page as `page.address()`. Inside a `DocumentComponent` or `DocumentScope`, `context.address()` returns the same `PageAddress`, so a component can mark its own links:
 
 ```java
-DocumentComponent layout =
+DocumentComponent guides =
     context -> {
       var here = context.address().orElseThrow();
-      var nav =
-          Stream.of("/", "/guide/")
-              .map(href -> here.isCurrent(href) ? a(href, href).ariaCurrent(AriaCurrent.PAGE) : a(href, href))
-              .toList();
-      return DocumentElement.of(Elements.main().children(nav))
-          .child(SiteNavigation.docPager(site.routes(), here));
+      return nav(
+              Stream.of("/guide/", "/faq/")
+                  .map(href ->
+                      a(href, href)
+                          .onlyIf(here.isCurrent(href), a -> a.ariaCurrent(AriaCurrent.PAGE))))
+          .ariaLabel("Guides");
     };
 ```
 
@@ -494,8 +561,7 @@ var search =
                 .withDescription("Upload the generated site")
                 .withBadge("New"));
 
-DocumentElement.of(Elements.main().child(search.triggerButton()))
-    .child(Documents.deferred(search, 10));
+main(search.triggerButton(), Documents.deferred(search, 10));
 ```
 
 For a narrow bar, use `triggerIcon()`. The trigger label names the icon. It advertises the same shortcuts as `triggerButton()` and leaves out the visible key hint.
@@ -503,16 +569,18 @@ For a narrow bar, use `triggerIcon()`. The trigger label names the icon. It adve
 By default, a palette filters its own links. To search the full site from a static page, give it the generated index URL. Add keywords to routes for synonyms or tags.
 
 ```java
-var guide = SiteRoute.of("/guide", document).withSearch(SearchMetadata.of("Guide").withKeywords("manual", "setup"));
+var guide = SiteRoute.of("/guide", "Guide", body).withSearch(SearchMetadata.of("Guide").withKeywords("manual", "setup"));
 var routes = List.of(home, guide);
 var search = SiteNavigation.searchPalette(routes, "Pages")
     .index("/search-index.json")
     .ranking(new SearchPalette.Ranking(8, 4, 2, 1));
 ```
 
-The first nonempty query loads the index. The original links remain available during loading, if fetching fails, and when the query is cleared. Each term must match. The default weights above apply to title, keywords, description and body respectively. Set a weight to zero to exclude a field. Results with equal scores keep document order. A section can match its parent page's metadata and must also match a term in its own title or prose. Selecting it opens the heading anchor. Body matches show an excerpt around the match.
+The first nonempty query loads the index, and the page stays responsive while a large one is prepared. The original links remain available during loading, if fetching fails, and when the query is cleared. Each term must match. The default weights above apply to title, keywords, description and body respectively. Set a weight to zero to exclude a field. Results with equal scores keep document order. A section can match its parent page's metadata and must also match a term in its own title or prose. Body matches show an excerpt with the match marked.
 
-Each JSON entry has a logical `path`, published `url`, `title`, optional `description` and `category`, `keywords`, introductory `text` and `headings`. Each heading has an `id`, `title`, `level` and the `text` up to the next outlined anchor. The compiler skips navigation, dialogs, hidden content, preformatted blocks, raw HTML and footers when collecting prose. Add `.attr("data-search-ignore", "")` to exclude a subtree's prose, for example a diagram source.
+Selecting a result opens its heading anchor. For a body match, the link also carries a [text fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment/Text_fragments), so the browser scrolls to the matched phrase, marks it, and opens the closed tab or `<details>` that holds it. Where the phrase cannot be told apart from an earlier one, the heading anchor applies.
+
+Each JSON entry has a logical `path`, published `url`, `title`, optional `description` and `category`, `keywords`, introductory `text` and `headings`. Each heading has an `id`, `title`, `level` and the `text` up to the next outlined anchor. The compiler skips navigation, dialogs, hidden content other than `hidden="until-found"`, preformatted blocks, raw HTML and footers when collecting prose. Add `.attr("data-search-ignore", "")` to exclude a subtree's prose, for example a diagram source.
 
 The trigger lists the palette's shortcuts in `aria-keyshortcuts` and shows a hint for the first one. `shortcuts(Shortcut.MOD_K, Shortcut.SLASH)` is the default; `Shortcut.ALT_K` also sets `accesskey="k"`, and `shortcuts()` with no arguments leaves only the button.
 
@@ -536,20 +604,47 @@ Every compiled site publishes `/_headers`, the header rules file Cloudflare Page
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
 /editor/
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; ...
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 ```
 
 - `/*` carries the site headers. Replace the defaults with `withHeaders`, for example to add a `Content-Security-Policy` or `Permissions-Policy`, or pass an empty map to send none.
-- Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching.
-- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, so a page with a bundle must satisfy both its own `Content-Security-Policy` and one from `withHeaders`. The preview server does the same.
+- Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching. Own assets in `/assets` leave the generated `/assets/styles/*` and `/assets/scripts/*` as they are.
+- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, and the preview server does the same. Cloudflare Pages ignores the rules after the first 100, so those of pages come before the cache rules.
+
+### Replace the policy of browser-bundle pages
+
+Each page with a [browser bundle](browser-rendering.md) gets a `Content-Security-Policy` that allows what the page needs. If `withHeaders` sets a `Content-Security-Policy`, yours applies to every page and the compiler writes none. This lets you allow another origin, such as an API:
+
+```java
+var headers = new LinkedHashMap<>(SiteDefinition.DEFAULT_HEADERS);
+headers.put(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval';"
+        + " style-src 'self' 'sha256-Gf7GwWFMdNGCTu6tqOt5jY3AwXItYXg3NVhcuQZ77QY=';"
+        + " connect-src 'self' https://api.example.com; object-src 'none'");
+var site = SiteDefinition.of(routes).withHeaders(headers);
+```
+
+Your policy must then allow what those pages load:
+
+| Source | Directive | Needed for |
+| --- | --- | --- |
+| `'wasm-unsafe-eval'` | `script-src` | Compiling the WebAssembly image. Without it, the build reports a [`wasm-policy`](rules.md#wasm-policy) warning. |
+| `'self'` | `script-src` and `connect-src` | Loading the launcher and the image |
+| `'self'` | `style-src` | The stylesheet, along with the hash of the [page transition rule](#allow-the-page-transition-rule) |
+| The SHA-256 hash of each inline script or style | `script-src` or `style-src` | The import map of [vendored modules](documents.md#import-a-vendored-module), `Documents.script(...)` and authored `<style>` elements |
+
+A directive you leave out falls back to `default-src`. The compiler checks only WebAssembly.
+
+### Replace the host's error page
 
 Add a not-found route to replace the host's generic error page:
 
 ```java
-SiteRoute.notFound(PageDocument.of("Not found", layout(h1("Page not found"), a("/").text("Home"))));
+SiteRoute.notFound("Not found", main(h1("Page not found"), a("/", "Home")));
 ```
 
 It is an ordinary route at `/404.html`, hidden from navigation and search, which Cloudflare Pages, Netlify and GitHub Pages serve with status 404 for a URL that matches nothing. It gets no canonical link or `og:url` unless its document sets a canonical URL, so it stays out of `sitemap.xml`. Because the host serves it at any depth, a relative link on it reports `not-found-relative-link`; start links with `/`. An asset at `/_headers` reports `file-path-collision`.

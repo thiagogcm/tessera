@@ -1,15 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.p;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.ContentTabs;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.State;
-import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.page.PageDocument;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
 
 public class Tabs {
   public static void main(String[] args) {
@@ -19,7 +13,7 @@ public class Tabs {
                 s.part(ContentTabs.SELECTED_TAB, tab -> tab.fontWeight(700))
                     .part(
                         ContentTabs.ICON.whenParent(State.SELECTED),
-                        icon -> icon.fontSize(CssLength.px(20)))
+                        icon -> icon.fontSize(px(20)))
                     .part(
                         ContentTabs.TAB,
                         tab ->
@@ -28,9 +22,9 @@ public class Tabs {
                                 focus ->
                                     focus
                                         .focusRing(Tokens.TEXT_PRIMARY)
-                                        .outlineOffset(CssLength.px(-3)))))
+                                        .outlineOffset(px(-3)))))
             .tab("source", "Source", p("Java source"))
-            .tab("output", "Output", Elements.span("→"), p("Rendered HTML"));
+            .tab("output", "Output", span("→"), p("Rendered HTML"));
 
     var page = PageDocument.of("Formats", Elements.main(h1("Formats"), tabs));
     var result = Compiler.forPage().compile(page);

@@ -48,8 +48,7 @@ final class TooltipController extends WidgetController {
   }
 
   /// Follows the tooltip: a sibling of the element, so a commit can render it into another node.
-  @Override
-  protected void update(WidgetBinding binding) {
+  void followPopup() {
     var current = WidgetDom.tooltip(root.host(), node);
     if (!Dom.same(current, popup)) {
       stopListening();

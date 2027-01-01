@@ -31,7 +31,7 @@ import dev.nthings.tessera.components.Prose;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.components.Variant;
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Background;
 import dev.nthings.tessera.css.Breakpoints;
@@ -587,7 +587,7 @@ final class LayoutPage {
             "Badge.of(\"Link\").tone(Tone.ACCENT).pill().href(\"/docs/\");");
   }
 
-  private static TagElement badgeRow(IntoElement... badges) {
+  private static TagElement badgeRow(Content... badges) {
     return div().styles(cluster(CssLength.rem(0.5))).children(badges);
   }
 

@@ -56,16 +56,12 @@ abstract class CommandLineSuite {
         folder.resolve("Site.java"),
         """
         package example;
-        import dev.nthings.tessera.compiler.SiteProject;
-        import dev.nthings.tessera.core.Elements;
-        import dev.nthings.tessera.page.PageDocument;
-        import dev.nthings.tessera.site.SiteDefinition;
-        import dev.nthings.tessera.site.SiteRoute;
+        import module dev.nthings.tessera.compiler;
+        import static dev.nthings.tessera.core.Elements.*;
 
         public class Site implements SiteProject {
           public SiteDefinition definition() {
-            var page = PageDocument.of("Services", Elements.h1("Billing"));
-            return SiteDefinition.of(SiteRoute.of("/", page));
+            return SiteDefinition.of(SiteRoute.of("/", "Services", h1("Billing")));
           }
         }
         """);

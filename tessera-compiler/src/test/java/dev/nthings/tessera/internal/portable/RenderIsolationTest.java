@@ -1,11 +1,11 @@
-package dev.nthings.tessera.internal.live;
+package dev.nthings.tessera.internal.portable;
 
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
-import static dev.nthings.tessera.internal.live.LiveDom.dom;
-import static dev.nthings.tessera.internal.live.LiveDom.page;
-import static dev.nthings.tessera.internal.live.LiveDom.semantics;
+import static dev.nthings.tessera.internal.portable.LinkedDom.dom;
+import static dev.nthings.tessera.internal.portable.LinkedDom.page;
+import static dev.nthings.tessera.internal.portable.LinkedDom.semantics;
 import static dev.nthings.tessera.support.Snapshots.render;
 import static dev.nthings.tessera.support.Snapshots.styleRules;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,8 +16,8 @@ import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.core.Component;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.core.TagElement;
@@ -25,6 +25,7 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -39,7 +40,7 @@ class RenderIsolationTest {
   /// A portable component that numbers itself through expansion state.
   private record Numbered() implements Component {
     @Override
-    public IntoElement expand(ViewContext context) {
+    public Content expand(ViewContext context) {
       return p().text(Integer.toString(context.state(COUNTER).incrementAndGet()));
     }
   }
@@ -112,7 +113,7 @@ class RenderIsolationTest {
     assertThat(failure.getSuppressed())
         .singleElement()
         .isInstanceOfSatisfying(
-            ViewException.class,
+            CompilationException.class,
             context ->
                 assertThat(context.diagnostics())
                     .singleElement()
@@ -123,7 +124,7 @@ class RenderIsolationTest {
     assertThat(next.text()).isEqualTo("$49");
   }
 
-  private record Panel(String scopeId, IntoElement child) implements Scope {
+  private record Panel(String scopeId, Content child) implements Scope {
     @Override
     public TagElement expand(ViewContext context) {
       return div().child(child);

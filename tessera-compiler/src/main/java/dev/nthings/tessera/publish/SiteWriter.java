@@ -178,7 +178,7 @@ public final class SiteWriter {
           writeFile(
               root,
               PageAddress.of(entry.getKey()).outputPath().value(),
-              entry.getValue().getBytes(StandardCharsets.UTF_8)));
+              entry.getValue().html().getBytes(StandardCharsets.UTF_8)));
     }
     for (var file : site.assets().values()) {
       files.add(writeFile(root, file.path().value(), file.content()));

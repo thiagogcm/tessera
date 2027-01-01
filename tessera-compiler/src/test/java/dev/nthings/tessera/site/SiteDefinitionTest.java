@@ -1,13 +1,24 @@
 package dev.nthings.tessera.site;
 
+import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.fragment;
+import static dev.nthings.tessera.core.Elements.h1;
+import static dev.nthings.tessera.core.Elements.main;
+import static dev.nthings.tessera.core.Elements.nav;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
+import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static dev.nthings.tessera.support.SiteFixtures.documentationRoutes;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.core.AriaCurrent;
+import dev.nthings.tessera.core.Content;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,9 +58,57 @@ class SiteDefinitionTest {
     var site = SiteDefinition.of(documentationRoutes());
 
     assertThat(site.route("guide/"))
-        .map(route -> route.navigation().title())
+        .map(route -> route.navigation().label())
         .hasValue("Getting Started");
     assertThat(site.route("/missing")).isEmpty();
+  }
+
+  @Test
+  @DisplayName("every page gets the layout and the title suffix, and keeps its own labels")
+  void sharesTheLayoutAndTheTitleSuffix() {
+    var site =
+        SiteDefinition.of(
+                SiteRoute.of("/", "Home", main(h1("Welcome"))).withDocumentTitle("Tessera"),
+                SiteRoute.of("/guide", "Installation guide", main(h1("Install")))
+                    .withDescription("Set up Tessera")
+                    .withLabel("Install")
+                    .withGroup("Guides"),
+                SiteRoute.notFound("Page not found", main(h1("Nothing here"))))
+            .withLayout((_, _) -> main().text("Replaced"))
+            .withTitleSuffix(" | Replaced")
+            .withLayout(SiteDefinitionTest::framed)
+            .withTitleSuffix(" | Tessera");
+
+    var pages =
+        Compiler.forSite().compile(site).pages().values().stream()
+            .map(page -> Jsoup.parse(page.html()));
+
+    assertThat(pages)
+        .extracting(
+            Document::title,
+            page -> page.select("nav a").eachText(),
+            page -> page.select("nav [aria-current]").attr("href"),
+            page -> page.select("main h1").text())
+        .containsExactly(
+            tuple("Tessera", List.of("Home", "Install"), "/", "Welcome"),
+            tuple("Installation guide | Tessera", List.of("Home", "Install"), "/guide/", "Install"),
+            tuple("Page not found | Tessera", List.of("Home", "Install"), "", "Nothing here"));
+    var guide = site.route("/guide").orElseThrow();
+    assertThat(guide.search().title()).isEqualTo("Installation guide");
+    assertThat(guide.search().category()).isEqualTo("Guides");
+    assertThat(guide.searchDescription()).isEqualTo("Set up Tessera");
+  }
+
+  /// `page` below a menu of the visible `pages` that marks the current one.
+  private static Content framed(SiteRoute page, List<SiteRoute> pages) {
+    var menu = nav().ariaLabel("Pages");
+    pages.stream()
+        .filter(other -> other.navigation().visible())
+        .forEach(other ->
+            menu.child(
+                a(other.path(), other.navigation().label())
+                    .onlyIf(other == page, link -> link.ariaCurrent(AriaCurrent.PAGE))));
+    return fragment(menu, page.document().body());
   }
 
   @ParameterizedTest

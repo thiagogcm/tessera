@@ -9,6 +9,7 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.page.EmbeddedResource;
 import dev.nthings.tessera.page.PublishedBundle;
+import dev.nthings.tessera.page.PublishedWorker;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -38,16 +39,40 @@ import org.jspecify.annotations.Nullable;
 public final class SiteArchive {
   private SiteArchive() {}
 
+  static final int VERSION = 2;
+
+  private record Page(
+      String route,
+      List<String> stylesheets,
+      Map<String, String> headers,
+      List<PublishedBundle> bundles,
+      List<PublishedWorker> workers,
+      List<EmbeddedResource> embedded,
+      List<Diagnostic> warnings) {
+    Page(String route, CompiledSite.Route page) {
+      this(
+          route,
+          page.stylesheets(),
+          page.headers(),
+          page.bundles(),
+          page.workers(),
+          page.embedded(),
+          page.warnings());
+    }
+
+    CompiledSite.Route withBody(String html) {
+      return new CompiledSite.Route(
+          html, stylesheets, headers, bundles, workers, embedded, warnings);
+    }
+  }
+
   private record Manifest(
       String basePath,
-      Map<String, List<String>> stylesheets,
+      List<Page> pages,
       List<Resource> assets,
-      Map<String, Map<String, String>> headers,
       Map<String, String> siteHeaders,
       Map<String, String> redirects,
-      List<PublishedBundle> bundles,
-      List<EmbeddedResource> embedded,
-      List<Diagnostic> warnings,
+      List<Diagnostic> siteWarnings,
       Publications.@Nullable Build publication,
       Map<String, String> paths) {}
 
@@ -81,20 +106,20 @@ public final class SiteArchive {
     var manifest =
         new Manifest(
             site.basePath(),
-            site.stylesheets(),
+            site.pages().entrySet().stream()
+                .map(entry -> new Page(entry.getKey(), entry.getValue()))
+                .toList(),
             resources,
-            site.headers(),
             site.siteHeaders(),
             site.redirects(),
-            site.bundles(),
-            site.embedded(),
-            site.warnings(),
+            site.siteWarnings(),
             publication,
             paths);
     try (var out = new DataOutputStream(new BufferedOutputStream(destination))) {
+      out.writeInt(VERSION);
       write(out, Packaged.JSON.toJson(manifest).getBytes(UTF_8));
-      for (var html : site.pages().values()) {
-        write(out, html.getBytes(UTF_8));
+      for (var page : manifest.pages()) {
+        write(out, site.page(page.route()).html().getBytes(UTF_8));
       }
       for (var asset : site.assets().values()) {
         write(out, asset.content());
@@ -126,10 +151,13 @@ public final class SiteArchive {
   /// Reads a site with the declaration report of one route, or no report when it is empty.
   static Contents read(InputStream source, String selected) throws IOException {
     try (var in = new DataInputStream(source)) {
+      if (in.readInt() != VERSION) {
+        throw new IOException("Incompatible site archive. Prepare this target again.");
+      }
       var manifest = Packaged.JSON.fromJson(new String(read(in), UTF_8), Manifest.class);
-      var pages = new LinkedHashMap<String, String>();
-      for (var route : manifest.stylesheets().keySet()) {
-        pages.put(route, new String(read(in), UTF_8));
+      var pages = new LinkedHashMap<String, CompiledSite.Route>();
+      for (var page : manifest.pages()) {
+        pages.put(page.route(), page.withBody(new String(read(in), UTF_8)));
       }
       var assets = new LinkedHashMap<String, Asset>();
       for (var resource : manifest.assets()) {
@@ -140,14 +168,10 @@ public final class SiteArchive {
           new CompiledSite(
               manifest.basePath(),
               pages,
-              new LinkedHashMap<>(manifest.stylesheets()),
               assets,
-              manifest.headers(),
               new LinkedHashMap<>(manifest.siteHeaders()),
               manifest.redirects(),
-              manifest.bundles(),
-              manifest.embedded(),
-              manifest.warnings());
+              manifest.siteWarnings());
       StyleReport styles = null;
       var publication = manifest.publication();
       if (publication != null && publication.sources() && !selected.isEmpty()) {

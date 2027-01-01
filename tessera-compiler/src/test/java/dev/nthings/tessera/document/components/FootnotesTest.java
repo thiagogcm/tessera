@@ -2,7 +2,7 @@ package dev.nthings.tessera.document.components;
 
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
+import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
@@ -10,7 +10,6 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Region;
@@ -44,9 +43,8 @@ class FootnotesTest {
     @BeforeAll
     static void renderProse() {
       page =
-          renderDocumentMain(
-              DocumentElement.of(p())
-                  .text("Compiled")
+          renderMain(
+              p().text("Compiled")
                   .child(Footnote.of("First footnote.").id("first").reference())
                   .text(" and shipped")
                   .child(Footnote.of("Second footnote.").reference()));
@@ -105,14 +103,11 @@ class FootnotesTest {
         context -> {
           context.atDocumentEnd(
               StateKey.of("related", Object.class, Object::new),
-              _ ->
-                  DocumentElement.of(p())
-                      .child(shared.reference())
-                      .child(Footnote.of("Late note").reference()));
+              _ -> p().child(shared.reference()).child(Footnote.of("Late note").reference()));
           return Elements.empty();
         };
 
-    var page = renderDocumentMain(DocumentElement.of(p()).child(shared.reference()), related);
+    var page = renderMain(p().child(shared.reference()), related);
 
     assertThat(references(page)).extracting(Element::text).containsExactly("[1]", "[1]", "[2]");
     assertThat(page.elements("[role=doc-endnotes] li"))
@@ -124,10 +119,10 @@ class FootnotesTest {
   @DisplayName("an explicit list placed before the references lists each note once")
   void explicitSectionListsOnce() {
     var page =
-        renderDocumentMain(
+        renderMain(
             Footnotes.of().title("Notes"),
-            DocumentElement.of(p()).child(Footnote.of("First note").reference()),
-            DocumentElement.of(p()).child(Footnote.of("Second note").reference()));
+            p().child(Footnote.of("First note").reference()),
+            p().child(Footnote.of("Second note").reference()));
 
     var endnotes = page.element("main > :first-child");
     assertThat(endnotes).hasAttribute("role", "doc-endnotes");
@@ -142,20 +137,19 @@ class FootnotesTest {
   @Test
   @DisplayName("a list without references renders nothing")
   void emptyListRendersNothing() {
-    var page = renderDocumentMain(Footnotes.of(), p().text("No notes here."));
+    var page = renderMain(Footnotes.of(), p().text("No notes here."));
 
     assertThat(page.elements("[role=doc-endnotes], [role=doc-footnote]")).isEmpty();
   }
 
   @Test
   @DisplayName("a note referenced from a section is numbered and the section stays outlined")
-  void referenceInsideDocumentSection() {
+  void referenceInsideSection() {
     var page =
-        renderDocumentMain(
+        renderMain(
             TableOfContents.of("Contents"),
-            DocumentSection.of(
-                Section.of("install", "Install"),
-                DocumentElement.of(p()).text("Run it").child(Footnote.of("Twice.").reference())));
+            Section.of("install", "Install")
+                .children(p().text("Run it").child(Footnote.of("Twice.").reference())));
 
     var reference = page.element("#install a[role=doc-noteref]");
     assertThat(reference).hasText("[1]");
@@ -169,10 +163,10 @@ class FootnotesTest {
     var note =
         Footnote.of(p().id(ElementRef.page("cited")).text("Cited once.")).preview("Short form");
     var page =
-        renderDocumentMain(
+        renderMain(
             Footnotes.of(),
-            new Region("left", DocumentElement.of(p()).child(note.reference())),
-            new Region("right", DocumentElement.of(p()).child(note.reference())));
+            new Region("left", p().child(note.reference())),
+            new Region("right", p().child(note.reference())));
 
     var refs = references(page);
     assertThat(refs).extracting(Element::text).containsExactly("[1]", "[1]");
@@ -195,9 +189,7 @@ class FootnotesTest {
     var later = Footnote.of("Later").id("term-2");
     var earlier = Footnote.of("Earlier").id("term");
     var page =
-        renderDocumentMain(
-            DocumentElement.of(p())
-                .children(earlier.reference(), earlier.reference(), later.reference()));
+        renderMain(p().children(earlier.reference(), earlier.reference(), later.reference()));
 
     var refs = references(page);
     assertThat(refs).extracting(Element::text).containsExactly("[1]", "[1]", "[2]");
@@ -217,8 +209,8 @@ class FootnotesTest {
 
     for (var page :
         List.of(
-            renderDocumentMain(note.reference(), note.reference()),
-            renderDocumentMain(note.reference(), note.reference()))) {
+            renderMain(note.reference(), note.reference()),
+            renderMain(note.reference(), note.reference()))) {
       assertThat(references(page)).extracting(Element::text).containsExactly("[1]", "[1]");
       assertThat(page.elements("[role=doc-endnotes] > ol > li")).hasSize(1);
       assertThat(page.elements("a[role=doc-backlink]")).hasSize(2);
@@ -228,20 +220,20 @@ class FootnotesTest {
   @Test
   void distinguishesIndividualFootnotesFromCollections() {
     var note = Elements.aside(p("A side note.")).role(Role.DOC_FOOTNOTE);
-    renderDocumentMain(note);
+    renderMain(note);
     assertThat(
             Diagnostics.rules(() ->
-                renderDocumentMain(
+                renderMain(
                     Elements.aside(Elements.ol(Elements.li("A note"))).role(Role.DOC_ENDNOTES))))
         .containsExactly("endnotes-container");
     assertThat(
             Diagnostics.rules(() ->
-                renderDocumentMain(
+                renderMain(
                     Elements.section(Elements.ol(Elements.li(note))).role(Role.DOC_ENDNOTES))))
         .containsExactly("footnote-in-endnotes");
     assertThat(
             Diagnostics.rules(
-                () -> renderDocumentMain(Elements.section(p("A note")).role(Role.DOC_ENDNOTES))))
+                () -> renderMain(Elements.section(p("A note")).role(Role.DOC_ENDNOTES))))
         .containsExactly("role-required-children");
   }
 
@@ -250,7 +242,7 @@ class FootnotesTest {
   void rejectsDuplicateIds() {
     assertThat(
             Diagnostics.of(() ->
-                renderDocumentMain(
+                renderMain(
                     Footnote.of("One").id("n").reference(),
                     Footnote.of("Two").id("n").reference())))
         .singleElement()
@@ -264,8 +256,8 @@ class FootnotesTest {
   @DisplayName("a note may hold document content, including references to other notes")
   void notesHoldDocumentContent() {
     var second = Footnote.of(Documents.rawHtml("<kbd>K</kbd>"));
-    var first = Footnote.of(DocumentElement.of(p()).text("See").child(second.reference()));
-    var page = renderDocumentMain(first.reference(), first.reference());
+    var first = Footnote.of(p().text("See").child(second.reference()));
+    var page = renderMain(first.reference(), first.reference());
 
     var notes = page.elements("[role=doc-endnotes] > ol > li");
     assertThat(notes).hasSize(2);

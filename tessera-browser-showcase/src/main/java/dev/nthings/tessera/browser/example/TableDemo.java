@@ -7,15 +7,15 @@ import static dev.nthings.tessera.core.Elements.summary;
 import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.tessera.browser.BrowserRoot;
+import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveTable;
-import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.components.TableColumn;
 import dev.nthings.tessera.components.TableColumns;
 import dev.nthings.tessera.components.TableOrder;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.TableLayout;
 import dev.nthings.tessera.document.Documents;
 import java.util.List;
@@ -23,7 +23,7 @@ import java.util.Locale;
 
 /// The static report and its interactive counterpart share columns, values and initial order.
 /// Sorting a row moves its native disclosure with it.
-final class TableDemo implements SharedView {
+final class TableDemo {
   private record Reading(String service, int millis, String region) {}
 
   private static final List<Reading> READINGS =
@@ -49,34 +49,36 @@ final class TableDemo implements SharedView {
           TableColumn.of("Location", Reading::region)
               .render(region -> details(summary("Region"), p(region))));
 
+  private static final ElementRef SEARCH = ElementRef.scoped("query");
+  private static final ElementRef RUN = ElementRef.scoped("run");
+
   private TableOrder order = LATENCY.descending();
 
   private String query = "";
   private int delay;
 
   static BrowserRoot mount(String host) {
-    return BrowserRoot.mount(host, new TableDemo().explorer().live());
+    var demo = new TableDemo();
+    return BrowserRoot.mount(host, _ -> demo.explorer());
   }
 
-  SharedView explorer() {
-    return controls -> {
-      return Elements.section(
-          controls
-              .handoff(ElementRef.scoped("query"), () -> Documents.wasmStart("Search services"))
-              .input(
-                  Elements.input(InputType.SEARCH).ariaLabel("Search services"),
-                  query,
-                  text -> query = text),
-          controls
-              .handoff(ElementRef.scoped("run"), () -> Documents.wasmStart("Run"))
-              .button(Elements.button("Clear filter"), () -> query = ""),
-          controls.button(Elements.button("Refresh readings"), () -> delay++),
-          render(controls));
-    };
+  Content explorer() {
+    return Elements.section(
+        Live.when(
+            () -> Documents.wasmStart("Search services").id(SEARCH),
+            _ ->
+                Elements.input(InputType.SEARCH)
+                    .id(SEARCH)
+                    .ariaLabel("Search services")
+                    .bindValue(query, text -> query = text)),
+        Live.when(
+            () -> Documents.wasmStart("Run").id(RUN),
+            _ -> Elements.button("Clear filter").id(RUN).onClick(() -> query = "")),
+        Elements.button("Refresh readings").onClick(() -> delay++),
+        report());
   }
 
-  @Override
-  public IntoElement render(Controls controls) {
+  Content report() {
     var rows =
         READINGS.stream()
             .filter(row ->
@@ -88,6 +90,6 @@ final class TableDemo implements SharedView {
             .table("readings", "Request latency", rows, order)
             .tableLayout(TableLayout.FIXED)
             .stackBelow(rem(36));
-    return controls.bind(() -> report, _ -> LiveTable.of(report, next -> order = next));
+    return LiveTable.of(report, next -> order = next);
   }
 }

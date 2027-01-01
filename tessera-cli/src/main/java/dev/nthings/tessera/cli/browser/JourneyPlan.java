@@ -10,26 +10,41 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /// A small ordered language. Reject unrecognized keys before starting a browser, even on later
 /// steps.
 public record JourneyPlan(
-    int width,
-    int height,
-    double density,
-    Preferences preferences,
-    int timeoutMs,
-    List<Step> steps) {
+    Viewport viewport, double density, Preferences preferences, int timeoutMs, List<Step> steps) {
   private static final List<String> SETTINGS =
       List.of("width", "height", "density", "timeoutMs", "steps");
 
+  /// The actions that would press a second pointer or lose the page under the first.
+  private static final Set<Action> NEEDS_FREE_POINTER =
+      EnumSet.of(Action.ACTIVATE, Action.DRAG, Action.POINTER_DOWN, Action.RELOAD);
+
+  /// The size of the viewport in CSS pixels.
+  record Viewport(int width, int height) {
+    static Viewport read(JsonObject data, double density) {
+      var width = number(data, "width", 1440, 1, 8192);
+      var height = number(data, "height", 900, 1, 8192);
+      if (width * height * density * density > 64000000) {
+        throw new Invalid("Too many pixels");
+      }
+      return new Viewport(width, height);
+    }
+  }
+
+  /// One action with the viewport and the preferences that apply once it is done.
   record Step(
       Action action,
       Map<String, String> arguments,
+      Viewport viewport,
       Preferences preferences,
       List<String> properties) {
     String get(String name) {
@@ -117,16 +132,17 @@ public record JourneyPlan(
               key -> SETTINGS.contains(key) || JourneyLanguage.PREFERENCES.containsKey(key))) {
         throw new Invalid("Unknown plan field");
       }
-      var width = number(object, "width", 1440, 1, 8192);
-      var height = number(object, "height", 900, 1, 8192);
       var timeout = number(object, "timeoutMs", 10000, 1, 30000);
       if (object.has("density") && !object.getAsJsonPrimitive("density").isNumber()) {
         throw new Invalid("Expected numeric density");
       }
       var density = object.has("density") ? object.getAsJsonPrimitive("density").getAsDouble() : 1;
-      if (!(density >= 0.5 && density <= 4) || width * height * density * density > 64000000) {
+      if (!(density >= 0.5 && density <= 4)) {
         throw new Invalid("Invalid pixel density");
       }
+      var viewport = Viewport.read(object, density);
+      var start = viewport;
+      var pressed = "";
       var current = new Preferences("light", "reduce", "none").apply(object);
       var initial = current;
       var steps = new ArrayList<Step>();
@@ -155,6 +171,9 @@ public record JourneyPlan(
           if (step.size() != 1 + action.fields().size()) {
             throw new Invalid("Wrong arguments");
           }
+          if (!pressed.isEmpty() && NEEDS_FREE_POINTER.contains(action)) {
+            throw new Invalid("Release or cancel the pointer first");
+          }
           for (var field : action.fields()) {
             var name =
                 field.equals("resource|path")
@@ -165,6 +184,10 @@ public record JourneyPlan(
             }
             if (name.equals("properties")) {
               properties = properties(step.get(name));
+              continue;
+            }
+            if (action == Action.VIEWPORT) {
+              viewport = Viewport.read(step, density);
               continue;
             }
             var value =
@@ -184,10 +207,14 @@ public record JourneyPlan(
             if (name.equals("role") && !JourneyLanguage.ROLES.contains(value)) {
               throw new Invalid("Unknown role");
             }
+            if (name.equals("pointer") && !JourneyLanguage.POINTERS.contains(value)) {
+              throw new Invalid("Unknown pointer");
+            }
             values.put(name, value);
           }
         }
-        var parsed = new Step(action, Map.copyOf(values), current, properties);
+        pressed = pressed(action, values.getOrDefault("pointer", pressed));
+        var parsed = new Step(action, Map.copyOf(values), viewport, current, properties);
         var name = parsed.get("name");
         if (action == Action.CHECKPOINT) {
           if (!name.matches("[a-zA-Z][a-zA-Z0-9_-]{0,63}")
@@ -201,11 +228,11 @@ public record JourneyPlan(
           if (saved == null) {
             throw new Invalid("Unknown checkpoint");
           }
-          parsed = new Step(action, saved.arguments(), current, saved.properties());
+          parsed = new Step(action, saved.arguments(), viewport, current, saved.properties());
         }
         steps.add(parsed);
       }
-      return new JourneyPlan(width, height, density, initial, timeout, List.copyOf(steps));
+      return new JourneyPlan(start, density, initial, timeout, List.copyOf(steps));
     } catch (RuntimeException invalid) {
       throw new IllegalArgumentException(
           "Invalid journey "
@@ -215,6 +242,28 @@ public record JourneyPlan(
               + "Check tessera api journey.",
           invalid);
     }
+  }
+
+  /// The pointer still down after `action`, or none. `pointer` was down before it, or goes down
+  /// with it.
+  private static String pressed(Action action, String pointer) {
+    return switch (action) {
+      case POINTER_MOVE, POINTER_UP, POINTER_CANCEL -> {
+        if (pointer.isEmpty()) {
+          throw new Invalid("Press a pointer first");
+        }
+        if (action == Action.POINTER_CANCEL && !pointer.equals("touch")) {
+          throw new Invalid("Only a touch can be cancelled");
+        }
+        yield action == Action.POINTER_MOVE ? pointer : "";
+      }
+      default -> pointer;
+    };
+  }
+
+  /// Whether a step presses a touch, which needs Chromium.
+  boolean touches() {
+    return steps.stream().anyMatch(step -> step.get("pointer").equals("touch"));
   }
 
   private static void validatePath(String path) {

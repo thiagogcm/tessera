@@ -37,6 +37,12 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.DISPLAY, "inline-block");
   }
 
+  /// `visibility`. [Visibility#HIDDEN] preserves layout and hides the element from keyboard focus
+  /// and assistive technology. Use [#hidden()] to remove the box from layout.
+  default SELF visibility(Visibility visibility) {
+    return put(this, CssProperty.VISIBILITY, visibility);
+  }
+
   /// Sets `display: none`, removing the element from layout and the accessibility tree.
   default SELF hidden() {
     return put(this, CssProperty.DISPLAY, "none");
@@ -100,6 +106,14 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   /// `overflow` on both axes. Removes [#overflowX(Overflow)] and [#overflowY(Overflow)].
   default SELF overflow(Overflow overflow) {
     return put(this, CssProperty.OVERFLOW, overflow);
+  }
+
+  /// `overflow` per axis, as `overflow(Overflow.AUTO, Overflow.CLIP)` for a box that scrolls
+  /// sideways only. With `CLIP` on one axis, sticky content follows the scroller around the box on
+  /// that axis. Firefox treats that `CLIP` as `HIDDEN`, so there such content scrolls with the box.
+  /// Removes [#overflowX(Overflow)] and [#overflowY(Overflow)].
+  default SELF overflow(Overflow horizontal, Overflow vertical) {
+    return put(this, CssProperty.OVERFLOW, CssText.spaced(horizontal, vertical));
   }
 
   /// `overflow-x`.
@@ -284,6 +298,12 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   /// `inline-size`, the logical width.
   default SELF inlineSize(CssLength length) {
     return put(this, CssProperty.INLINE_SIZE, length);
+  }
+
+  /// `inline-size: min-content`: as narrow as the content can be without overflowing, even where
+  /// that is wider than the parent. Limit it with [#maxInlineSize(CssLength)].
+  default SELF inlineSizeMinContent() {
+    return put(this, CssProperty.INLINE_SIZE, "min-content");
   }
 
   /// `block-size`, the logical height.

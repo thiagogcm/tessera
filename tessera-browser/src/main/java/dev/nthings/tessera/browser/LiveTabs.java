@@ -1,6 +1,7 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.widget.TabsController;
@@ -46,7 +47,12 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
   }
 
   @Override
-  LiveContent expand(LiveContext context) {
+  Content still() {
+    return tabs;
+  }
+
+  @Override
+  Content expand(LiveContext context) {
     return new WidgetScope(
         WidgetBridge.scope(tabs),
         scope -> {

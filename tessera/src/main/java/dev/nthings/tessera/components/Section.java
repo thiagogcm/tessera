@@ -6,9 +6,9 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.core.Elements.span;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
@@ -18,8 +18,9 @@ import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.foundation.FluentBuilder;
-import dev.nthings.tessera.internal.components.WidgetBridge.SectionParts;
+import dev.nthings.tessera.internal.components.LongForm;
 import dev.nthings.tessera.internal.css.Tints;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -31,9 +32,6 @@ import org.jspecify.annotations.Nullable;
 /// that same id. Two sections with one id on a page report `duplicate-id`, and placing one instance
 /// twice on a page reports `duplicate-reference-binding`. The heading is a [Heading]. Levels are 2
 /// through 4. Use [Heading] directly for levels 1 through 6 or a rich title.
-///
-/// To append document-only children such as footnotes to a section, wrap it with
-/// `DocumentSection.of(section, ...)` from `dev.nthings.tessera.document.components`.
 public final class Section extends BuiltinComponent
     implements ParentElement<Section>, FluentBuilder<Section> {
 
@@ -102,20 +100,18 @@ public final class Section extends BuiltinComponent
   }
 
   @Override
-  public Section child(IntoElement child) {
+  public Section child(Content child) {
     children.add(child.intoElement());
     return this;
   }
 
   @Override
-  IntoElement expand(ViewContext context) {
-    var parts = render();
-    return parts.section().child(parts.body());
-  }
-
-  SectionParts render() {
+  Content expand(ViewContext context) {
     var heading =
-        Heading.of(level, title).outline(target).styles(Heading.scale(level)).m(CssLength.px(0));
+        Heading.of(level, title)
+            .outline(target)
+            .styles(LongForm.headingScale(level))
+            .m(CssLength.px(0));
 
     var headerEl = header().flex().flexCol().gap(CssLength.rem(0.35));
     if (eyebrow != null) {
@@ -142,6 +138,7 @@ public final class Section extends BuiltinComponent
     var sectionEl =
         section()
             .id(target)
+            .attr("data-surface", Identifiers.fromConstant(surface.name()))
             .flex()
             .flexCol()
             .gap(Tokens.SPACE_5)
@@ -171,6 +168,6 @@ public final class Section extends BuiltinComponent
               .border(Border.hairline(Tokens.ACCENT_PRIMARY));
     }
 
-    return new SectionParts(sectionEl.child(headerEl), bodyContainer);
+    return sectionEl.children(headerEl, bodyContainer);
   }
 }

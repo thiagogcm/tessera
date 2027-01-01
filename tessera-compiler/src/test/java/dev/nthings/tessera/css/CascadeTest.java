@@ -315,10 +315,10 @@ class CascadeTest {
     var button = page.element("button");
     assertThat(page.ruleOf(button))
         .isEqualTo(
-            "background:var(--surface-card)"
-                + ";@container cards (inline-size >= 30rem){background:var(--surface-subtle)}"
+            "background-color:var(--surface-card)"
+                + ";@container cards (inline-size >= 30rem){background-color:var(--surface-subtle)}"
                 + State.DISABLED.prelude()
-                + "{background:var(--border-subtle)}"
+                + "{background-color:var(--border-subtle)}"
                 + "@starting-style{opacity:0}");
     assertThat(CssBlocks.block(page.css(), "@layer utilities{"))
         .contains("." + button.className() + "{");

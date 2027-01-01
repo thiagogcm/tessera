@@ -32,7 +32,7 @@ class ViewTransitionTest {
             Media.MOTION_SAFE.prelude()
                 + "{"
                 + prefix
-                + "{background:#c6e96b}"
+                + "{background-color:#c6e96b}"
                 + prefix
                 + "-old(root){mix-blend-mode:normal !important}"
                 + prefix
@@ -60,10 +60,12 @@ class ViewTransitionTest {
         .containsOnlyOnce("@keyframes tessera-fade-in{")
         .contains(
             Media.MOTION_SAFE.prelude()
-                + "{:root:active-view-transition-type(color-scheme)::view-transition-new(root){animation:tessera-fade-in 180ms ease both}"
+                + "{:root:active-view-transition-type(color-scheme)::view-transition-new(root){animation:tessera-fade-in"
+                + " 180ms ease both}"
                 + ":root::view-transition-group(hero){animation-duration:400ms;animation-timing-function:linear}"
-                + ":root::view-transition-new(hero){animation-duration:400ms;animation-timing-function:linear}"
-                + ":root::view-transition-old(hero){animation:tessera-fade-in 180ms ease both, tessera-fade-in 180ms ease forwards;animation-delay:0ms, 180ms}}");
+                + ":root::view-transition-new(hero){animation-duration:400ms;animation-timing-function:linear}:root::view-transition-old(hero){animation:tessera-fade-in"
+                + " 180ms ease both, tessera-fade-in 180ms ease forwards;animation-delay:0ms,"
+                + " 180ms}}");
   }
 
   @Test

@@ -3,8 +3,8 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.span;
 
 import dev.nthings.tessera.core.AriaLive;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.StyleBlock;
@@ -28,7 +28,7 @@ public final class CopyButton extends BuiltinComponent
   private String label = "Copy";
   private String copiedLabel = "Copied";
   private String failedLabel = "Copy failed";
-  private List<IntoElement> content = List.of();
+  private List<Content> content = List.of();
   private boolean showStatus = true;
 
   /// The control without its label and content, which can still change.
@@ -58,7 +58,7 @@ public final class CopyButton extends BuiltinComponent
   }
 
   /// Sets custom visible content inside the button while keeping [#label(String)] as `aria-label`.
-  public CopyButton content(IntoElement... content) {
+  public CopyButton content(Content... content) {
     this.content = List.of(content);
     return this;
   }
@@ -119,7 +119,7 @@ public final class CopyButton extends BuiltinComponent
   }
 
   @Override
-  IntoElement expand(ViewContext context) {
+  Content expand(ViewContext context) {
     var control =
         button
             .toTagElement()

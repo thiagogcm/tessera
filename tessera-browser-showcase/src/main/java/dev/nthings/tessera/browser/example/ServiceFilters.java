@@ -10,8 +10,8 @@ import dev.nthings.tessera.browser.visualization.FacetMenu;
 import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.browser.visualization.TimeCursor;
 import dev.nthings.tessera.core.AriaLive;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
@@ -81,6 +81,9 @@ final class ServiceFilters {
 
   private static final class Interval {
     final RegularSeries<Report> source;
+    final RegularSeries<Report> history;
+    final CrossFilter<Checkout> filter;
+    private @Nullable ServiceChart chart;
     final RegularSeries<Report> reports;
     private final Map<Report, Breakdown> parts = new IdentityHashMap<>();
     private @Nullable List<Checkout> selected;
@@ -91,13 +94,19 @@ final class ServiceFilters {
     final Map<Band, Long> bands = new HashMap<>();
 
     Interval(
-        RegularSeries<Report> source, CrossFilter<Checkout> filter, @Nullable Interval previous) {
+        RegularSeries<Report> source,
+        RegularSeries<Report> history,
+        CrossFilter<Checkout> filter,
+        @Nullable Interval previous) {
       this.source = source;
+      this.history = history;
+      this.filter = filter;
       long size = 0;
       long matches = 0;
       for (var sample : source.series().samples()) {
         var report = sample.value();
-        var part = previous == null ? null : previous.parts.get(report);
+        var part =
+            previous == null || previous.filter != filter ? null : previous.parts.get(report);
         if (part == null) {
           part = Breakdown.of(report, filter);
         }
@@ -114,6 +123,23 @@ final class ServiceFilters {
           filter.isFiltered()
               ? source.map(report -> Objects.requireNonNull(parts.get(report)).selection())
               : source;
+    }
+
+    ServiceChart chart() {
+      if (chart == null) {
+        chart = new ServiceChart(reports, previous());
+      }
+      return chart;
+    }
+
+    Optional<SeriesReference<Report>> previous() {
+      var earlier = history.previous(source.window());
+      if (!filter.isFiltered()) {
+        return earlier;
+      }
+      return earlier.map(prior ->
+          new SeriesReference<>(
+              prior.source().map(report -> matching(report, filter)), prior.window()));
     }
 
     private static <K> void add(Map<K, Long> totals, Map<K, Long> counts) {
@@ -135,22 +161,20 @@ final class ServiceFilters {
     return filter.isFiltered() ? Report.summarize(filter.matches(report.checkouts())) : report;
   }
 
-  Optional<SeriesReference<Report>> previous() {
-    var earlier = view.overview().previous(view.viewport().window());
-    if (!filter.isFiltered()) {
-      return earlier;
-    }
-    return earlier.map(prior ->
-        new SeriesReference<>(
-            prior.source().map(report -> matching(report, filter)), prior.window()));
-  }
-
   private Interval interval() {
     var data = view.visible();
-    if (cached == null || cached.source != data) {
-      cached = new Interval(data, filter, cached);
+    var history = view.overview();
+    if (cached == null
+        || cached.source != data
+        || cached.history != history
+        || cached.filter != filter) {
+      cached = new Interval(data, history, filter, cached);
     }
     return cached;
+  }
+
+  ServiceChart chart() {
+    return interval().chart();
   }
 
   RegularSeries<Report> visible() {
@@ -165,7 +189,6 @@ final class ServiceFilters {
 
   private void change(CrossFilter<Checkout> next) {
     filter = next;
-    cached = null;
     view.pause();
     cursor.clear();
   }
@@ -194,7 +217,7 @@ final class ServiceFilters {
   }
 
   static TagElement summary(RegularSeries<Report> series) {
-    var range = new Interval(series, new CrossFilter<>(), null);
+    var range = new Interval(series, series, new CrossFilter<>(), null);
     var services = row().fontSize(px(14));
     for (String name : SERVICES) {
       services.child(span(name + " · " + range.services.getOrDefault(name, 0L)));
@@ -210,13 +233,13 @@ final class ServiceFilters {
         .child(results);
   }
 
-  TagElement controls(Bindings bind) {
+  TagElement controls() {
     var range = interval();
     var menus =
         div(
-                menu(bind, "Service", SERVICES_MENU, range.services),
-                menu(bind, "Error category", RESULTS_MENU, range.results),
-                menu(bind, "Latency band", BANDS_MENU, range.bands))
+                menu("Service", SERVICES_MENU, range.services),
+                menu("Error category", RESULTS_MENU, range.results),
+                menu("Latency band", BANDS_MENU, range.bands))
             .grid()
             .gridColumns(TrackList.autoFit(px(242)))
             .gap(px(12));
@@ -232,7 +255,7 @@ final class ServiceFilters {
         strong(count)
             .ariaLive(view.following() ? AriaLive.OFF : AriaLive.POLITE)
             .textColor(range.count == 0 ? GOLD : INK);
-    return div(menus, row().child(status).child(bind.button(clear, this::clear)))
+    return div(menus, row().child(status).child(clear.onClick(this::clear)))
         .role(Role.GROUP)
         .ariaLabel("Checkout filters")
         .grid()
@@ -245,8 +268,7 @@ final class ServiceFilters {
     }
   }
 
-  private <K> TagElement menu(
-      Bindings bind, String title, FacetMenu<Checkout, K> menu, Map<K, Long> counts) {
+  private <K> TagElement menu(String title, FacetMenu<Checkout, K> menu, Map<K, Long> counts) {
     var field =
         select()
             .fontInherit()
@@ -258,7 +280,7 @@ final class ServiceFilters {
             .minInlineSize(zero())
             .inlineSize(pct(100));
     return Elements.label(title)
-        .child(bind.place(menu.bind(field, "All", counts, () -> filter, this::change)))
+        .child(menu.bind(field, "All", counts, () -> filter, this::change))
         .minInlineSize(zero())
         .grid()
         .gap(px(6))
@@ -267,7 +289,7 @@ final class ServiceFilters {
   }
 
   /// A range count, as a toggle that filters every view by its band.
-  IntoElement band(Bindings bind, Bucket bucket, TagElement bar) {
+  Content band(Bucket bucket, TagElement bar) {
     var band = bucket.band();
     var name = ServiceDistribution.label(band);
     boolean selected = filter.selected(BAND, band);
@@ -302,10 +324,8 @@ final class ServiceFilters {
     if (selected) {
       toggle.underline();
     }
-    return bind.button(
-        toggle,
-        () ->
-            change(filter.selected(BAND, band) ? filter.without(BAND) : filter.where(BAND, band)));
+    return toggle.onClick(() ->
+        change(filter.selected(BAND, band) ? filter.without(BAND) : filter.where(BAND, band)));
   }
 
   void filterBand(Band band, long time) {

@@ -2,14 +2,14 @@ package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Select;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
+import dev.nthings.tessera.core.TagElement;
 import java.time.Duration;
 
 /// A checkout step whose options load a minute after mounting: a bound delivery choice gains an
@@ -23,19 +23,20 @@ final class ShippingDemo {
     return BrowserRoot.mount(host, new ShippingDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var country = Select.of("country").initialValue("br");
     if (loaded) {
       country.option("ca", "Canada").option("br", "Brazil").option("pt", "Portugal");
     }
-    var group = LiveElement.of(Elements.fieldset().child(Elements.legend().text("Delivery")));
+    var group = Elements.fieldset().child(Elements.legend().text("Delivery"));
     if (loaded) {
       group.child(radio("express", "Express", true).key("express"));
     }
     group
         .child(radio("standard", "Standard", false).key("standard"))
         .child(radio("pickup", "Pickup", false).key("pickup"));
-    return LiveElement.of(Elements.section().ariaLabel("Shipping"))
+    return Elements.section()
+        .ariaLabel("Shipping")
         .child(
             Live.effect(
                 "options",
@@ -45,20 +46,20 @@ final class ShippingDemo {
         .child(Field.of("Country", country));
   }
 
-  private LiveElement radio(String value, String label, boolean byDefault) {
-    return LiveElement.of(Elements.label())
+  private TagElement radio(String value, String label, boolean byDefault) {
+    return Elements.label()
         .child(
-            LiveElement.of(
-                    Elements.input(InputType.RADIO)
-                        .attr("name", "delivery")
-                        .attr("value", value)
-                        .initialChecked(byDefault))
-                .bindChecked(delivery.equals(value))
-                .onCheckedChange(checked -> {
-                  if (checked) {
-                    delivery = value;
-                  }
-                }))
+            Elements.input(InputType.RADIO)
+                .attr("name", "delivery")
+                .attr("value", value)
+                .initialChecked(byDefault)
+                .bindChecked(
+                    delivery.equals(value),
+                    checked -> {
+                      if (checked) {
+                        delivery = value;
+                      }
+                    }))
         .text(label);
   }
 }

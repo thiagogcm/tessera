@@ -104,6 +104,29 @@ class DisclosureIT {
     assertThat(java).isFocused();
   }
 
+  @BrowserTest(cases = "closedPanelLinks")
+  @DisplayName("a link into a closed tab selects it, on arrival and within the page")
+  void linkOpensClosedTab(Session session, String fragment) {
+    var page = session.open("/navigation/" + fragment);
+    var java = tab(session, "Java");
+    var html = tab(session, "HTML");
+    var panel = session.role(AriaRole.TABPANEL, "HTML");
+    assertThat(html).hasAttribute("aria-selected", "true");
+    assertThat(panel).isInViewport();
+    assertThat(session.text("Components are plain Java records and builders.")).isHidden();
+
+    java.click();
+    page.evaluate("scrollTo(0, 0)");
+    page.evaluate("fragment => { location.hash = ''; location.hash = fragment; }", fragment);
+    assertThat(html).hasAttribute("aria-selected", "true");
+    assertThat(java).hasAttribute("tabindex", "-1");
+    assertThat(panel).isInViewport();
+  }
+
+  static List<String> closedPanelLinks() {
+    return List.of("#examples--demo-tabs--panel-html", "#:~:text=Output%20is%20semantic");
+  }
+
   @BrowserTest
   @DisplayName("in right-to-left content, arrow keys follow the visual order")
   void tabsInRightToLeft(Session session) {

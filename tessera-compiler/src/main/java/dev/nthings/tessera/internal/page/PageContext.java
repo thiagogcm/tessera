@@ -1,13 +1,12 @@
 package dev.nthings.tessera.internal.page;
 
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
-import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.engine.ExpansionContext;
 import java.util.List;
 import java.util.Optional;
@@ -37,13 +36,13 @@ final class PageContext implements DocumentContext {
   }
 
   @Override
-  public void contributeHead(DocumentContent content) {
-    backend.contributeHead(DocumentTree.capture(content), context.location());
+  public void contributeHead(Content content) {
+    backend.contributeHead(content.intoElement(), context.location());
   }
 
   @Override
   public void atDocumentEnd(
-      StateKey<?> owner, Function<DocumentContext, ? extends DocumentContent> section) {
+      StateKey<?> owner, Function<DocumentContext, ? extends Content> section) {
     backend.atDocumentEnd(owner, section, context.location());
   }
 

@@ -3,7 +3,6 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.label;
 import static dev.nthings.tessera.core.Elements.selectedcontent;
-import static dev.nthings.tessera.core.Elements.span;
 
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
@@ -41,13 +40,10 @@ public final class Select extends BuiltinScope<Select> {
 
   private Select(String name) {
     super(Select::styles);
-    select =
-        Elements.select()
-            .attr("name", name)
-            .child(
-                button()
-                    .child(span().visuallyHidden().text("Select " + name))
-                    .child(selectedcontent()));
+    // The select itself carries the name and value, so its button is hidden from assistive
+    // technology. It also stays empty in browsers without customizable selects.
+    var face = button().ariaHidden(true).tabIndex(-1).child(selectedcontent());
+    select = Elements.select().attr("name", name).child(face);
   }
 
   /// Creates an empty select submitted as `name`.

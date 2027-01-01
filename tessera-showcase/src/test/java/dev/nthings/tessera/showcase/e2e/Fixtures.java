@@ -4,6 +4,8 @@ import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.blockquote;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.core.Elements.el;
+import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.li;
@@ -23,18 +25,24 @@ import dev.nthings.tessera.components.ColorSchemeSelect;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.components.DataTable;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.components.Prose;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.components.StepList;
+import dev.nthings.tessera.components.TableGrid;
+import dev.nthings.tessera.components.TableGrid.Merge;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.MathTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Animation;
@@ -51,7 +59,6 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.ViewTransition;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.DocLayout;
 import dev.nthings.tessera.document.components.TableOfContents;
@@ -60,9 +67,11 @@ import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SearchMetadata;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /// Small sites for situations the showcase pages do not cover: two search palettes on one page,
 /// right-to-left content, fragment ids with unusual characters, inherited font settings,
@@ -91,31 +100,29 @@ final class Fixtures {
         "scheme",
         site(
             "Theme controls",
-            DocumentElement.of(
-                main()
-                    .children(
-                        h1("Theme controls"),
-                        ColorSchemeSelect.of("Theme")
-                            .labels("Auto", "Light", "Dark")
-                            .scopeStyles(scope ->
-                                scope.part(
-                                    ColorSchemeSelect.CONTROL, s -> s.fontSize(CssLength.px(18)))),
-                        ColorSchemeToggle.of()
-                            .unstyled()
-                            .choiceContent(choice -> span(choice.name()))))));
+            main()
+                .children(
+                    h1("Theme controls"),
+                    ColorSchemeSelect.of("Theme")
+                        .labels("Auto", "Light", "Dark")
+                        .scopeStyles(scope ->
+                            scope.part(
+                                ColorSchemeSelect.CONTROL, s -> s.fontSize(CssLength.px(18)))),
+                    ColorSchemeToggle.of()
+                        .unstyled()
+                        .choiceContent(choice -> span(choice.name())))));
     sites.put(
         "night",
         site(
             "Night mode",
-            DocumentElement.of(
-                main()
-                    .children(
-                        h1("Night mode"),
-                        ColorSchemeToggle.of()
-                            .choices(Choice.DARK, Choice.LIGHT)
-                            .actionLabel(choice ->
-                                choice == Choice.DARK ? "Switch to dark" : "Switch to light"),
-                        ColorSchemeSelect.of("Appearance").choices(Choice.DARK, Choice.LIGHT)))));
+            main()
+                .children(
+                    h1("Night mode"),
+                    ColorSchemeToggle.of()
+                        .choices(Choice.DARK, Choice.LIGHT)
+                        .actionLabel(
+                            choice -> choice == Choice.DARK ? "Switch to dark" : "Switch to light"),
+                    ColorSchemeSelect.of("Appearance").choices(Choice.DARK, Choice.LIGHT))));
     sites.put("dialogs", site("Dialog layouts", dialogsPage()));
     sites.put("carousel", site("Carousel controls", carouselPage()));
     sites.put("compact", site("Compact controls", compactPage()));
@@ -123,6 +130,9 @@ final class Fixtures {
     sites.put("controls", site("External controls", controlsPage()));
     sites.put("ids", site("Fragment links", idsPage()));
     sites.put("text", site("Long-form text", textPage()));
+    sites.put("article", site("Headings in long text", articlePage()));
+    sites.put("tables", site("Wide and long tables", tablesPage()));
+    sites.put("handbook", site("A long handbook", handbookPage()));
     sites.put("font-settings", site("Font settings", fontSettingsPage()));
     sites.put("motion", motion());
     sites.put("density-regular", site(Theme.defaults(), "Regular density", densityPage()));
@@ -135,11 +145,11 @@ final class Fixtures {
     return sites;
   }
 
-  private static CompiledSite site(String title, DocumentElement body) {
+  private static CompiledSite site(String title, TagElement body) {
     return site(Theme.defaults(), title, body);
   }
 
-  private static CompiledSite site(Theme theme, String title, DocumentElement body) {
+  private static CompiledSite site(Theme theme, String title, TagElement body) {
     return Compiler.forSite()
         .withTheme(theme)
         .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of(title, body))));
@@ -147,36 +157,31 @@ final class Fixtures {
 
   /// Dialogs whose root lays out its content, which must not show them while closed, and a menu
   /// with a caller's own button for one of them.
-  private static DocumentElement dialogsPage() {
+  private static TagElement dialogsPage() {
     var modal = Modal.of("Deploy").unstyled().scopeStyles(s -> s.root(root -> root.grid()));
     var drawer = Drawer.of("Filters").scopeStyles(s -> s.root(root -> root.flex()));
-    return DocumentElement.of(
-        main()
-            .children(
-                h1("Dialog layouts"),
-                modal.triggerButton("Open modal"),
-                modal,
-                drawer.triggerButton("Open drawer"),
-                drawer,
-                Dropdown.of("Actions").item(modal.triggerButton("Review"))));
+    return main()
+        .children(
+            h1("Dialog layouts"),
+            modal.triggerButton("Open modal"),
+            modal,
+            drawer.triggerButton("Open drawer"),
+            drawer,
+            Dropdown.of("Actions").item(modal.triggerButton("Review")));
   }
 
   /// A carousel with its own previous and next buttons outside the track.
-  private static DocumentElement carouselPage() {
+  private static TagElement carouselPage() {
     var carousel = Carousel.of("Results");
     for (var i = 1; i <= 5; i++) {
       carousel.slide(p("Result " + i));
     }
-    return DocumentElement.of(
-        main()
-            .children(
-                h1("Carousel controls"),
-                carousel.previousButton(),
-                carousel.nextButton(),
-                carousel));
+    return main()
+        .children(
+            h1("Carousel controls"), carousel.previousButton(), carousel.nextButton(), carousel);
   }
 
-  private static DocumentElement compactPage() {
+  private static TagElement compactPage() {
     var search = SearchPalette.of().triggerLabel("Quick search").item("Guide", "#setup", "Setup");
     var command =
         CodeBlock.of("tool init")
@@ -195,7 +200,8 @@ final class Fixtures {
                     .select(":scope .code-line", s -> s.px(CssLength.px(44))))
             .tab("init", "Init", command)
             .tab("more", "More", Icon.stroked(16, Icon.circle(12, 12, 8)), inner);
-    return DocumentElement.of(main().children(h1("Compact controls"), search.triggerIcon()))
+    return main()
+        .children(h1("Compact controls"), search.triggerIcon())
         .child(
             TableOfContents.of("Contents")
                 .initiallyCollapsed()
@@ -209,9 +215,63 @@ final class Fixtures {
         .child(Documents.deferred(search, 10));
   }
 
+  /// Two tables wider than the page, one of them with sticky headers and more rows than fit the
+  /// window, a long code line, and a table with grouped headers that becomes cards.
+  private static TagElement tablesPage() {
+    return main()
+        .child(
+            DocLayout.of(
+                h1("Wide and long tables"),
+                DataTable.of("Twenty columns", grid(20, 3)),
+                CodeBlock.of("var line = \"" + "long ".repeat(60) + "end\";"),
+                DataTable.of("Sixty rows", grid(20, 60))
+                    .stickyHead(CssLength.px(40))
+                    .stickyFirstColumn(),
+                DataTable.of("Sales by quarter", groupedSales()).stackBelow(CssLength.rem(36))));
+  }
+
+  private static TableGrid groupedSales() {
+    return TableGrid.of(
+        TableGrid.head(
+            TableGrid.row(
+                TableGrid.cornerHeader("Region"), TableGrid.columnHeader("2026"), Merge.LEFT),
+            TableGrid.row(Merge.UP, TableGrid.columnHeader("Q1"), TableGrid.columnHeader("Q2"))),
+        TableGrid.body(
+            TableGrid.row(TableGrid.sectionHeader("Americas"), Merge.LEFT, Merge.LEFT),
+            TableGrid.row(TableGrid.rowHeader("East"), TableGrid.data("12"), TableGrid.data("15"))),
+        TableGrid.foot(
+            TableGrid.row(
+                TableGrid.rowHeader("Total"), TableGrid.data("12"), TableGrid.data("15"))));
+  }
+
+  /// A grid whose cells read `row.column`, with one row header per row.
+  private static TableGrid grid(int columns, int rows) {
+    return TableGrid.of(
+        TableGrid.head(
+            new TableGrid.Row(
+                IntStream.range(0, columns)
+                    .<TableGrid.Entry>mapToObj(c -> TableGrid.columnHeader("Measurement " + c))
+                    .toList(),
+                null)),
+        new TableGrid.Section(
+            TableGrid.SectionKind.BODY,
+            IntStream.range(0, rows)
+                .mapToObj(r ->
+                    new TableGrid.Row(
+                        IntStream.range(0, columns)
+                            .<TableGrid.Entry>mapToObj(c ->
+                                c == 0
+                                    ? TableGrid.rowHeader("Row " + r)
+                                    : TableGrid.data(r + "." + c)
+                                        .withAlign(TableGrid.Align.NUMERIC))
+                            .toList(),
+                        null))
+                .toList()));
+  }
+
   /// The elements a Markdown body has, directly in each of the two containers for long text.
-  private static DocumentElement textPage() {
-    return DocumentElement.of(main())
+  private static TagElement textPage() {
+    return main()
         .child(DocLayout.of(longText()).scopeId("layout"))
         .child(Prose.of(longText()).scopeId("prose"));
   }
@@ -225,17 +285,55 @@ final class Fixtures {
         StepList.of("Step"));
   }
 
-  private static DocumentElement fontSettingsPage() {
-    return DocumentElement.of(
-        main()
-            .fontStretch(90)
-            .opticalSizing(OpticalSizing.NONE)
-            .fontAxes(new OpenType.Axis("GRAD", 50))
-            .fontFeatures(new OpenType.Feature("ss01", 1))
-            .children(
-                h1("Font settings"),
-                Button.of("Save"),
-                Field.of("Name", Forms.input("name", InputType.TEXT))));
+  /// Every heading level between paragraphs, one of them with a word wider than a phone, then a
+  /// formula wider than a phone, in each of the two containers for long text.
+  private static TagElement articlePage() {
+    return main()
+        .child(DocLayout.of(article()).scopeId("layout"))
+        .child(Prose.of(article()).scopeId("prose"));
+  }
+
+  /// Sixty sections, more than an outline can list in one window.
+  private static TagElement handbookPage() {
+    return main()
+        .child(
+            DocLayout.of(h1("A long handbook"))
+                .children(
+                    IntStream.rangeClosed(1, 60)
+                        .mapToObj(i ->
+                            Section.of("rule-" + i, "Rule " + i)
+                                .child(p("What rule " + i + " asks for. ".repeat(40))))));
+  }
+
+  private static FragmentElement article() {
+    var article = fragment();
+    for (var level = 1; level <= 6; level++) {
+      article.children(
+          Heading.of(level, "Level " + level),
+          p("First paragraph at level " + level),
+          p("Second paragraph with " + "a".repeat(64) + " at level " + level));
+    }
+    // One row, because Firefox breaks lines between the children of the root.
+    var sum = el(MathTag.MROW);
+    for (var i = 1; i <= 20; i++) {
+      sum.children(
+          el(MathTag.MFRAC).children(el(MathTag.MN).text("1"), el(MathTag.MN).text("" + i)),
+          el(MathTag.MO).text("+"));
+    }
+    sum.child(el(MathTag.MI).text("x"));
+    return article.child(div(el(MathTag.MATH).attr("display", "block").child(sum)));
+  }
+
+  private static TagElement fontSettingsPage() {
+    return main()
+        .fontStretch(90)
+        .opticalSizing(OpticalSizing.NONE)
+        .fontAxes(new OpenType.Axis("GRAD", 50))
+        .fontFeatures(new OpenType.Feature("ss01", 1))
+        .children(
+            h1("Font settings"),
+            Button.of("Save"),
+            Field.of("Name", Forms.input("name", InputType.TEXT)));
   }
 
   /// A button that fades back only after a wait, and view transitions of the whole page. Without a
@@ -271,7 +369,7 @@ final class Fixtures {
                         "Motion timing", main().children(h1("Motion timing"), button)))));
   }
 
-  private static DocumentElement widgets(String mode) {
+  private static TagElement widgets(String mode) {
     var tabs =
         ContentTabs.of("Example")
             .tab("one", "First", p("First panel"))
@@ -312,18 +410,16 @@ final class Fixtures {
               .part(Drawer.HEADER, header -> header.pt(CssLength.px(5))));
       search.scopeStyles(s -> s.part(SearchPalette.AUTHORED_RESULT, link -> link.grid()));
     }
-    return DocumentElement.of(
-        main(
+    return main(
             h1("Widgets"),
             tabs,
             modal.triggerButton("Details"),
             drawer.triggerButton("Options"),
             search.triggerButton(),
             p("One").id(ElementRef.page("one")),
-            p("Two").id(ElementRef.page("two"))),
-        Documents.deferred(modal),
-        Documents.deferred(drawer),
-        Documents.deferred(search));
+            p("Two").id(ElementRef.page("two")))
+        .children(
+            Documents.deferred(modal), Documents.deferred(drawer), Documents.deferred(search));
   }
 
   private static CompiledSite indexedSearch() {
@@ -337,24 +433,31 @@ final class Fixtures {
                     .part(SearchPalette.INDEXED_RESULT, link -> link.fontSize(CssLength.px(21))))
             .item("Pages", "/", "Fallback");
     var body =
-        DocumentElement.of(
-                main()
+        main()
+            .children(
+                palette.triggerButton(),
+                p("Installation overview"),
+                Section.of("setup", "Installation")
+                    .children(p("Enable café mode for <widgets>."), p("Restart the app.")),
+                Section.of("settings", "Settings")
                     .children(
-                        palette.triggerButton(),
-                        p("Installation overview"),
-                        Section.of("setup", "Installation")
-                            .child(p("Enable café mode for <widgets>.")),
-                        Section.of("settings", "Settings").child(p("Configure shortcuts."))))
+                        p("Configure shortcuts."),
+                        p("Restart the app."),
+                        ContentTabs.of("System")
+                            .tab("linux", "Linux", p("Nothing else to do."))
+                            .tab("macos", "macOS", p("Then re-sign the app."))))
             .child(Documents.deferred(palette, 10));
     var route =
         SiteRoute.of("/", PageDocument.of("Guide", body))
             .withSearch(
                 SearchMetadata.of("Guide").withCategory("Docs").withKeywords(List.of("manual")));
-    return Compiler.forSite().compile(SiteDefinition.of(route));
+    // Results link to the published address, so the site has to know where it is served.
+    var address = URI.create("https://example.org/fixtures/indexed/");
+    return Compiler.forSite().compile(SiteDefinition.of(route).withBaseUrl(address));
   }
 
   /// Two independent palettes whose links point at headings on the same page.
-  private static DocumentElement searchPage() {
+  private static TagElement searchPage() {
     var articles =
         SearchPalette.of()
             .triggerLabel("Find articles")
@@ -383,12 +486,11 @@ final class Fixtures {
                 tallSection(ElementRef.page("tea"), "Tea notes"),
                 tallSection(ElementRef.page("layout"), "Layout guide"),
                 tallSection(ElementRef.page("forms"), "Forms guide"));
-    return DocumentElement.of(content)
-        .children(Documents.deferred(articles, 10), Documents.deferred(guides, 20));
+    return content.children(Documents.deferred(articles, 10), Documents.deferred(guides, 20));
   }
 
   /// Tabs, a carousel and a start drawer inside right-to-left content.
-  private static DocumentElement rtlPage() {
+  private static TagElement rtlPage() {
     var drawer =
         Drawer.of("Filters")
             .scopeId("filters")
@@ -412,12 +514,12 @@ final class Fixtures {
                 carousel,
                 drawer.triggerButton("Open filters"),
                 drawer);
-    return DocumentElement.of(content);
+    return content;
   }
 
   /// Tabs selected by hand, two overlapping tooltips, and a carousel per direction with its own
   /// buttons.
-  private static DocumentElement controlsPage() {
+  private static TagElement controlsPage() {
     var content =
         main()
             .children(
@@ -439,12 +541,12 @@ final class Fixtures {
               .attr("dir", direction)
               .children(h2("Photos"), carousel.previousButton(), carousel.nextButton(), carousel));
     }
-    return DocumentElement.of(content);
+    return content;
   }
 
   /// Links to headings whose ids hold `#`, `%`, non-ASCII letters and dots, a field whose control
   /// has a dotted id and a tooltip, and a link back to the top.
-  private static DocumentElement idsPage() {
+  private static TagElement idsPage() {
     var refs = UNUSUAL_IDS.stream().map(ElementRef::page).toList();
     var links = ul();
     for (var i = 0; i < refs.size(); i++) {
@@ -464,26 +566,25 @@ final class Fixtures {
       content.child(tallSection(refs.get(i), UNUSUAL_IDS.get(i) + " section"));
     }
     content.child(p(a("#top", "Back to top")));
-    return DocumentElement.of(content);
+    return content;
   }
 
   /// The same card and field, compiled once per density.
-  private static DocumentElement densityPage() {
-    return DocumentElement.of(
-        main()
-            .children(
-                h1("Density"),
-                Card.of("Release")
-                    .headingLevel(2)
-                    .bodyText("Ready to publish.")
-                    .actions(Button.of("Publish")),
-                Field.of("Release name", Forms.input("release", InputType.TEXT)),
-                section()
-                    .theme(Theme.defaults().with(Tokens.DENSITY, CssNumber.of(0.5)))
-                    .children(
-                        Button.of("Preview"),
-                        section().theme(Theme.defaults()).child(Button.of("Reset density"))),
-                Button.of("Cancel")));
+  private static TagElement densityPage() {
+    return main()
+        .children(
+            h1("Density"),
+            Card.of("Release")
+                .headingLevel(2)
+                .bodyText("Ready to publish.")
+                .actions(Button.of("Publish")),
+            Field.of("Release name", Forms.input("release", InputType.TEXT)),
+            section()
+                .theme(Theme.defaults().with(Tokens.DENSITY, CssNumber.of(0.5)))
+                .children(
+                    Button.of("Preview"),
+                    section().theme(Theme.defaults()).child(Button.of("Reset density"))),
+            Button.of("Cancel"));
   }
 
   private static TagElement tallSection(ElementRef ref, String title) {

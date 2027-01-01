@@ -15,9 +15,9 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.core.BuiltinCommand;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
@@ -46,7 +46,7 @@ class PlacementIsolationTest {
           "headers");
 
   /// A reusable author scope that hosts one region of a page.
-  private record Region(String scopeId, IntoElement content) implements Scope {
+  private record Region(String scopeId, Content content) implements Scope {
     @Override
     public String scopeName() {
       return "region";
@@ -58,12 +58,12 @@ class PlacementIsolationTest {
     }
   }
 
-  private static IntoElement modalWithTrigger() {
+  private static Content modalWithTrigger() {
     var modal = Modal.of("Confirm").scopeId("confirm").bodyText("Deploy?");
     return div().children(modal.triggerButton("Open"), modal);
   }
 
-  private static IntoElement detailsWithTrigger() {
+  private static Content detailsWithTrigger() {
     var details = ElementRef.scoped("details");
     return div()
         .children(
@@ -71,7 +71,7 @@ class PlacementIsolationTest {
             div().id(details).popover(PopoverMode.AUTO).text("Isolated workers."));
   }
 
-  private static Arguments placed(String name, Function<String, IntoElement> component) {
+  private static Arguments placed(String name, Function<String, Content> component) {
     return argumentSet(name, component);
   }
 
@@ -116,7 +116,7 @@ class PlacementIsolationTest {
   @ParameterizedTest
   @MethodSource("components")
   @DisplayName("each placement gets its own ids and references only its own elements")
-  void placementsStayIsolated(Function<String, IntoElement> component) {
+  void placementsStayIsolated(Function<String, Content> component) {
     var page =
         renderMain(
             Card.of("Pricing").scopeId("pricing").body(component.apply("pricing")),

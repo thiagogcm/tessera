@@ -3,7 +3,7 @@
 /// Portable content works in static pages and browser roots. Build trees with [Elements], write
 /// reusable content as a [Component] or [Scope], and bind and link element identities with
 /// [ElementRef]. Both component contracts receive a [ViewContext], which keeps [StateKey] state for
-/// one expansion and reports diagnostics. [IntoElement#key(String)] gives content a stable identity
+/// one expansion and reports diagnostics. [Content#key(String)] gives content a stable identity
 /// among its siblings.
 ///
 /// Document assembly lives in `dev.nthings.tessera.document`. Live authoring, handlers and effects

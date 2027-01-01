@@ -16,25 +16,29 @@ import org.jspecify.annotations.Nullable;
 /// identical content count twice.
 ///
 /// [#embedded()] explains bytes already in the HTML, largest first. [#bundles()] describes when
-/// browser applications can start. Measure actual network transfer in a browser.
+/// browser applications can start, and [#workers()] the files behind each dedicated worker, which
+/// [#files()] already counts. Measure actual network transfer in a browser.
 public record PublicationSizes(
     long htmlBytes,
     long externalBytes,
     long totalBytes,
     List<File> files,
     List<EmbeddedResource> embedded,
-    List<PublishedBundle> bundles) {
+    List<PublishedBundle> bundles,
+    List<PublishedWorker> workers) {
   public PublicationSizes {
     files = List.copyOf(files);
     embedded = List.copyOf(embedded);
     bundles = List.copyOf(bundles);
+    workers = List.copyOf(workers);
   }
 
   /// The report of `files`, whose HTML already holds the `embedded` payloads.
   public static PublicationSizes of(
       Collection<File> files,
       Collection<EmbeddedResource> embedded,
-      Collection<PublishedBundle> bundles) {
+      Collection<PublishedBundle> bundles,
+      Collection<PublishedWorker> workers) {
     var html = files.stream().filter(File::html).mapToLong(File::bytes).sum();
     var total = files.stream().mapToLong(File::bytes).sum();
     return new PublicationSizes(
@@ -50,10 +54,11 @@ public record PublicationSizes(
         embedded.stream()
             .sorted(Comparator.comparingLong(EmbeddedResource::bytes).reversed())
             .toList(),
-        List.copyOf(bundles));
+        List.copyOf(bundles),
+        List.copyOf(workers));
   }
 
-  /// The totals, files, embedded payloads and activation hints in plain text.
+  /// The totals, files, embedded payloads, activation hints and worker files in plain text.
   public String toText() {
     var out = new StringBuilder();
     out.append(totalBytes)
@@ -106,6 +111,19 @@ public record PublicationSizes(
                     .append(id)
                     .append(id.equals("bootstrap") ? " on load  " : "  ")
                     .append(path));
+      }
+    }
+    if (!workers.isEmpty()) {
+      out.append("\nWorker files");
+      for (var worker : workers) {
+        out.append("\n  ");
+        if (worker.page() != null) {
+          out.append(worker.page()).append("  ");
+        }
+        out.append(worker.name()).append("  ").append(worker.bytes()).append(" bytes");
+        worker
+            .resources()
+            .forEach((id, path) -> out.append("\n    ").append(id).append("  ").append(path));
       }
     }
     return out.toString();

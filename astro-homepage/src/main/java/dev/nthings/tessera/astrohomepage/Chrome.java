@@ -19,14 +19,13 @@ import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.core.BuiltinCommand;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.State;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import java.util.List;
 
@@ -38,7 +37,7 @@ final class Chrome {
     this.ui = ui;
   }
 
-  DocumentContent skipLink() {
+  Content skipLink() {
     return a("#main", "Skip to content")
         .fixed().insetInlineStart(CssLength.rem(1)).insetBlockStart(CssLength.rem(-8))
         .zIndex(50).px(CssLength.rem(1)).py(CssLength.rem(.5))
@@ -59,7 +58,7 @@ final class Chrome {
     }
   }
 
-  DocumentContent siteHeader() {
+  Content siteHeader() {
     var resources = new Group("nav-resources", "Resources", List.of(
         new Link("https://astro.build/themes/", "Themes"),
         new Link("https://astro.build/integrations/", "Integrations"),
@@ -88,44 +87,40 @@ final class Chrome {
                 ui.svgDecorative("/assets/icons/menu-hamburger.svg"))
             .command(drawer.dialogRef(), BuiltinCommand.SHOW_MODAL)
             .toTagElement().fontSize(CssLength.px(20)).justifyEnd();
-    return DocumentElement.of(
-            header()
-                .attr("class", "site-header")
-                .child(
-                    div()
-                        .attr("class", "header-inner")
+    return header()
+        .attr("class", "site-header")
+        .child(
+            div()
+                .attr("class", "header-inner")
+                .children(
+                    a("/")
+                        .attr("class", "logo-link")
+                        .attr("title", "Home")
                         .children(
-                            a("/")
-                                .attr("class", "logo-link")
-                                .attr("title", "Home")
-                                .children(
-                                    span().attr("class", "sr-only").text("Astro home"),
-                                    ui.svgDecorative("/assets/astro-logo.svg")),
-                            nav()
-                                .attr("class", "desktop-nav")
-                                .ariaLabel("Primary")
-                                .children(
-                                    a("https://docs.astro.build/")
-                                        .attr("class", "nav-link")
-                                        .text("Documentation"),
-                                    a("https://astro.build/blog/")
-                                        .attr("class", "nav-link")
-                                        .text("Blog"),
-                                    resources.dropdown(),
-                                    community.dropdown(),
-                                    enterprise.dropdown()),
-                            div()
-                                .attr("class", "header-social")
-                                .child(
-                                    a("https://github.com/withastro/astro")
-                                        .ariaLabel("Go to Astro's GitHub repo")
-                                        .child(
-                                            ui.svgDecorative("/assets/icons/github.svg"))),
-                            span().attr("class", "menu-button").child(menu))))
+                            span().attr("class", "sr-only").text("Astro home"),
+                            ui.svgDecorative("/assets/astro-logo.svg")),
+                    nav()
+                        .attr("class", "desktop-nav")
+                        .ariaLabel("Primary")
+                        .children(
+                            a("https://docs.astro.build/")
+                                .attr("class", "nav-link")
+                                .text("Documentation"),
+                            a("https://astro.build/blog/").attr("class", "nav-link").text("Blog"),
+                            resources.dropdown(),
+                            community.dropdown(),
+                            enterprise.dropdown()),
+                    div()
+                        .attr("class", "header-social")
+                        .child(
+                            a("https://github.com/withastro/astro")
+                                .ariaLabel("Go to Astro's GitHub repo")
+                                .child(ui.svgDecorative("/assets/icons/github.svg"))),
+                    span().attr("class", "menu-button").child(menu)))
         .child(Documents.deferred(drawer, 10));
   }
 
-  DocumentContent siteFooter() {
+  Content siteFooter() {
     return footer()
         .attr("class", "site-footer")
         .child(

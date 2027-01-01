@@ -14,13 +14,12 @@ import static dev.nthings.tessera.core.Elements.strong;
 
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.ContentTabs;
-import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.components.Size;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Border;
@@ -44,8 +43,6 @@ import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.HeroImage;
 import org.jspecify.annotations.Nullable;
 
@@ -73,24 +70,36 @@ final class HomePage implements DocumentComponent {
   }
 
   @Override
-  public DocumentContent expand(DocumentContext context) {
+  public Content expand(DocumentContext context) {
     context.contributeHead(
         Elements.el(HtmlTag.LINK).attr("rel", "stylesheet").attr("href", "/assets/astro-home.css"));
-    return Documents.fragment(
+    return Elements.fragment(
         chrome.skipLink(),
         chrome.siteHeader(),
-        DocumentElement.of(
-            main().id(ElementRef.page("main")).tabIndex(-1).container(PAGE),
-            hero(), intro(), islands(), lockin(), features(), themes(), agencies(), finalCta(), sponsors()),
+        main()
+            .id(ElementRef.page("main"))
+            .tabIndex(-1)
+            .container(PAGE)
+            .children(
+                hero(),
+                intro(),
+                islands(),
+                lockin(),
+                features(),
+                themes(),
+                agencies(),
+                finalCta(),
+                sponsors()),
         chrome.siteFooter());
   }
 
-  private DocumentContent hero() {
-    return DocumentElement.of(
-            section().attr("class", "hero").relative(),
+  private Content hero() {
+    return section()
+        .attr("class", "hero")
+        .relative()
+        .children(
             HeroImage.of(
-                ui.preview("hero-background.png", "")
-                    .element(el -> el.attr("class", "hero-bg"))),
+                ui.preview("hero-background.png", "").element(el -> el.attr("class", "hero-bg"))),
             div()
                 .attr("class", "hero-copy")
                 .styles(Layout.center(CssLength.rem(46)))
@@ -465,7 +474,7 @@ final class HomePage implements DocumentComponent {
   }
 
   private TagElement feature(
-      String layout, String title, String href, String description, IntoElement media) {
+      String layout, String title, String href, String description, Content media) {
     return article()
         .attr("class", "feature-card").isolate()
         .styles(Layout.stack(CssLength.zero()))

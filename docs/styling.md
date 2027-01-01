@@ -22,7 +22,7 @@ var page = Compiler.forPage().withTheme(theme).compile(document);
 
 Each token accepts only values from its own category: color, length, duration, easing, font family, number, shadow, or image. Because tokens are valid values of their own category, one token can alias another (such as `CONTROL_FG` referring to `ACCENT_TEXT`). Define application tokens with category records, such as `new DesignToken.Color("brand", CssColor.oklch(60, 0.2, 300))`, `new DesignToken.Shadow("card-shadow", CssShadow.lightDark(lightStack, darkRing))`, or `new DesignToken.Image("button-bg", CssImage.lightDark(lightGrad, darkGrad))`, then register them with `theme.with(token, value)`.
 
-Register `CssShadow.lightDark(...)` and `CssImage.lightDark(...)` pairs with `Theme.with`. A pair can occupy one layer of a `CssImage.of(...)` stack. Page, nested and mounted themes follow the reader’s explicit scheme choice, falling back to the system preference. A locked theme always uses its selected branch, even alongside another mounted theme. Outside a theme token, a pair emits its light value.
+Register `CssShadow.lightDark(...)` and `CssImage.lightDark(...)` pairs with `Theme.with`. A pair can occupy one layer of a `CssImage.of(...)` stack. Page, nested and mounted themes follow the reader’s explicit scheme choice, falling back to the system preference. A locked theme always uses its selected branch, even alongside another mounted theme. An image pair also works in any other style, such as `backgroundImage(CssImage.lightDark(day, night))`. A shadow pair needs a token, because CSS has no `light-dark()` for shadows: elsewhere it emits its light value.
 
 Token names accept `[A-Za-z0-9_-]` and cannot start with `-`. Invalid names throw immediately rather than being rewritten.
 

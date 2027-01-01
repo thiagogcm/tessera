@@ -4,7 +4,7 @@ package dev.nthings.tessera.css;
 /// stacked layers from [#of(Shadow, Shadow...)], [#none()], a [#lightDark(CssShadow, CssShadow)]
 /// pair, or a [DesignToken.Shadow].
 public sealed interface CssShadow extends CssValue
-    permits Shadow, CssText, SchemePair, DesignToken.Shadow {
+    permits Shadow, CssText, SchemePair.Shadows, DesignToken.Shadow {
 
   /// `none`, removing any inherited or previous box shadow.
   static CssShadow none() {
@@ -20,10 +20,10 @@ public sealed interface CssShadow extends CssValue
 
   /// A shadow pair whose branches follow the active color scheme when stored in a
   /// [DesignToken.Shadow]. In plain declarations outside a theme token, only `light` can be emitted
-  /// because CSS `light-dark()` applies only to `<color>` values; use a [DesignToken.Shadow] in
-  /// [Theme] for adaptive multi-layer shadows. A pair given as one side counts as its own light or
-  /// dark side.
+  /// because CSS `light-dark()` does not apply to shadows; use a [DesignToken.Shadow] in [Theme]
+  /// for adaptive multi-layer shadows. A pair given as one side counts as its own light or dark
+  /// side.
   static CssShadow lightDark(CssShadow light, CssShadow dark) {
-    return SchemePair.of(light, dark);
+    return SchemePair.Shadows.of(light, dark);
   }
 }

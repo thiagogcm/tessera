@@ -207,14 +207,18 @@ final class Fixtures {
         .child(Documents.deferred(search, 10));
   }
 
-  /// Tables with more columns than a page is wide, one of them long, beside a long code line.
+  /// Two tables wider than the page, one of them with sticky headers and more rows than fit the
+  /// window, and a long code line.
   private static TagElement tablesPage() {
     return main()
         .child(
             DocLayout.of(
                 h1("Wide and long tables"),
                 DataTable.of("Twenty columns", grid(20, 3)),
-                CodeBlock.of("var line = \"" + "long ".repeat(60) + "end\";")));
+                CodeBlock.of("var line = \"" + "long ".repeat(60) + "end\";"),
+                DataTable.of("Sixty rows", grid(20, 60))
+                    .stickyHead(CssLength.px(40))
+                    .stickyFirstColumn()));
   }
 
   /// A grid whose cells read `row.column`, with one row header per row.

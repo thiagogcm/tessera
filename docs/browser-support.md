@@ -13,6 +13,7 @@ Where an enhancement is not yet available in an engine, output degrades to usabl
 | Carousel scroll buttons and markers | Native horizontal scrolling remains usable |
 | `appearance: base-select` | Native `<select>` presentation applies |
 | Scroll-state container queries | Rules inside unsupported queries are skipped; `StickyHeader` falls back to a scroll-driven animation over the first `24px` of scroll when motion is allowed |
+| Boxes that scroll on one axis only (`overflow: auto clip`) | The head of a `DataTable` with `stickyHead()` scrolls with its table |
 | `:target-current` | Table of contents remains navigable without active-section highlighting |
 | Scroll-triggered animations (`animation-trigger`) | Reveal-once tiles render immediately without entry motion |
 

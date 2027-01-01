@@ -102,6 +102,14 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.OVERFLOW, overflow);
   }
 
+  /// `overflow` per axis, as `overflow(Overflow.AUTO, Overflow.CLIP)` for a box that scrolls
+  /// sideways only. With `CLIP` on one axis, sticky content follows the scroller around the box on
+  /// that axis. Firefox treats that `CLIP` as `HIDDEN`, so there such content scrolls with the box.
+  /// Removes [#overflowX(Overflow)] and [#overflowY(Overflow)].
+  default SELF overflow(Overflow horizontal, Overflow vertical) {
+    return put(this, CssProperty.OVERFLOW, CssText.spaced(horizontal, vertical));
+  }
+
   /// `overflow-x`.
   default SELF overflowX(Overflow overflow) {
     return put(this, CssProperty.OVERFLOW_X, overflow);

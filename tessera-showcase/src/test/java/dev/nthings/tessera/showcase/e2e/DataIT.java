@@ -55,6 +55,26 @@ class DataIT {
     }
   }
 
+  @BrowserTest(Engine.CHROMIUM)
+  @DisplayName(
+      "the head of a long table stays below the page header, also after scrolling sideways")
+  void headFollowsPage(Session session) {
+    var page = session.open("/fixtures/tables/");
+    var region = session.role(AriaRole.REGION, "Sixty rows");
+    var head = region.locator("thead");
+    assertThat(Session.box(head).y).isGreaterThan(Session.HEIGHT / 2.0);
+
+    region
+        .getByText("30.1", new Locator.GetByTextOptions().setExact(true))
+        .scrollIntoViewIfNeeded();
+    region.evaluate("el => el.scrollLeft = 200");
+
+    assertThat(page.evaluate("scrollY")).as("page scrolled").isNotEqualTo(0);
+    assertThat(Session.box(head).y).isEqualTo(40);
+    assertThat(Session.box(region.locator("tbody th").nth(30)).x)
+        .isEqualTo(Session.box(region).x + 1);
+  }
+
   @BrowserTest
   @DisplayName("on paper, no table column and no end of a code line is cut off")
   void printShowsEverything(Session session) {
@@ -70,6 +90,9 @@ class DataIT {
       assertThat(box.x + box.width).isLessThanOrEqualTo(paper * 1.5);
       assertThat(cell.evaluate("el => el.scrollWidth <= el.clientWidth")).isEqualTo(true);
     }
+    var head = page.locator("thead").last();
+    var below = Session.box(page.locator("tbody").last());
+    assertThat(Session.box(head).y + Session.box(head).height).isEqualTo(below.y);
     assertThat(page.locator("pre").evaluate("el => el.scrollWidth <= el.clientWidth"))
         .isEqualTo(true);
   }

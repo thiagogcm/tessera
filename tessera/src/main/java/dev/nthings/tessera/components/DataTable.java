@@ -56,7 +56,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
   private @Nullable CssLength stackBelow;
   private List<CssLength> widths = List.of();
   private TableLayout layout = TableLayout.AUTO;
-  private boolean stickyHead;
+  private @Nullable CssLength stickyHead;
   private boolean stickyFirstColumn;
 
   DataTable(
@@ -158,9 +158,21 @@ public final class DataTable extends BuiltinScope<DataTable> {
     return this;
   }
 
-  /// Sticks the entire head group, including all its rows, to the scroll region's top edge.
+  /// As [#stickyHead(CssLength)], at the top edge of the window.
   public DataTable stickyHead() {
-    stickyHead = true;
+    return stickyHead(CssLength.px(0));
+  }
+
+  /// Keeps the entire head group, including all its rows, in view `offset` below the top edge of
+  /// the window while the page scrolls past the table. Use the height of a sticky page header as
+  /// the offset. Firefox does not yet let the head leave a region that scrolls sideways, so there
+  /// it scrolls with the table.
+  ///
+  /// To scroll the rows inside the table instead, limit the height of its region with
+  /// `scopeStyles(s -> s.root(r -> r.overflow(Overflow.AUTO).maxBlockSize(...)))`. The head then
+  /// sticks to the region.
+  public DataTable stickyHead(CssLength offset) {
+    stickyHead = offset;
     return this;
   }
 
@@ -219,12 +231,17 @@ public final class DataTable extends BuiltinScope<DataTable> {
         .select(CELLS + "[data-align=numeric]", s -> s.tabularNums())
         .select(CELLS + " > .table-cell-label", s -> s.hidden())
         .select(
-            ":scope[data-sticky-head] > table > thead",
-            s -> s.sticky().insetBlockStart(CssLength.px(0)).zIndex(2))
-        .select(
             STICKY_CELLS,
             s -> s.sticky().insetInlineStart(CssLength.px(0)).zIndex(1).bg(Tokens.SURFACE_CARD));
 
+    var offset = stickyHead;
+    if (offset != null) {
+      // Clipping the block axis leaves the region scrolling on one axis only, so its head sticks to
+      // the scroller around it on the other.
+      scope
+          .root(s -> s.overflow(Overflow.AUTO, Overflow.CLIP))
+          .select(":scope > table > thead", s -> s.sticky().insetBlockStart(offset).zIndex(2));
+    }
     if (captionHidden) {
       scope.root(s -> s.relative()).select(":scope > table > caption", s -> s.visuallyHidden());
     }
@@ -276,9 +293,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
     scope
         .root(s -> s.overflow(Overflow.VISIBLE))
         .select(":scope > table", s -> s.tableLayout(TableLayout.AUTO))
-        .select(
-            ":scope[data-sticky-head] > table > thead",
-            s -> s.relative().insetBlockStart(CssLength.px(0)))
+        .select(":scope > table > thead", s -> s.relative().insetBlockStart(CssLength.px(0)))
         .select(STICKY_CELLS, s -> s.relative())
         .select(CELLS, s -> s.overflowWrapAnywhere())
         .select(CELLS + "[data-align=numeric]", s -> s.overflowWrapBreakWord());
@@ -350,7 +365,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
       }
       table.child(section);
     }
-    return region.onlyIf(stickyHead, el -> el.boolAttr("data-sticky-head")).child(table);
+    return region.child(table);
   }
 
   private TagElement renderCell(

@@ -169,11 +169,18 @@ and give the table a `scopeId`.
 
 | Option | Behavior |
 | --- | --- |
-| `stickyHead()` | Pins the entire `head` group, including multi-row headers, during vertical scrolling |
+| `stickyHead()` | Keeps the entire `head` group, including multi-row headers, in view while the page scrolls past the table |
+| `stickyHead(CssLength)` | As above, at a distance from the top of the window, such as the height of a sticky page header |
 | `stickyFirstColumn()` | Pins row headers starting in logical column 0 while remaining columns scroll horizontally |
 | `stackBelow(CssLength)` | Switches body rows into labelled cards below the given container width |
 
-`stickyHead()` and `stickyFirstColumn()` are independent.
+`stickyHead()` and `stickyFirstColumn()` are independent. In Firefox the head scrolls with the table for now: see [Platform features](browser-support.md#platform-features).
+
+To scroll a long table inside a box of its own, limit the height of its region. The head then sticks to the region in both browsers.
+
+```java
+table.stickyHead().scopeStyles(s -> s.root(r -> r.overflow(Overflow.AUTO).maxBlockSize(rem(30))));
+```
 
 Card mode (`stackBelow`) applies only to flat grids and throws `IllegalArgumentException` otherwise. A flat grid has:
 

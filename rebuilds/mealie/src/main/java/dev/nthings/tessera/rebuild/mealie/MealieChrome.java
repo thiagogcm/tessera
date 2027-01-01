@@ -18,7 +18,7 @@ import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ClosedBy;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
@@ -37,30 +37,25 @@ import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageAddress;
+import dev.nthings.tessera.site.SiteNavigation;
+import dev.nthings.tessera.site.SiteRoute;
 import java.util.List;
 
 /// Shared Mealie chrome: announcement bar, orange header, tabs, search, theme toggle, and footer.
-record MealieChrome(boolean docsPage, DocumentContent body)
-    implements DocumentComponent {
+final class MealieChrome {
 
   private static final Container CHROME = Container.named("mealie-chrome", Container.Type.INLINE_SIZE);
 
-  @Override
-  public DocumentContent expand(DocumentContext context) {
-    var route = context.address().orElseThrow();
+  static Content wrap(SiteRoute page, List<SiteRoute> routes) {
+    var route = page.address();
     var search =
-        SearchPalette.of()
+        SiteNavigation.searchPalette(routes, "Pages")
             .scopeId("mealie-search")
             .index("/search-index.json")
             .placeholder("Search")
             .triggerLabel("Search")
-            .item("Pages", "/", "Home")
-            .item("Pages", MealieNav.INTRO, "Introduction")
             .item("Introduction", MealieNav.INTRO + "#key-features", "Key Features")
             .item("Introduction", MealieNav.INTRO + "#faq", "FAQ")
             .item("Introduction", MealieNav.INTRO + "#built-with", "Built With")
@@ -69,19 +64,17 @@ record MealieChrome(boolean docsPage, DocumentContent body)
     var drawer = mobileDrawer(route, navDialog);
 
     var chrome =
-        DocumentElement.of(
-                div()
-                    .container(CHROME)
-                    .bg(MealieUi.canvas())
-                    .textColor(Tokens.TEXT_PRIMARY)
-                    .child(skipLink())
-                    .child(banner())
-                    .child(topBar(search, navDialog))
-                    .child(tabs(route)))
-            .child(body)
-            .child(docsPage ? docsFooter() : homeFooter());
-    return DocumentElement.of(
-        div(), chrome, Documents.deferred(search, 10), Documents.deferred(drawer, 20));
+        div()
+            .container(CHROME)
+            .bg(MealieUi.canvas())
+            .textColor(Tokens.TEXT_PRIMARY)
+            .child(skipLink())
+            .child(banner())
+            .child(topBar(search, navDialog))
+            .child(tabs(route))
+            .child(page.document().body())
+            .child(route.isCurrent(MealieNav.INTRO) ? docsFooter() : homeFooter());
+    return div().children(chrome, Documents.deferred(search, 10), Documents.deferred(drawer, 20));
   }
 
   private static TagElement skipLink() {

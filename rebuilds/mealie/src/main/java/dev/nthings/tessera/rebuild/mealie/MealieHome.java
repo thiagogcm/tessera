@@ -13,7 +13,7 @@ import static dev.nthings.tessera.core.Elements.span;
 import dev.nthings.tessera.components.Badge;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.ImageSources;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
@@ -31,7 +31,6 @@ import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.css.Transition;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.HeroImage;
 
 /// Marketing homepage matching mealie.io: hero, installation cards, highlights, and feature grids.
@@ -61,13 +60,16 @@ final class MealieHome {
 
   private MealieHome() {}
 
-  static DocumentContent content() {
-    return DocumentElement.of(
-        main().id(ElementRef.page("content")).tabIndex(-1).container(PAGE),
-        hero(), installation(), highlights(), features(), imports(), stack(), community());
+  static Content content() {
+    return main()
+        .id(ElementRef.page("content"))
+        .tabIndex(-1)
+        .container(PAGE)
+        .children(
+            hero(), installation(), highlights(), features(), imports(), stack(), community());
   }
 
-  private static DocumentContent hero() {
+  private static Content hero() {
     var recipe = "/assets/img/home/recipe-page.webp";
     var shot =
         Image.of(
@@ -111,23 +113,20 @@ final class MealieHome {
                         heroButton("https://demo.mealie.io", "View demo", false)
                             .attr("target", "_blank")
                             .attr("rel", "noopener")));
-    return DocumentElement.of(section().pt(CssLength.px(60)).pb(CssLength.px(70)))
+    return section()
+        .pt(CssLength.px(60))
+        .pb(CssLength.px(70))
         .child(
-            DocumentElement.of(
-                    div()
-                        .styles(Layout.center(MealieTheme.CONTENT))
-                        .px(CssLength.px(24))
-                        .grid()
-                        .gap(CssLength.px(50))
-                        .itemsCenter()
-                        .on(
-                            WIDTHS.only(Width.DESKTOP),
-                            s ->
-                                s.gridColumns(
-                                    TrackList.of(
-                                        GridTrack.flexible(),
-                                        CssLength.pct(51.2))))
-                        .child(copy))
+            div()
+                .styles(Layout.center(MealieTheme.CONTENT))
+                .px(CssLength.px(24))
+                .grid()
+                .gap(CssLength.px(50))
+                .itemsCenter()
+                .on(
+                    WIDTHS.only(Width.DESKTOP),
+                    s -> s.gridColumns(TrackList.of(GridTrack.flexible(), CssLength.pct(51.2))))
+                .child(copy)
                 .child(HeroImage.of(shot)));
   }
 

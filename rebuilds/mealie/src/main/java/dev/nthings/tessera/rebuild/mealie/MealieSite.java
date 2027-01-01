@@ -7,13 +7,7 @@ import static dev.nthings.tessera.core.Elements.p;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.site.FontFace;
-import dev.nthings.tessera.site.NavigationMetadata;
-import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.site.SearchMetadata;
-import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteProject;
-import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
@@ -23,6 +17,9 @@ import dev.nthings.tessera.css.CssShadow;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
+import dev.nthings.tessera.site.FontFace;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -39,37 +36,31 @@ public final class MealieSite implements SiteProject {
   @Override
   public SiteDefinition definition() {
     var home =
-        SiteRoute.of(
-                "/",
-                PageDocument.of("Home - Mealie", new MealieChrome(false, MealieHome.content()))
-                    .withDescription(
-                        "Self-hosted recipe management and meal planning documentation."))
-            .withSearch(SearchMetadata.of("Home").withCategory("Home"));
+        SiteRoute.of("/", "Home", MealieHome.content())
+            .withDescription("Self-hosted recipe management and meal planning documentation.")
+            .withGroup("Home");
     DocumentComponent introduction = MealieDocs::introduction;
     var intro =
-        SiteRoute.of(
-                "/documentation/getting-started/introduction",
-                PageDocument.of(
-                        "Introduction - Mealie",
-                        new MealieChrome(true, introduction))
-                    .withDescription("About the Mealie project, features, and contributing."))
-            .withNavigation(NavigationMetadata.of("Introduction").withGroup("docs"))
-            .withSearch(SearchMetadata.of("Introduction").withCategory("Docs"));
+        SiteRoute.of(MealieNav.INTRO, "Introduction", introduction)
+            .withDescription("About the Mealie project, features, and contributing.")
+            .withGroup("Docs");
     var notFound =
         SiteRoute.notFound(
-            PageDocument.of(
                 "Not found",
-                new MealieChrome(
-                    false,
-                    Elements.main(
-                            h1("Page not found"),
-                            p("This rebuild includes the homepage and introduction page."),
-                            a("/", "Home"))
-                        .id(dev.nthings.tessera.core.ElementRef.page("content")).tabIndex(-1))));
-    var site = SiteDefinition.of(home, intro, notFound)
-        .withAssets(assets())
-        .withFonts(fonts())
-        .withIcon(asset(FAVICON));
+                Elements.main(
+                        h1("Page not found"),
+                        p("This rebuild includes the homepage and introduction page."),
+                        a("/", "Home"))
+                    .id(dev.nthings.tessera.core.ElementRef.page("content"))
+                    .tabIndex(-1))
+            .withDocumentTitle("Not found");
+    var site =
+        SiteDefinition.of(home, intro, notFound)
+            .withTitleSuffix(" - Mealie")
+            .withLayout(MealieChrome::wrap)
+            .withAssets(assets())
+            .withFonts(fonts())
+            .withIcon(asset(FAVICON));
     var url = System.getenv("RECONSTRUCTION_URL");
     return url == null ? site : site.withBaseUrl(URI.create(url));
   }

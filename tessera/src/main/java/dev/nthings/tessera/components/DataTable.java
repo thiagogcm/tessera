@@ -212,12 +212,13 @@ public final class DataTable extends BuiltinScope<DataTable> {
   @Override
   void configureScope(ComponentStyle<DataTable> scope) {
     scope
+        // No specificity, so that a layout such as DocLayout can give its tables more room.
+        .select(
+            ":where(:scope)",
+            s -> s.minInlineSize(CssLength.px(0)).maxInlineSize(CssLength.pct(100)))
         .root(s ->
             s.grid()
                 .overflow(Overflow.AUTO)
-                .minInlineSize(CssLength.px(0))
-                .maxInlineSize(CssLength.pct(100))
-                .container(TABLE)
                 .border(Border.hairline(Tokens.BORDER_SUBTLE))
                 .rounded(Tokens.RADIUS_XL)
                 .bg(Tokens.SURFACE_CARD))
@@ -280,6 +281,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
     scope.on(Media.PRINT, this::configurePrint);
     var breakpoint = stackBelow;
     if (breakpoint != null) {
+      scope.root(s -> s.container(TABLE));
       scope.on(
           TABLE.below(breakpoint),
           c ->

@@ -192,6 +192,10 @@ In card mode every row below the head becomes a card, and a section header becom
 
 Visible cell labels are hidden from assistive technology because the emitted `headers` attributes already name each cell. Stacking resets numeric alignment and sticky row headers so every card reads cleanly from inline start to end.
 
+### Place wide tables beside an outline
+
+[`DocLayout`](documents.md) keeps text at a readable width. A table whose columns do not fit that width extends into the free space beside the text, up to the outline, and scrolls only after that. This applies to a table placed in the layout itself, in a plain `section()`, or in a `Section` whose surface is `GHOST` or `FLAT`. Tables with `stackBelow` keep the width of the text. To keep another table there too, set its limit: `scopeStyles(s -> s.root(r -> r.maxInlineSize(pct(100))))`.
+
 ## Print a table
 
 Paper and PDF cannot scroll, so a printed table shows every column and repeats its head on each page. A table with more than six columns prints in smaller type and may shrink the whole page to fit. Words that still do not fit break across lines, while `NUMERIC` cells stay whole. For more than about 15 columns, print in landscape.

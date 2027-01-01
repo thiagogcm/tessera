@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -31,6 +32,11 @@ import org.jspecify.annotations.Nullable;
 /// [TableOfContents] listing every heading on the page. In a container narrower than 48rem, the
 /// table of contents stacks above the sections. Headings and text, such as a Markdown body, look as
 /// in [dev.nthings.tessera.components.Prose].
+///
+/// A table that needs more room than a line of text takes the free space beside the text, when it
+/// stands in the layout itself, in a plain `<section>`, or in a `Section` without a card around it.
+/// A table with [dev.nthings.tessera.components.DataTable#stackBelow] keeps to the width of the
+/// text, since its own width decides how it looks.
 ///
 /// The table of contents is collected from the document, so the layout is document content. Create
 /// one with [#of(Content...)] and add more sections as children; they keep their page-level ids, so
@@ -43,6 +49,21 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   /// The column that holds the sections.
   private static final String COLUMN = ":scope > .doc-grid > .doc-prose-col";
+
+  private static final CssLength RAIL = CssLength.rem(15);
+
+  /// The scrolling boxes of tables whose start edge is that of the column. One attribute of
+  /// specificity outranks the size that a table gives itself, but not its refinements.
+  private static final String TABLES =
+      Stream.of(
+              COLUMN,
+              COLUMN + " > section:not([class], [data-scope])",
+              COLUMN + " > section:is([data-surface=ghost], [data-surface=flat]) > div")
+          .map(parent ->
+              ":where("
+                  + parent
+                  + ") > :where([data-scope^=\"data-table-\"], div:has(> table))[tabindex]")
+          .collect(Collectors.joining(", "));
 
   private @Nullable String id;
   private final List<Element> sections = new ArrayList<>();
@@ -138,12 +159,19 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
                   c.select(
                           ":scope > .doc-grid",
                           s ->
-                              s.gridColumns(TrackList.of(GridTrack.flexible(), CssLength.rem(15)))
+                              s.gridColumns(TrackList.of(GridTrack.flexible(), RAIL))
                                   .itemsStart()
                                   .gap(Tokens.SPACE_10))
                       .select(
                           COLUMN,
                           s -> s.gridColumn(GridPlacement.at(1)).gridRow(GridPlacement.at(1)))
+                      .select(
+                          TABLES,
+                          s ->
+                              s.inlineSizeMinContent()
+                                  .minInlineSize(CssLength.pct(100))
+                                  .maxInlineSize(
+                                      CssLength.cqi(100).minus(RAIL).minus(Tokens.SPACE_10)))
                       .select(
                           ":scope > .doc-grid > aside",
                           s ->

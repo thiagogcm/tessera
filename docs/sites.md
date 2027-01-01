@@ -191,13 +191,13 @@ var texture = new DesignToken.Image("texture", CssImage.none());
 var page =
     Compiler.forPage()
         .withTheme(Theme.defaults().with(texture, CssImage.url(paper.dataUrl())))
-        .withDocumentStyles(document -> document.stylesheet(
-            "@font-face { font-family: Inter; src: url(" + inter.dataUrl() + ") }"))
         .compile(PageDocument.of("Report", main(
             header(h1("Report")).backgroundImage(texture),
-            footer(p("End")).backgroundImage(texture))));
+            footer(p("End")).backgroundImage(texture))),
+            FontFace.of("Inter", inter).withWeight(100, 900));
 ```
 
+- The compiler embeds each standalone font source in inline output. External output publishes the files and honors font preloads. Use `SiteDefinition.withFonts` for a site.
 - A data URL takes about a third more bytes than its file, and each place that writes it holds a copy. Store an image that several styles use in a `DesignToken.Image`, as above. The page then holds it once, in a custom property.
 - `sizes().embedded()` counts these bytes in the `stylesheet` entry. Compare them with `asset.byteLength()`.
 - Under external output, register the file and use `asset.url()`, so that the browser can cache it.

@@ -17,6 +17,7 @@ import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.SiteHead;
 import dev.nthings.tessera.internal.page.WarningPolicy;
 import dev.nthings.tessera.internal.resource.BundlePublication;
+import dev.nthings.tessera.internal.resource.FontRules;
 import dev.nthings.tessera.internal.resource.OutputPaths;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.page.CompilationException;
@@ -243,7 +244,7 @@ public final class SiteCompiler {
         (location, rule, message, fix) ->
             diagnostics.add(Diagnostic.error(rule, message, fix, location, null));
     var theme = settings.theme();
-    var faces = FontRules.css(site.fonts(), basePath);
+    var faces = FontRules.css(site.fonts(), file -> basePath.url(file.url()));
     if (output.stylesheets() == OutputMode.Stylesheets.SHARED) {
       var css = faces + CssUrls.publish(styles.render(theme), basePath);
       var common = PageResources.external(css, output, basePath, scripts, workers, report);

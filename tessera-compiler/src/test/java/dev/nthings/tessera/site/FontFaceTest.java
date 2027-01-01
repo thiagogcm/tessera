@@ -22,6 +22,22 @@ class FontFaceTest {
   private static final Asset INTER_ITALIC =
       Asset.of("/fonts/inter-italic.woff2", new byte[] {4, 5, 6});
 
+  @Test
+  void standaloneFontFollowsThePublicationMode() {
+    var page = PageDocument.of("Proof", main().text("Sample"));
+    var face = FontFace.of("Inter", INTER).withWeight(100, 900).withPreload(INTER);
+    var inline = Compiler.forPage().compile(page, face);
+    assertThat(inline.html())
+        .contains("data:font/woff2;base64,AQID", "font-weight:100 900")
+        .doesNotContain("/fonts/inter.woff2");
+    assertThat(inline.assets()).isEmpty();
+    var linked = Compiler.forSite().compile(page, face);
+    assertThat(linked.assets()).contains(INTER);
+    assertThat(linked.css()).contains("/fonts/inter.woff2").doesNotContain("data:font");
+    assertThat(Jsoup.parse(linked.html()).select("link[as=font]").eachAttr("href"))
+        .containsExactly("/fonts/inter.woff2");
+  }
+
   private static CompiledSite site() {
     return Compiler.forSite()
         .compile(

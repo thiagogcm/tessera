@@ -301,7 +301,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   /// A search icon that opens the palette, named by the trigger label, for a bar too narrow for
   /// [#triggerButton()]. It advertises the same shortcuts without showing a key hint.
   public TagElement triggerIcon() {
-    return opener(Button.icon(triggerLabel, Icons.search()));
+    return opener(Button.icon(triggerLabel, Icons.search()), shortcuts);
   }
 
   /// Creates a button that opens the palette with `command="show-modal"`, showing the trigger label
@@ -309,9 +309,14 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   /// lists every shortcut, and in a static document the palette's script opens the first palette
   /// whose trigger advertises the chord pressed. Returns a plain [TagElement].
   public TagElement triggerButton() {
+    return triggerButton(shortcuts);
+  }
+
+  TagElement triggerButton(List<Shortcut> shortcuts) {
     if (triggerSlot != null || !styled()) {
       return opener(
-          Button.of(triggerLabel, triggerSlot).tone(Tone.NEUTRAL).variant(Variant.OUTLINE));
+          Button.of(triggerLabel, triggerSlot).tone(Tone.NEUTRAL).variant(Variant.OUTLINE),
+          shortcuts);
     }
     var content = new ArrayList<Content>();
     content.add(Icons.search());
@@ -331,7 +336,8 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     return opener(
             Button.showing(content.toArray(Content[]::new))
                 .tone(Tone.NEUTRAL)
-                .variant(Variant.OUTLINE))
+                .variant(Variant.OUTLINE),
+            shortcuts)
         .justifyStart()
         .bg(Tokens.SURFACE_CARD)
         .textColor(Tokens.TEXT_MUTED)
@@ -339,7 +345,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   /// The element of `trigger`, set to open this palette and to advertise its shortcuts.
-  private TagElement opener(Button trigger) {
+  private TagElement opener(Button trigger, List<Shortcut> shortcuts) {
     return trigger
         .onlyIf(!styled(), Button::unstyled)
         .command(dialog, BuiltinCommand.SHOW_MODAL)

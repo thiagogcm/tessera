@@ -19,7 +19,6 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.LongForm;
-import dev.nthings.tessera.internal.components.WidgetBridge.SectionParts;
 import dev.nthings.tessera.internal.css.Tints;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
@@ -108,11 +107,6 @@ public final class Section extends BuiltinComponent
 
   @Override
   Content expand(ViewContext context) {
-    var parts = render();
-    return parts.section().child(parts.body());
-  }
-
-  SectionParts render() {
     var heading =
         Heading.of(level, title)
             .outline(target)
@@ -174,6 +168,6 @@ public final class Section extends BuiltinComponent
               .border(Border.hairline(Tokens.ACCENT_PRIMARY));
     }
 
-    return new SectionParts(sectionEl.child(headerEl), bodyContainer);
+    return sectionEl.children(headerEl, bodyContainer);
   }
 }

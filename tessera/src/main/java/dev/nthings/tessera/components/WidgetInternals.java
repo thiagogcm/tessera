@@ -5,6 +5,7 @@ import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.internal.components.WidgetBridge;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// Opens the parts of this package's widgets to the library.
@@ -27,13 +28,13 @@ final class WidgetInternals extends WidgetBridge {
   }
 
   @Override
-  public SearchParts search(SearchPalette palette) {
-    return palette.parts();
+  public TagElement searchTrigger(SearchPalette palette) {
+    return palette.triggerButton(List.of());
   }
 
   @Override
-  public SectionParts section(Section section) {
-    return section.render();
+  public SearchParts search(SearchPalette palette) {
+    return palette.parts();
   }
 
   @Override

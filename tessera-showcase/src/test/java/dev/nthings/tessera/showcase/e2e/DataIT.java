@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.Media;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
@@ -52,6 +53,25 @@ class DataIT {
           .allSatisfy(th -> assertThat(th).hasCSS("text-align", "start"));
       assertThat(Session.role(table, AriaRole.CELL, "$12,400")).hasCSS("text-align", "end");
     }
+  }
+
+  @BrowserTest
+  @DisplayName("on paper, no table column and no end of a code line is cut off")
+  void printShowsEverything(Session session) {
+    // The width between 2cm margins on A4. Chromium shrinks wider content to two thirds at most.
+    var paper = 642;
+    var page = session.width(paper).open("/fixtures/tables/");
+    page.emulateMedia(new Page.EmulateMediaOptions().setMedia(Media.PRINT));
+
+    var region = session.role(AriaRole.REGION, "Twenty columns");
+    assertThat(region).hasCSS("overflow-x", "visible");
+    for (var cell : region.locator("th, td").all()) {
+      var box = Session.box(cell);
+      assertThat(box.x + box.width).isLessThanOrEqualTo(paper * 1.5);
+      assertThat(cell.evaluate("el => el.scrollWidth <= el.clientWidth")).isEqualTo(true);
+    }
+    assertThat(page.locator("pre").evaluate("el => el.scrollWidth <= el.clientWidth"))
+        .isEqualTo(true);
   }
 
   @BrowserTest

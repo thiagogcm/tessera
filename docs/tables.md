@@ -182,3 +182,9 @@ Card mode (`stackBelow`) applies only to flat grids and throws `IllegalArgumentE
 3. No `foot` group, and `body` groups containing only data cells or row headers.
 
 In card mode, visible cell labels are hidden from assistive technology because the emitted `headers` attributes already name each cell. Stacking resets numeric alignment and sticky row headers so every card reads cleanly from inline start to end.
+
+## Print a table
+
+Paper and PDF cannot scroll, so a printed table shows every column and repeats its head on each page. A table with more than six columns prints in smaller type and may shrink the whole page to fit. Words that still do not fit break across lines, while `NUMERIC` cells stay whole. For more than about 15 columns, print in landscape.
+
+Override the printed form like any other style, for example `scopeStyles(s -> s.on(Media.PRINT, p -> p.select(":scope > table", t -> t.fontSize(px(9)))))`.

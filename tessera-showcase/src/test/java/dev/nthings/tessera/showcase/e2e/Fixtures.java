@@ -23,6 +23,7 @@ import dev.nthings.tessera.components.ColorSchemeSelect;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.components.DataTable;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Field;
@@ -33,6 +34,7 @@ import dev.nthings.tessera.components.Prose;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.components.StepList;
+import dev.nthings.tessera.components.TableGrid;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
@@ -63,6 +65,7 @@ import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /// Small sites for situations the showcase pages do not cover: two search palettes on one page,
 /// right-to-left content, fragment ids with unusual characters, inherited font settings,
@@ -121,6 +124,7 @@ final class Fixtures {
     sites.put("controls", site("External controls", controlsPage()));
     sites.put("ids", site("Fragment links", idsPage()));
     sites.put("text", site("Long-form text", textPage()));
+    sites.put("tables", site("Wide and long tables", tablesPage()));
     sites.put("font-settings", site("Font settings", fontSettingsPage()));
     sites.put("motion", motion());
     sites.put("density-regular", site(Theme.defaults(), "Regular density", densityPage()));
@@ -201,6 +205,41 @@ final class Fixtures {
                         .part(TableOfContents.OPEN_CHEVRON, icon -> icon.opacity(1))))
         .child(Section.of("setup", "Setup").child(tabs))
         .child(Documents.deferred(search, 10));
+  }
+
+  /// Tables with more columns than a page is wide, one of them long, beside a long code line.
+  private static TagElement tablesPage() {
+    return main()
+        .child(
+            DocLayout.of(
+                h1("Wide and long tables"),
+                DataTable.of("Twenty columns", grid(20, 3)),
+                CodeBlock.of("var line = \"" + "long ".repeat(60) + "end\";")));
+  }
+
+  /// A grid whose cells read `row.column`, with one row header per row.
+  private static TableGrid grid(int columns, int rows) {
+    return TableGrid.of(
+        TableGrid.head(
+            new TableGrid.Row(
+                IntStream.range(0, columns)
+                    .<TableGrid.Entry>mapToObj(c -> TableGrid.columnHeader("Measurement " + c))
+                    .toList(),
+                null)),
+        new TableGrid.Section(
+            TableGrid.SectionKind.BODY,
+            IntStream.range(0, rows)
+                .mapToObj(r ->
+                    new TableGrid.Row(
+                        IntStream.range(0, columns)
+                            .<TableGrid.Entry>mapToObj(c ->
+                                c == 0
+                                    ? TableGrid.rowHeader("Row " + r)
+                                    : TableGrid.data(r + "." + c)
+                                        .withAlign(TableGrid.Align.NUMERIC))
+                            .toList(),
+                        null))
+                .toList()));
   }
 
   /// The elements a Markdown body has, directly in each of the two containers for long text.

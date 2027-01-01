@@ -12,6 +12,7 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
@@ -151,7 +152,22 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
                                   .insetBlockStart(CssLength.rem(6.75))
                                   .bg(CssColor.transparent())
                                   .border(Border.none())
-                                  .p(CssLength.px(0))));
+                                  .p(CssLength.px(0))))
+          // Paper has no rail: the outline stays above sections that may be wider than their
+          // column.
+          .on(
+              Media.PRINT,
+              c ->
+                  c.select(
+                          ":scope > .doc-grid",
+                          s -> s.gridColumns(TrackList.of(GridTrack.flexible())))
+                      .select(COLUMN, s -> s.gridRow(GridPlacement.at(2)))
+                      .select(
+                          ":scope > .doc-grid > aside",
+                          s ->
+                              s.gridColumn(GridPlacement.at(1))
+                                  .relative()
+                                  .insetBlockStart(CssLength.px(0))));
     }
 
     @Override

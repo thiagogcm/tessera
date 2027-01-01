@@ -33,6 +33,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.diagnostic.SourceLocation;
@@ -161,9 +162,13 @@ final class MarkdownConverter {
           options.code.apply(new Fence("", "", trimEnd(indented.getLiteral()), line(indented)));
       case ThematicBreak _ -> hr();
       case HtmlBlock html -> Documents.rawHtml(html.getLiteral());
-      // A table wider than its column scrolls on its own instead of widening the page.
+      // A table wider than its column scrolls on its own instead of widening the page. Paper cannot
+      // scroll, so there its words break instead.
       case TableBlock table ->
-          div(Elements.table().children(children(table))).tabIndex(0).overflowX(Overflow.AUTO);
+          div(Elements.table().children(children(table)))
+              .tabIndex(0)
+              .overflowX(Overflow.AUTO)
+              .on(Media.PRINT, s -> s.overflowX(Overflow.VISIBLE).overflowWrapAnywhere());
       case TableHead head -> thead().children(children(head));
       case TableBody rows -> tbody().children(children(rows));
       case TableRow row -> tr().children(children(row));

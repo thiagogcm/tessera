@@ -9,7 +9,10 @@ public enum Media implements Condition.Query {
   /// `forced-colors: active`: the browser replaces colors with the user's palette, such as Windows
   /// contrast themes. Backgrounds become the canvas color and background images disappear, so put
   /// state shown only through them here, drawn with borders, outlines or native rendering.
-  FORCED_COLORS("(forced-colors: active)");
+  FORCED_COLORS("(forced-colors: active)"),
+  /// `print`: the page is laid out on paper or exported to PDF, where nobody can scroll. Show here
+  /// what a scroll container would cut off.
+  PRINT("print");
 
   private final String query;
   private final String prelude;

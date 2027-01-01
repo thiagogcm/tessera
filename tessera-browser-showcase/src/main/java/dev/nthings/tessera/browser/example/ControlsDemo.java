@@ -1,14 +1,11 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.LiveContext;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.components.ColorSchemeSelect;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.CopyButton;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.css.Background;
 import dev.nthings.tessera.css.CssColor;
@@ -28,24 +25,26 @@ final class ControlsDemo {
   private ControlsDemo() {}
 
   static BrowserRoot mount(String host) {
-    return BrowserRoot.mount(host, new ControlsDemo()::view);
+    var demo = new ControlsDemo();
+    return BrowserRoot.mount(host, _ -> demo.view());
   }
 
   /// The first view as static HTML. Its color scheme picker brings the script that restores the
   /// saved choice before the first paint.
-  static IntoElement fallback() {
+  static Content fallback() {
     return content(1);
   }
 
-  private LiveContent view(LiveContext context) {
-    var root = context.root();
-    return LiveElement.of(Elements.section().ariaLabel("Controls").child(content(order)))
+  private Content view() {
+    return Elements.section()
+        .ariaLabel("Controls")
+        .child(content(order))
         .child(picker ? ColorSchemeSelect.of("Theme") : Elements.empty())
-        .child(Ui.button("Next order", root.update(() -> order++)))
-        .child(Ui.button("Choose from a list", root.update(() -> picker = true)));
+        .child(Ui.button("Next order", () -> order++))
+        .child(Ui.button("Choose from a list", () -> picker = true));
   }
 
-  private static IntoElement content(int order) {
+  private static Content content(int order) {
     return Elements.fragment(
         CopyButton.of("order " + order).label("Copy order"),
         ColorSchemeToggle.of(),

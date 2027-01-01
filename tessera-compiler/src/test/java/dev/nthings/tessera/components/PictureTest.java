@@ -2,7 +2,6 @@ package dev.nthings.tessera.components;
 
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.core.Elements;
@@ -28,7 +27,7 @@ class PictureTest {
                 1920,
                 600,
                 ImageSources.widths("90vw", new ImageSources.Width("/wide.png", 1920)));
-    var page = renderDocumentMain(HeroImage.of(picture));
+    var page = renderMain(HeroImage.of(picture));
     var links = page.elements("head link[as=image]");
     assertThat(links).hasSize(3);
     var sources = page.elements("picture > source");
@@ -64,12 +63,10 @@ class PictureTest {
   @Test
   void enforcesOneHeroAndChecksUrlsOnAllSources() {
     var picture = Picture.of(fallback());
-    assertThat(renderDocumentMain(HeroImage.of(picture)).element("head link[as=image]"))
+    assertThat(renderMain(HeroImage.of(picture)).element("head link[as=image]"))
         .hasAttribute("href", "/detail.png")
         .hasAttribute("media", "all");
-    assertThat(
-            Diagnostics.rules(
-                () -> renderDocumentMain(HeroImage.of(fallback()), HeroImage.of(picture))))
+    assertThat(Diagnostics.rules(() -> renderMain(HeroImage.of(fallback()), HeroImage.of(picture))))
         .containsExactly("duplicate-hero-image");
     picture.at(640, 640, 400, ImageSources.single("javascript:alert(1)"));
     assertThat(Diagnostics.rules(() -> renderMain(picture))).containsExactly("script-url");
@@ -81,7 +78,7 @@ class PictureTest {
     var files = ImageSources.single("/wide.png");
     var stretched = Picture.of(ratio).at(640, 1200, 300, files);
     assertThat(Diagnostics.rules(() -> renderMain(stretched))).containsExactly("picture-ratio");
-    assertThat(Diagnostics.rules(() -> renderDocumentMain(HeroImage.of(stretched))))
+    assertThat(Diagnostics.rules(() -> renderMain(HeroImage.of(stretched))))
         .containsExactly("picture-ratio");
     var raw =
         Elements.picture()

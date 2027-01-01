@@ -50,41 +50,65 @@ Then add the compiler dependency and Java settings to your application's `pom.xm
 </build>
 ```
 
-For a modular Java application, add `requires dev.nthings.tessera.compiler;` to `module-info.java`. That module exports the portable `dev.nthings.tessera` module transitively. Place your application classes in a named package and pass the fully qualified main class name when running Maven.
+Declare the module in `src/main/java/module-info.java`, so that a source file can import all of Tessera in one line:
 
-For portable component libraries that do not compile pages or sites, depend on `dev.nthings:tessera` instead.
+```java
+module mysite {
+  requires dev.nthings.tessera.compiler;
+}
+```
 
-> Avoid `import static dev.nthings.tessera.core.Elements.main;` in classes that declare a `main` method, because the static import shadows or clashes visually with the entry point; call `Elements.main(...)` instead.
+Every class of a module belongs to a named package. For portable component libraries that do not compile pages or sites, depend on `dev.nthings:tessera` and require `dev.nthings.tessera` instead.
+
+### Import the API
+
+The Java snippets in this documentation assume these imports:
+
+```java
+import module java.base;
+import module dev.nthings.tessera.compiler;
+
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
+```
+
+Import the module that holds what the file uses. Each one brings in the portable library:
+
+| Module | Adds |
+| --- | --- |
+| `dev.nthings.tessera` | Elements, components, styles and charts |
+| `dev.nthings.tessera.compiler` | Documents, pages, sites, assets and publication |
+| `dev.nthings.tessera.markdown` | The compiler and [Markdown](markdown.md) |
+| `dev.nthings.tessera.browser` | [Live views](browser-rendering.md) in WebAssembly |
+
+Three cases need a longer form:
+
+- **A class with a `main` method**: Java then ignores the imported `main`, so write `Elements.main(...)`. The same applies to any method you name after an element, such as `header`.
+- **`Attributes`, `Condition` and `Field`**: `java.base` has types with these names too. Import the one you need by its full name.
+- **A project without `module-info.java`**: Maven puts its libraries on the class path, where `import module` finds only the JDK. Import each Tessera type by name.
 
 ## Build your first site
 
-Save this class as `src/main/java/BuildSite.java`:
+Save this class as `src/main/java/mysite/BuildSite.java`:
 
 ```java
-import static dev.nthings.tessera.core.Elements.a;
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.p;
+package mysite;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.publish.SiteWriter;
-import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteRoute;
-import java.nio.file.Path;
+import module java.base;
+import module dev.nthings.tessera.compiler;
+
+import static dev.nthings.tessera.core.Elements.*;
 
 public class BuildSite {
   public static void main(String[] args) {
     var site =
         SiteDefinition.of(
             SiteRoute.of(
-                "/",
-                PageDocument.of("Home", Elements.main(h1("Home"), a("/guide/", "Read the guide")))),
+                "/", "Home", Elements.main(h1("Home"), a("/guide/", "Read the guide"))),
             SiteRoute.of(
                 "/guide",
-                PageDocument.of(
-                    "Guide",
-                    Elements.main(h1("Guide"), p("Upload the generated files to a static host.")))));
+                "Guide",
+                Elements.main(h1("Guide"), p("Upload the generated files to a static host."))));
 
     SiteWriter.writeToDirectory(Compiler.forSite().compile(site), Path.of("target/site"));
   }
@@ -94,7 +118,7 @@ public class BuildSite {
 Compile and run the generator from your application root:
 
 ```sh
-mvn compile org.codehaus.mojo:exec-maven-plugin:3.7.0:java -Dexec.mainClass=BuildSite
+mvn compile org.codehaus.mojo:exec-maven-plugin:3.7.0:java -Dexec.mainClass=mysite.BuildSite
 ```
 
 You can also run `BuildSite` from your IDE. Compilation validates both pages and their local links before `SiteWriter` creates any output files.
@@ -109,14 +133,14 @@ jwebserver -b 127.0.0.1 -d target/site -p 8082
 
 Open `http://localhost:8082/` and follow the link to the guide page. The output directory contains:
 
-| File                       | Purpose                                   |
-| -------------------------- | ----------------------------------------- |
-| `index.html`               | Home page                                 |
-| `guide/index.html`         | Guide page                                |
-| `assets/styles-<hash>.css` | Shared, content-hashed stylesheet         |
-| `search-index.json`        | Page and section search text and metadata |
-| `_headers`                 | Response header rules for static hosts    |
-| `.tessera-site`            | Lets the next build replace the directory |
+| File                            | Purpose                                   |
+| ------------------------------- | ----------------------------------------- |
+| `index.html`                    | Home page                                 |
+| `guide/index.html`              | Guide page                                |
+| `assets/styles/main-<hash>.css` | Shared, content-hashed stylesheet         |
+| `search-index.json`             | Page and section search text and metadata |
+| `_headers`                      | Response header rules for static hosts    |
+| `.tessera-site`                 | Lets the next build replace the directory |
 
 Upload the entire output directory to your static host. These examples assume hosting at the origin root; enable directory indexes and redirect `/guide` to `/guide/` so relative URLs resolve consistently. See [Sites](sites.md#publish-and-preview) for preview server APIs and hosting details.
 

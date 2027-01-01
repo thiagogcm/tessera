@@ -1,17 +1,17 @@
-package dev.nthings.tessera.internal.live;
+package dev.nthings.tessera.internal.mount;
 
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/// Authoring errors found while rendering a mounted view with [ViewRenderer]. Rendering collects
+/// Authoring errors found while rendering a mounted view in a browser root. Rendering collects
 /// every independent error before throwing; the message lists each [Diagnostic#format()].
 public final class ViewException extends RuntimeException {
 
   private static final long serialVersionUID = 1L;
   private final Diagnostic[] diagnostics;
 
-  ViewException(List<Diagnostic> diagnostics) {
+  public ViewException(List<Diagnostic> diagnostics) {
     super(diagnostics.stream().map(Diagnostic::format).collect(Collectors.joining("\n")));
     this.diagnostics = diagnostics.toArray(Diagnostic[]::new);
   }

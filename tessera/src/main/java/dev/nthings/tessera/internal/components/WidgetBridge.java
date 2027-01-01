@@ -5,9 +5,8 @@ import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Picture;
 import dev.nthings.tessera.components.SearchPalette;
-import dev.nthings.tessera.components.Section;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -56,8 +55,6 @@ public abstract class WidgetBridge {
   /// so one that changes position keeps its identity.
   public record SearchResult(ElementRef ref, SearchPalette.Result result, String searchText) {}
 
-  public record SectionParts(TagElement section, TagElement body) {}
-
   /// The parts of `tabs`. Controlled tabs render `selection` instead of their own.
   public abstract TabsParts tabs(
       ContentTabs tabs, ViewContext context, boolean controlled, @Nullable String selection);
@@ -66,13 +63,13 @@ public abstract class WidgetBridge {
 
   public abstract SearchParts search(SearchPalette palette);
 
-  public abstract SectionParts section(Section section);
+  public abstract TagElement searchTrigger(SearchPalette palette);
 
   /// The viewport range in which `picture` shows its fallback image, as a media query.
   public abstract String fallbackMedia(Picture picture);
 
   /// The scope of a portable built-in scope such as a dialog, field, tabs or search palette.
-  public static Scope scope(IntoElement source) {
+  public static Scope scope(Content source) {
     var placement = AuthoringAccess.get().portable(source.intoElement());
     return ((PortableNode.ScopePlacement) placement).scope();
   }

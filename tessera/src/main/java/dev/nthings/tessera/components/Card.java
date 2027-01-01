@@ -1,10 +1,10 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
@@ -75,7 +75,7 @@ public final class Card extends BuiltinScope<Card> {
   }
 
   /// Sets the media to other content, wrapped in a `div.media` region.
-  public Card media(IntoElement content) {
+  public Card media(Content content) {
     this.media = Elements.div().attr("class", "media").child(content);
     return this;
   }
@@ -103,7 +103,7 @@ public final class Card extends BuiltinScope<Card> {
   }
 
   /// Adds content to the body region, in order.
-  public Card body(IntoElement... content) {
+  public Card body(Content... content) {
     for (var item : content) {
       this.body.add(item.intoElement());
     }
@@ -111,7 +111,7 @@ public final class Card extends BuiltinScope<Card> {
   }
 
   /// Adds links or buttons to the footer region, which is omitted when there are none.
-  public Card actions(IntoElement... actions) {
+  public Card actions(Content... actions) {
     for (var action : actions) {
       this.actions.add(action.intoElement());
     }

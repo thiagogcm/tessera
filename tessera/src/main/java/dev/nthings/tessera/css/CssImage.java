@@ -7,7 +7,7 @@ import java.util.List;
 /// An image for [Styled#backgroundImage(CssImage, CssImage...)]. Build values with the static
 /// factories.
 public sealed interface CssImage extends CssValue
-    permits CssText, ImageStack, SchemePair, DesignToken.Image {
+    permits CssText, ImageStack, SchemePair.Images, DesignToken.Image {
 
   /// A trusted image URL escaped for a quoted CSS string. Prefer a root-relative path such as
   /// `/assets/tile.svg`: site compilation reports one that no asset, route or endpoint answers.
@@ -102,23 +102,19 @@ public sealed interface CssImage extends CssValue
       return first;
     }
     var layers = CssText.listOf(first, rest);
-    var light = stack(layers.stream().map(SchemePair::light).toList());
+    var light = ImageStack.of(layers.stream().map(SchemePair::light).toList());
     return layers.stream().anyMatch(SchemePair.class::isInstance)
-        ? SchemePair.of(light, stack(layers.stream().map(SchemePair::dark).toList()))
+        ? SchemePair.Images.of(light, ImageStack.of(layers.stream().map(SchemePair::dark).toList()))
         : light;
   }
 
-  private static CssImage stack(List<CssValue> layers) {
-    return new ImageStack(CssText.joined(", ", layers));
-  }
-
-  /// An image pair whose branches follow the active color scheme when stored in a
-  /// [DesignToken.Image]. In plain declarations outside a theme token, only `light` can be emitted
-  /// because CSS `light-dark()` applies only to `<color>` values; use a [DesignToken.Image] in
-  /// [Theme] for adaptive gradients or image layers. A pair given as one side counts as its own
-  /// light or dark side.
+  /// `light` in the light color scheme and `dark` in the dark one, in any style or as the value of
+  /// a [DesignToken.Image]. The browser loads only the side it shows. Either side can be a stack
+  /// from [#of(CssImage, CssImage...)], whose layers pair up from the top. A pair given as one side
+  /// counts as its own light or dark side. In a declaration, a token used as a side must hold a
+  /// single image, because `light-dark()` accepts no more.
   static CssImage lightDark(CssImage light, CssImage dark) {
-    return SchemePair.of(light, dark);
+    return SchemePair.Images.of(light, dark);
   }
 
   private static CssImage gradient(

@@ -1,9 +1,15 @@
 package dev.nthings.tessera.internal.mount;
 
+import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.internal.authoring.BundledBehavior;
+import dev.nthings.tessera.internal.authoring.ControlValues;
 import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
+import dev.nthings.tessera.internal.engine.ControlSemantics;
 import dev.nthings.tessera.internal.engine.LinkedNode;
+import dev.nthings.tessera.internal.mount.EventListener.Kind;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -16,10 +22,15 @@ public sealed interface LiveBehavior {
   /// The handlers, controlled properties and widget of one element.
   record Bindings(
       Map<EventListener.Key, EventListener> events,
-      ControlProperties controls,
-      @Nullable WidgetBinding widget)
+      ControlValues controls,
+      @Nullable WidgetBinding widget,
+      boolean tooltip)
       implements LiveBehavior {
-    static final Bindings NONE = new Bindings(Map.of(), ControlProperties.UNCONTROLLED, null);
+    public static final Bindings NONE = new Bindings(Map.of(), ControlValues.NONE, null, false);
+
+    boolean hasWidgets() {
+      return widget != null || tooltip;
+    }
 
     public Bindings {
       events =
@@ -34,31 +45,50 @@ public sealed interface LiveBehavior {
     return tag.payload() instanceof Bindings binding ? binding : Bindings.NONE;
   }
 
-  /// The widget that drives the element of `tag`, or `null`: the one its live adapter bound, or the
-  /// one that replaces the page script of a portable component that needs no adapter.
-  static @Nullable WidgetBinding widget(LinkedNode.Tag<LiveBehavior> tag) {
-    var bound = bindings(tag).widget();
-    if (bound != null) {
-      return bound;
-    }
-    var attributes = tag.attributes();
-    if (attributes.containsKey("data-tessera-tooltip")) {
-      return TooltipController::new;
-    }
-    if (attributes.containsKey("data-tessera-copy")) {
-      return CopyController::new;
-    }
-    return tag.tag().equals(ColorSchemeController.HOST) ? ColorSchemeController::new : null;
+  static @Nullable WidgetBinding portable(@Nullable BundledBehavior behavior) {
+    return switch (behavior) {
+      case COPY -> CopyController::new;
+      case COLOR_SCHEME -> ColorSchemeController::new;
+      case null, default -> null;
+    };
   }
 
   static void validate(
-      LiveBehavior payload,
+      Bindings binding,
       TagName tag,
       Map<String, String> attributes,
       Location location,
       DiagnosticSink reporter) {
-    if (payload instanceof Bindings binding) {
-      binding.controls().validate(tag, attributes, location, reporter, binding.events().values());
+    var listeners = binding.events().values();
+    var controls = binding.controls();
+    var multiple = attributes.containsKey("multiple");
+    if ((controls.value() != null || observes(listeners, Kind.VALUE))
+        && !ControlSemantics.hasEditableValue(tag, attributes)) {
+      reporter.report(
+          location,
+          "control-value",
+          "Live value handling requires a value-editable input, textarea or single select",
+          "Use a compatible input or textarea, or bind selected values on a multiple select.");
     }
+    if ((controls.checked() != null || observes(listeners, Kind.CHECKED))
+        && !ControlSemantics.isCheckable(tag, attributes)) {
+      reporter.report(
+          location,
+          "control-checked",
+          "Live checked state requires a checkbox or radio input",
+          "Attach bindChecked or onCheckedChange to a checkable input.");
+    }
+    if ((controls.selectedValues() != null || observes(listeners, Kind.SELECTION))
+        && !(tag == HtmlTag.SELECT && multiple)) {
+      reporter.report(
+          location,
+          "control-selection",
+          "Live selected values require a multiple select",
+          "Use bindValue or onValueChange for a single select, or enable multiple selection.");
+    }
+  }
+
+  private static boolean observes(Collection<EventListener> listeners, Kind kind) {
+    return listeners.stream().anyMatch(listener -> listener.observed() == kind);
   }
 }

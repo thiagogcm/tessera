@@ -1,13 +1,21 @@
 package dev.nthings.tessera.css;
 
-/// A timing function, used by [Transition] and [Animation]: a keyword, a cubic Bézier curve, a
-/// [Spring]'s compiled `linear()` curve, or a [DesignToken.Easing] that holds one of them in the
+/// A timing function, used by [Transition] and [Animation]: a keyword, steps, a cubic Bézier curve,
+/// a [Spring]'s compiled `linear()` curve, or a [DesignToken.Easing] that holds one of them in the
 /// theme. Build values with the static factories or [Spring#easing()].
 public sealed interface Easing extends CssValue permits CssText, DesignToken.Easing {
 
   /// `linear`.
   static Easing linear() {
     return new CssText("linear");
+  }
+
+  /// Holds each value until the next of `count` equal intervals. CSS `steps(count, end)`.
+  static Easing steps(int count) {
+    if (count < 1) {
+      throw new IllegalArgumentException("Choose at least one step");
+    }
+    return new CssText("steps(" + count + ")");
   }
 
   /// `ease`.

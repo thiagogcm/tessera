@@ -98,8 +98,9 @@ class ContentTabsTest {
         .extracting(tab -> tab.attr("aria-selected") + " " + tab.attr("tabindex"))
         .containsExactly("true 0", "false -1", "false -1");
     assertThat(tabs)
-        .extracting(tab -> page.target(tab, "aria-controls").hasAttr("hidden"))
-        .containsExactly(false, true, true);
+        .extracting(tab -> page.target(tab, "aria-controls"))
+        .extracting(panel -> panel.attr("hidden") + " " + panel.attr("tabindex"))
+        .containsExactly(" 0", "until-found -1", "until-found -1");
   }
 
   @Test
@@ -116,9 +117,10 @@ class ContentTabsTest {
     var selected = page.element("[role=tab][aria-selected=true]");
     assertThat(selected).hasText("CSS").hasAttribute("tabindex", "0");
     assertThat(page.target(selected, "aria-controls")).hasText("Styles");
-    assertThat(page.element("[role=tab]:contains(Java)"))
-        .hasAttribute("disabled")
-        .hasAttribute("tabindex", "-1");
+    var disabled = page.element("[role=tab]:contains(Java)");
+    assertThat(disabled).hasAttribute("disabled").hasAttribute("tabindex", "-1");
+    // The browser must not open the panel of a tab that the reader cannot select.
+    assertThat(page.target(disabled, "aria-controls")).hasAttribute("hidden", "");
   }
 
   @ParameterizedTest

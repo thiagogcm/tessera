@@ -10,14 +10,8 @@ import org.jspecify.annotations.Nullable;
 /// first, which uses the owning class and so triggers its initialization.
 public final class Registration<T> {
   private final String name;
-  private final @Nullable Supplier<?> initialize;
+  private final Supplier<?> initialize;
   private final AtomicReference<@Nullable T> value = new AtomicReference<>();
-
-  /// A registration whose owner is always initialized before its value is read.
-  public Registration(String name) {
-    this.name = name;
-    this.initialize = null;
-  }
 
   /// A registration whose owner may still be uninitialized when its value is first read.
   public Registration(String name, Supplier<?> initialize) {
@@ -35,7 +29,7 @@ public final class Registration<T> {
   /// The installed value. Throws IllegalStateException if initializing the owner installed none.
   public T get() {
     var current = value.get();
-    if (current == null && initialize != null) {
+    if (current == null) {
       Objects.requireNonNull(initialize.get(), name);
       current = value.get();
     }

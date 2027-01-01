@@ -4,27 +4,29 @@ import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
+import java.util.Collection;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /// Static factories for portable element trees, usually imported statically. Most [HtmlTag] values
 /// have a zero-arg factory returning a mutable [TagElement], plus overloads accepting child nodes
-/// (`IntoElement...`) or text (`String`) for concise authoring. Tags without a dedicated factory,
-/// such as `time`, are built with [#el(TagName)]. Also [#fragment()], [#custom], and [#text] and
-/// [#empty], which return a plain [Element]. Content that only a static document places comes from
-/// `Documents`.
+/// (`Content...`) or text (`String`) for concise authoring. Tags without a dedicated factory, such
+/// as `time`, are built with [#el(TagName)]. Also [#fragment()], [#custom], and [#text] and
+/// [#empty], which return a plain [Element]. `Documents` creates content for static pages only,
+/// such as raw HTML.
 public final class Elements {
 
   private Elements() {}
 
-  private static TagElement with(TagElement tag, IntoElement first, IntoElement... rest) {
+  private static TagElement with(TagElement tag, Content first, Content... rest) {
     return tag.child(first).children(rest);
   }
 
   /// Creates an element for any tag, including those without a factory here, such as `HtmlTag.TIME`
-  /// or an SVG element such as `SvgTag.PATH`. An SVG element is written as inline SVG in static
-  /// output and created with its namespace in a browser root; start an icon with `Icon.svg(width,
-  /// height)`. Text children are HTML-escaped. Scripts are document content: create them with
-  /// `Documents.script`.
+  /// an SVG element such as `SvgTag.PATH`, or a MathML element such as `MathTag.MFRAC`. SVG and
+  /// MathML are written inline in static output and created with their namespace in a browser root;
+  /// start an icon with `Icon.svg(width, height)` and a formula with `el(MathTag.MATH)`. Text
+  /// children are HTML-escaped. Scripts are document content: create them with `Documents.script`.
   public static TagElement el(TagName tag) {
     return new TagElement(tag);
   }
@@ -43,8 +45,18 @@ public final class Elements {
   }
 
   /// Creates a [FragmentElement] containing `first` and `rest` in order.
-  public static FragmentElement fragment(IntoElement first, IntoElement... rest) {
+  public static FragmentElement fragment(Content first, Content... rest) {
     return new FragmentElement().child(first).children(rest);
+  }
+
+  /// Creates a [FragmentElement] containing `children` in iteration order.
+  public static FragmentElement fragment(Collection<? extends Content> children) {
+    return fragment().children(children);
+  }
+
+  /// Creates a [FragmentElement] containing the children of `stream`. The stream is consumed.
+  public static FragmentElement fragment(Stream<? extends Content> stream) {
+    return fragment().children(stream);
   }
 
   public static TagElement div() {
@@ -55,7 +67,7 @@ public final class Elements {
     return div().text(text);
   }
 
-  public static TagElement div(IntoElement first, IntoElement... rest) {
+  public static TagElement div(Content first, Content... rest) {
     return with(div(), first, rest);
   }
 
@@ -67,7 +79,7 @@ public final class Elements {
     return span().text(text);
   }
 
-  public static TagElement span(IntoElement first, IntoElement... rest) {
+  public static TagElement span(Content first, Content... rest) {
     return with(span(), first, rest);
   }
 
@@ -75,7 +87,7 @@ public final class Elements {
     return new TagElement(HtmlTag.MAIN);
   }
 
-  public static TagElement main(IntoElement first, IntoElement... rest) {
+  public static TagElement main(Content first, Content... rest) {
     return with(main(), first, rest);
   }
 
@@ -83,7 +95,7 @@ public final class Elements {
     return new TagElement(HtmlTag.HEADER);
   }
 
-  public static TagElement header(IntoElement first, IntoElement... rest) {
+  public static TagElement header(Content first, Content... rest) {
     return with(header(), first, rest);
   }
 
@@ -92,7 +104,7 @@ public final class Elements {
     return new TagElement(HtmlTag.SEARCH);
   }
 
-  public static TagElement search(IntoElement first, IntoElement... rest) {
+  public static TagElement search(Content first, Content... rest) {
     return with(search(), first, rest);
   }
 
@@ -100,7 +112,7 @@ public final class Elements {
     return new TagElement(HtmlTag.FOOTER);
   }
 
-  public static TagElement footer(IntoElement first, IntoElement... rest) {
+  public static TagElement footer(Content first, Content... rest) {
     return with(footer(), first, rest);
   }
 
@@ -108,7 +120,7 @@ public final class Elements {
     return new TagElement(HtmlTag.NAV);
   }
 
-  public static TagElement nav(IntoElement first, IntoElement... rest) {
+  public static TagElement nav(Content first, Content... rest) {
     return with(nav(), first, rest);
   }
 
@@ -116,7 +128,7 @@ public final class Elements {
     return new TagElement(HtmlTag.SECTION);
   }
 
-  public static TagElement section(IntoElement first, IntoElement... rest) {
+  public static TagElement section(Content first, Content... rest) {
     return with(section(), first, rest);
   }
 
@@ -124,7 +136,7 @@ public final class Elements {
     return new TagElement(HtmlTag.ARTICLE);
   }
 
-  public static TagElement article(IntoElement first, IntoElement... rest) {
+  public static TagElement article(Content first, Content... rest) {
     return with(article(), first, rest);
   }
 
@@ -132,7 +144,7 @@ public final class Elements {
     return new TagElement(HtmlTag.ASIDE);
   }
 
-  public static TagElement aside(IntoElement first, IntoElement... rest) {
+  public static TagElement aside(Content first, Content... rest) {
     return with(aside(), first, rest);
   }
 
@@ -140,7 +152,7 @@ public final class Elements {
     return new TagElement(HtmlTag.HGROUP);
   }
 
-  public static TagElement hgroup(IntoElement first, IntoElement... rest) {
+  public static TagElement hgroup(Content first, Content... rest) {
     return with(hgroup(), first, rest);
   }
 
@@ -152,7 +164,7 @@ public final class Elements {
     return h1().text(text);
   }
 
-  public static TagElement h1(IntoElement first, IntoElement... rest) {
+  public static TagElement h1(Content first, Content... rest) {
     return with(h1(), first, rest);
   }
 
@@ -164,7 +176,7 @@ public final class Elements {
     return h2().text(text);
   }
 
-  public static TagElement h2(IntoElement first, IntoElement... rest) {
+  public static TagElement h2(Content first, Content... rest) {
     return with(h2(), first, rest);
   }
 
@@ -176,7 +188,7 @@ public final class Elements {
     return h3().text(text);
   }
 
-  public static TagElement h3(IntoElement first, IntoElement... rest) {
+  public static TagElement h3(Content first, Content... rest) {
     return with(h3(), first, rest);
   }
 
@@ -188,7 +200,7 @@ public final class Elements {
     return h4().text(text);
   }
 
-  public static TagElement h4(IntoElement first, IntoElement... rest) {
+  public static TagElement h4(Content first, Content... rest) {
     return with(h4(), first, rest);
   }
 
@@ -200,7 +212,7 @@ public final class Elements {
     return h5().text(text);
   }
 
-  public static TagElement h5(IntoElement first, IntoElement... rest) {
+  public static TagElement h5(Content first, Content... rest) {
     return with(h5(), first, rest);
   }
 
@@ -212,7 +224,7 @@ public final class Elements {
     return h6().text(text);
   }
 
-  public static TagElement h6(IntoElement first, IntoElement... rest) {
+  public static TagElement h6(Content first, Content... rest) {
     return with(h6(), first, rest);
   }
 
@@ -224,7 +236,7 @@ public final class Elements {
     return p().text(text);
   }
 
-  public static TagElement p(IntoElement first, IntoElement... rest) {
+  public static TagElement p(Content first, Content... rest) {
     return with(p(), first, rest);
   }
 
@@ -236,7 +248,7 @@ public final class Elements {
     return blockquote().text(text);
   }
 
-  public static TagElement blockquote(IntoElement first, IntoElement... rest) {
+  public static TagElement blockquote(Content first, Content... rest) {
     return with(blockquote(), first, rest);
   }
 
@@ -244,7 +256,7 @@ public final class Elements {
     return new TagElement(HtmlTag.UL);
   }
 
-  public static TagElement ul(IntoElement first, IntoElement... rest) {
+  public static TagElement ul(Content first, Content... rest) {
     return with(ul(), first, rest);
   }
 
@@ -252,7 +264,7 @@ public final class Elements {
     return new TagElement(HtmlTag.OL);
   }
 
-  public static TagElement ol(IntoElement first, IntoElement... rest) {
+  public static TagElement ol(Content first, Content... rest) {
     return with(ol(), first, rest);
   }
 
@@ -264,7 +276,7 @@ public final class Elements {
     return li().text(text);
   }
 
-  public static TagElement li(IntoElement first, IntoElement... rest) {
+  public static TagElement li(Content first, Content... rest) {
     return with(li(), first, rest);
   }
 
@@ -272,7 +284,7 @@ public final class Elements {
     return new TagElement(HtmlTag.DL);
   }
 
-  public static TagElement dl(IntoElement first, IntoElement... rest) {
+  public static TagElement dl(Content first, Content... rest) {
     return with(dl(), first, rest);
   }
 
@@ -284,7 +296,7 @@ public final class Elements {
     return dt().text(text);
   }
 
-  public static TagElement dt(IntoElement first, IntoElement... rest) {
+  public static TagElement dt(Content first, Content... rest) {
     return with(dt(), first, rest);
   }
 
@@ -296,7 +308,7 @@ public final class Elements {
     return dd().text(text);
   }
 
-  public static TagElement dd(IntoElement first, IntoElement... rest) {
+  public static TagElement dd(Content first, Content... rest) {
     return with(dd(), first, rest);
   }
 
@@ -311,7 +323,7 @@ public final class Elements {
   }
 
   /// Creates a `<button type="button">` containing `first` and `rest`.
-  public static TagElement button(IntoElement first, IntoElement... rest) {
+  public static TagElement button(Content first, Content... rest) {
     return with(button(), first, rest);
   }
 
@@ -326,7 +338,7 @@ public final class Elements {
   }
 
   /// Creates a link to the URL `href` containing `first` and `rest`.
-  public static TagElement a(String href, IntoElement first, IntoElement... rest) {
+  public static TagElement a(String href, Content first, Content... rest) {
     return with(a(href), first, rest);
   }
 
@@ -342,7 +354,7 @@ public final class Elements {
   }
 
   /// Creates a same-page link to `target` containing `first` and `rest`.
-  public static TagElement a(ElementRef target, IntoElement first, IntoElement... rest) {
+  public static TagElement a(ElementRef target, Content first, Content... rest) {
     return with(a(target), first, rest);
   }
 
@@ -350,7 +362,7 @@ public final class Elements {
     return new TagElement(HtmlTag.DIALOG);
   }
 
-  public static TagElement dialog(IntoElement first, IntoElement... rest) {
+  public static TagElement dialog(Content first, Content... rest) {
     return with(dialog(), first, rest);
   }
 
@@ -358,7 +370,7 @@ public final class Elements {
     return new TagElement(HtmlTag.FORM);
   }
 
-  public static TagElement form(IntoElement first, IntoElement... rest) {
+  public static TagElement form(Content first, Content... rest) {
     return with(form(), first, rest);
   }
 
@@ -370,7 +382,7 @@ public final class Elements {
     return label().text(text);
   }
 
-  public static TagElement label(IntoElement first, IntoElement... rest) {
+  public static TagElement label(Content first, Content... rest) {
     return with(label(), first, rest);
   }
 
@@ -383,7 +395,7 @@ public final class Elements {
     return new TagElement(HtmlTag.SELECT);
   }
 
-  public static TagElement select(IntoElement first, IntoElement... rest) {
+  public static TagElement select(Content first, Content... rest) {
     return with(select(), first, rest);
   }
 
@@ -415,7 +427,7 @@ public final class Elements {
     return new TagElement(HtmlTag.FIELDSET);
   }
 
-  public static TagElement fieldset(IntoElement first, IntoElement... rest) {
+  public static TagElement fieldset(Content first, Content... rest) {
     return with(fieldset(), first, rest);
   }
 
@@ -427,7 +439,7 @@ public final class Elements {
     return legend().text(text);
   }
 
-  public static TagElement legend(IntoElement first, IntoElement... rest) {
+  public static TagElement legend(Content first, Content... rest) {
     return with(legend(), first, rest);
   }
 
@@ -439,7 +451,7 @@ public final class Elements {
     return output().text(text);
   }
 
-  public static TagElement output(IntoElement first, IntoElement... rest) {
+  public static TagElement output(Content first, Content... rest) {
     return with(output(), first, rest);
   }
 
@@ -496,7 +508,7 @@ public final class Elements {
     return new TagElement(HtmlTag.FIGURE);
   }
 
-  public static TagElement figure(IntoElement first, IntoElement... rest) {
+  public static TagElement figure(Content first, Content... rest) {
     return with(figure(), first, rest);
   }
 
@@ -508,7 +520,7 @@ public final class Elements {
     return figcaption().text(text);
   }
 
-  public static TagElement figcaption(IntoElement first, IntoElement... rest) {
+  public static TagElement figcaption(Content first, Content... rest) {
     return with(figcaption(), first, rest);
   }
 
@@ -516,7 +528,7 @@ public final class Elements {
     return new TagElement(HtmlTag.TABLE);
   }
 
-  public static TagElement table(IntoElement first, IntoElement... rest) {
+  public static TagElement table(Content first, Content... rest) {
     return with(table(), first, rest);
   }
 
@@ -528,7 +540,7 @@ public final class Elements {
     return caption().text(text);
   }
 
-  public static TagElement caption(IntoElement first, IntoElement... rest) {
+  public static TagElement caption(Content first, Content... rest) {
     return with(caption(), first, rest);
   }
 
@@ -536,7 +548,7 @@ public final class Elements {
     return new TagElement(HtmlTag.COLGROUP);
   }
 
-  public static TagElement colgroup(IntoElement first, IntoElement... rest) {
+  public static TagElement colgroup(Content first, Content... rest) {
     return with(colgroup(), first, rest);
   }
 
@@ -548,7 +560,7 @@ public final class Elements {
     return new TagElement(HtmlTag.THEAD);
   }
 
-  public static TagElement thead(IntoElement first, IntoElement... rest) {
+  public static TagElement thead(Content first, Content... rest) {
     return with(thead(), first, rest);
   }
 
@@ -556,7 +568,7 @@ public final class Elements {
     return new TagElement(HtmlTag.TBODY);
   }
 
-  public static TagElement tbody(IntoElement first, IntoElement... rest) {
+  public static TagElement tbody(Content first, Content... rest) {
     return with(tbody(), first, rest);
   }
 
@@ -564,7 +576,7 @@ public final class Elements {
     return new TagElement(HtmlTag.TFOOT);
   }
 
-  public static TagElement tfoot(IntoElement first, IntoElement... rest) {
+  public static TagElement tfoot(Content first, Content... rest) {
     return with(tfoot(), first, rest);
   }
 
@@ -572,7 +584,7 @@ public final class Elements {
     return new TagElement(HtmlTag.TR);
   }
 
-  public static TagElement tr(IntoElement first, IntoElement... rest) {
+  public static TagElement tr(Content first, Content... rest) {
     return with(tr(), first, rest);
   }
 
@@ -584,7 +596,7 @@ public final class Elements {
     return th().text(text);
   }
 
-  public static TagElement th(IntoElement first, IntoElement... rest) {
+  public static TagElement th(Content first, Content... rest) {
     return with(th(), first, rest);
   }
 
@@ -596,7 +608,7 @@ public final class Elements {
     return td().text(text);
   }
 
-  public static TagElement td(IntoElement first, IntoElement... rest) {
+  public static TagElement td(Content first, Content... rest) {
     return with(td(), first, rest);
   }
 
@@ -608,7 +620,7 @@ public final class Elements {
     return code().text(text);
   }
 
-  public static TagElement code(IntoElement first, IntoElement... rest) {
+  public static TagElement code(Content first, Content... rest) {
     return with(code(), first, rest);
   }
 
@@ -620,7 +632,7 @@ public final class Elements {
     return pre().text(text);
   }
 
-  public static TagElement pre(IntoElement first, IntoElement... rest) {
+  public static TagElement pre(Content first, Content... rest) {
     return with(pre(), first, rest);
   }
 
@@ -632,7 +644,7 @@ public final class Elements {
     return kbd().text(text);
   }
 
-  public static TagElement kbd(IntoElement first, IntoElement... rest) {
+  public static TagElement kbd(Content first, Content... rest) {
     return with(kbd(), first, rest);
   }
 
@@ -644,7 +656,7 @@ public final class Elements {
     return mark().text(text);
   }
 
-  public static TagElement mark(IntoElement first, IntoElement... rest) {
+  public static TagElement mark(Content first, Content... rest) {
     return with(mark(), first, rest);
   }
 
@@ -656,7 +668,7 @@ public final class Elements {
     return u().text(text);
   }
 
-  public static TagElement u(IntoElement first, IntoElement... rest) {
+  public static TagElement u(Content first, Content... rest) {
     return with(u(), first, rest);
   }
 
@@ -668,7 +680,7 @@ public final class Elements {
     return s().text(text);
   }
 
-  public static TagElement s(IntoElement first, IntoElement... rest) {
+  public static TagElement s(Content first, Content... rest) {
     return with(s(), first, rest);
   }
 
@@ -680,7 +692,7 @@ public final class Elements {
     return del().text(text);
   }
 
-  public static TagElement del(IntoElement first, IntoElement... rest) {
+  public static TagElement del(Content first, Content... rest) {
     return with(del(), first, rest);
   }
 
@@ -692,7 +704,7 @@ public final class Elements {
     return ins().text(text);
   }
 
-  public static TagElement ins(IntoElement first, IntoElement... rest) {
+  public static TagElement ins(Content first, Content... rest) {
     return with(ins(), first, rest);
   }
 
@@ -704,7 +716,7 @@ public final class Elements {
     return sub().text(text);
   }
 
-  public static TagElement sub(IntoElement first, IntoElement... rest) {
+  public static TagElement sub(Content first, Content... rest) {
     return with(sub(), first, rest);
   }
 
@@ -716,7 +728,7 @@ public final class Elements {
     return sup().text(text);
   }
 
-  public static TagElement sup(IntoElement first, IntoElement... rest) {
+  public static TagElement sup(Content first, Content... rest) {
     return with(sup(), first, rest);
   }
 
@@ -728,7 +740,7 @@ public final class Elements {
     return strong().text(text);
   }
 
-  public static TagElement strong(IntoElement first, IntoElement... rest) {
+  public static TagElement strong(Content first, Content... rest) {
     return with(strong(), first, rest);
   }
 
@@ -740,7 +752,7 @@ public final class Elements {
     return em().text(text);
   }
 
-  public static TagElement em(IntoElement first, IntoElement... rest) {
+  public static TagElement em(Content first, Content... rest) {
     return with(em(), first, rest);
   }
 
@@ -752,7 +764,7 @@ public final class Elements {
     return small().text(text);
   }
 
-  public static TagElement small(IntoElement first, IntoElement... rest) {
+  public static TagElement small(Content first, Content... rest) {
     return with(small(), first, rest);
   }
 
@@ -760,7 +772,7 @@ public final class Elements {
     return new TagElement(HtmlTag.DETAILS);
   }
 
-  public static TagElement details(IntoElement first, IntoElement... rest) {
+  public static TagElement details(Content first, Content... rest) {
     return with(details(), first, rest);
   }
 
@@ -772,7 +784,7 @@ public final class Elements {
     return summary().text(text);
   }
 
-  public static TagElement summary(IntoElement first, IntoElement... rest) {
+  public static TagElement summary(Content first, Content... rest) {
     return with(summary(), first, rest);
   }
 
@@ -792,7 +804,7 @@ public final class Elements {
   /// Builds imported content at its position in the source, for a custom importer. Diagnostics
   /// report that position for every element and component `build` creates. Get the position from
   /// [ContentOrigin#at].
-  public static Element at(SourceLocation source, Supplier<? extends IntoElement> build) {
+  public static Element at(SourceLocation source, Supplier<? extends Content> build) {
     return SourceProvenance.with(() -> source, () -> build.get().intoElement());
   }
 

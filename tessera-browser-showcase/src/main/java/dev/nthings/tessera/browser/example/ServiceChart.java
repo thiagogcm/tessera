@@ -7,8 +7,8 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
@@ -245,7 +245,7 @@ final class ServiceChart {
       SeriesChart<Report> chart,
       Optional<? extends Sample<?>> active,
       Optional<Sample<Report>> pinned,
-      Function<TagElement, IntoElement> bind) {
+      Function<TagElement, Content> bind) {
     var header = row().child(strong(chart.title())).child(chart.legend(active).fontSize(px(14)));
     var body = chart.layout(active, svg -> bind.apply(guides(svg, chart.plot(), active, pinned)));
     return box(PlotFrame.panel(header, body.fontSize(px(11)).textColor(DIM).mt(px(18))));
@@ -274,8 +274,7 @@ final class ServiceChart {
         .minInlineSize(zero());
   }
 
-  TagElement samples(
-      Optional<ElementRef> keys, Function<Sample<Aligned<Report>>, IntoElement> time) {
+  TagElement samples(Optional<ElementRef> keys, Function<Sample<Aligned<Report>>, Content> time) {
     var headers = tr();
     for (String column : List.of("Time", "Requests", "p50", "p95", "Errors", "Slowest")) {
       headers.child(th(column).px(px(6)));

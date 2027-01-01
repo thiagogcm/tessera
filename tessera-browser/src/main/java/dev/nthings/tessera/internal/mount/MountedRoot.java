@@ -8,8 +8,6 @@ import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.WebImageCapture;
 import dev.nthings.tessera.internal.dom.Dom;
 import dev.nthings.tessera.internal.foundation.BasePath;
-import dev.nthings.tessera.internal.live.ViewException;
-import dev.nthings.tessera.internal.live.ViewSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,13 +49,13 @@ public final class MountedRoot {
   private final JSObject hostElement;
 
   /// Renders one candidate, given the stylesheet of the last commit; `null` once released.
-  private @Nullable Function<StyleSheet, ViewSnapshot<LiveBehavior>> render;
+  private @Nullable Function<StyleSheet, ViewSnapshot> render;
 
   private final Lifetime lifetime = new Lifetime(this);
 
   /// The committed render: its references resolve elements, its ids are the root's own, so only
   /// other ids are checked, and the next render reuses the rule text of its styles.
-  private ViewSnapshot<LiveBehavior> committed = nothing();
+  private ViewSnapshot committed = nothing();
 
   /// Tasks for after the next committed render.
   private List<Runnable> afterRender = new ArrayList<>();
@@ -69,6 +67,9 @@ public final class MountedRoot {
 
   /// Whether an invalidation awaits a render turn.
   private boolean dirty;
+
+  /// The active frame will flush before paint, including edits made by its last callback.
+  private boolean runningFrame;
 
   /// The scheduled flush, or `null`.
   private @Nullable JSObject pending;
@@ -83,8 +84,7 @@ public final class MountedRoot {
   /// Takes ownership of the host element `hostId`, which [#start()] fills with what `render` gives.
   /// Throws IllegalStateException when the page has no such element or when another root owns it,
   /// contains it or is inside it.
-  public MountedRoot(
-      String hostId, Theme theme, Function<StyleSheet, ViewSnapshot<LiveBehavior>> render) {
+  public MountedRoot(String hostId, Theme theme, Function<StyleSheet, ViewSnapshot> render) {
     var host = Dom.host(hostId);
     var conflict = Dom.mountConflict(host, StyleSheet.ROOT_ATTRIBUTE);
     if (conflict != null) {
@@ -122,22 +122,17 @@ public final class MountedRoot {
     return lifetime;
   }
 
-  /// Wraps `change` so that running it applies the change and invalidates this root. The root is
-  /// invalidated even when `change` throws, so whatever it changed before failing still renders.
-  ///
-  /// After [#close()] the wrapper does nothing. Asynchronous work wraps its completion when it
-  /// starts, so a late result cannot mutate a disposed root.
-  public Runnable update(Runnable change) {
-    return () -> {
-      if (closed()) {
-        return;
-      }
-      try {
-        change.run();
-      } finally {
-        invalidate();
-      }
-    };
+  /// Applies the change immediately and requests a render, even if the change throws. After
+  /// [#close()] the change is ignored.
+  public void update(Runnable change) {
+    if (closed()) {
+      return;
+    }
+    try {
+      change.run();
+    } finally {
+      invalidate();
+    }
   }
 
   public String hostId() {
@@ -232,11 +227,15 @@ public final class MountedRoot {
     frameRequest = null;
     var tasks = frameTasks;
     frameTasks = new ArrayList<>();
-    tasks.forEach(Runnable::run);
-    // A task's invalidation scheduled a flush; this one renders before the frame paints instead.
-    if (dirty && phase == Phase.OPEN) {
-      pending = Dom.cancel(pending);
-      flush();
+    runningFrame = true;
+    try {
+      tasks.forEach(Runnable::run);
+    } finally {
+      runningFrame = false;
+      if (dirty && phase == Phase.OPEN) {
+        pending = Dom.cancel(pending);
+        flush();
+      }
     }
   }
 
@@ -249,7 +248,7 @@ public final class MountedRoot {
       case OPEN -> {
         dirty = true;
         selfInvalidations = 0;
-        if (pending == null) {
+        if (!runningFrame && pending == null) {
           pending = Dom.defer(this::flush);
         }
       }
@@ -294,7 +293,7 @@ public final class MountedRoot {
     }
     phase = Phase.EXPANDING;
     try {
-      ViewSnapshot<LiveBehavior> snapshot;
+      ViewSnapshot snapshot;
       try {
         snapshot = candidate.apply(committed.styles());
       } catch (RuntimeException rejected) {
@@ -341,7 +340,7 @@ public final class MountedRoot {
     }
   }
 
-  private void commit(ViewSnapshot<LiveBehavior> snapshot) {
+  private void commit(ViewSnapshot snapshot) {
     var rules = snapshot.styleRules();
     styles.add(rules);
     renderer.commit(snapshot);
@@ -387,8 +386,8 @@ public final class MountedRoot {
   }
 
   /// The render of a root that has not committed or is closed.
-  private static ViewSnapshot<LiveBehavior> nothing() {
-    return new ViewSnapshot<>(List.of(), new StyleSheet(), Map.of(), Set.of());
+  private static ViewSnapshot nothing() {
+    return new ViewSnapshot(List.of(), new StyleSheet(), Map.of(), Set.of());
   }
 
   private String runawayMessage() {

@@ -1,17 +1,12 @@
 package dev.nthings.tessera.showcase;
 
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.document.components.DocLayout;
 import java.util.List;
 
 /// Showcase route: nav metadata, search-indexed demo sections, and body.
 record Page(
-    String path,
-    String navLabel,
-    String title,
-    String summary,
-    List<Demo> demos,
-    DocumentContent body) {
+    String path, String navLabel, String title, String summary, List<Demo> demos, Content body) {
 
   /// A page whose body lays the demos out beside a scroll-spy table of contents.
   static Page ofDemos(String path, String navLabel, String title, String summary, Demo... demos) {

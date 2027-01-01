@@ -29,6 +29,9 @@ public final class JourneyLanguage {
           "scrolled",
           "inViewport");
 
+  /// The pointers that `pointerDown` presses. Playwright can hold down a touch only in Chromium.
+  public static final List<String> POINTERS = List.of("mouse", "touch");
+
   /// The properties of an element that a checkpoint saves.
   public static final List<String> PROPERTIES =
       List.of(
@@ -146,6 +149,11 @@ public final class JourneyLanguage {
     FILL("fill", "selector", "value"),
     SELECT("select", "selector", "value"),
     DRAG("drag", "selector", "to"),
+    POINTER_DOWN("pointerDown", "selector", "pointer"),
+    POINTER_MOVE("pointerMove", "selector"),
+    POINTER_UP("pointerUp"),
+    POINTER_CANCEL("pointerCancel"),
+    VIEWPORT("viewport", "width", "height"),
     RELOAD("reload"),
     WAIT_VISIBLE("waitVisible", "selector"),
     WAIT_ACCESSIBLE("waitAccessible", "selector", "role", "name"),

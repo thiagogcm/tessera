@@ -4,16 +4,14 @@ import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveComponent;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.LiveTree;
 import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.browser.event.KeyboardEvent;
+import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Cursor;
@@ -103,9 +101,9 @@ public final class TimeCursor {
     position = OptionalLong.empty();
   }
 
-  /// Register one native button per time in display order, inside [Live#compose]. Make a new group
-  /// when the rows or their actions change. A retained table follows this cursor without rebuilding
-  /// its cells. Pause a rolling view before its focused row can disappear.
+  /// Register one native button per time in display order. Make a new group when the rows or their
+  /// actions change. A retained table follows this cursor without rebuilding its cells. Pause a
+  /// rolling view before its focused row can disappear.
   public Rows rows(BrowserRoot root) {
     return new Rows(root);
   }
@@ -134,11 +132,16 @@ public final class TimeCursor {
       order.add(ref);
       var host = button.toTagElement().id(ref);
       return new LiveComponent() {
-        private @Nullable LiveTree cached;
+        private @Nullable Element cached;
         private boolean tabStop;
 
         @Override
-        public LiveContent expand(LiveContext context) {
+        public Content still() {
+          return host.copy().onClick(activate);
+        }
+
+        @Override
+        public Content expand(LiveContext context) {
           long at = position.orElse(latest);
           boolean current = time == (times.contains(at) ? at : latest);
           if (cached == null || tabStop != current) {
@@ -147,12 +150,11 @@ public final class TimeCursor {
                 LiveElement.of(host.tabIndex(current ? 0 : -1))
                     .on(Events.FOCUS, _ -> navigate(root, time))
                     .on(Events.KEYDOWN, event -> move(event, index))
-                    .onClick(
-                        root.update(() -> {
-                          seek(time);
-                          activate.run();
-                        }))
-                    .intoLiveTree();
+                    .onClick(() -> {
+                      seek(time);
+                      activate.run();
+                    })
+                    .intoElement();
           }
           return cached;
         }
@@ -180,28 +182,21 @@ public final class TimeCursor {
     }
   }
 
-  /// Inside [Live#compose], share one ordered set of reports across all plots. A trace can omit
-  /// undefined values without removing that second from keyboard or pointer navigation.
-  public <T> Binding<T> link(
-      BrowserRoot root, Placer<LiveContent> at, TimeSeries<T> reports, Consumer<Sample<T>> select) {
-    return new Binding<>(root, at, reports, select);
+  /// Shares one ordered set of reports across all plots of a render. A trace can omit undefined
+  /// values without removing that second from keyboard or pointer navigation.
+  public <T> Binding<T> link(BrowserRoot root, TimeSeries<T> reports, Consumer<Sample<T>> select) {
+    return new Binding<>(root, reports, select);
   }
 
   /// Bindings for this render. Pass [#plot] directly to a chart layout accepting a fresh SVG.
   public final class Binding<T> {
     private final BrowserRoot root;
-    private final Placer<LiveContent> at;
     private final TimeSeries<T> reports;
     private final Consumer<Sample<T>> select;
     private @Nullable BiConsumer<TagElement, Sample<T>> tooltip;
 
-    private Binding(
-        BrowserRoot root,
-        Placer<LiveContent> at,
-        TimeSeries<T> reports,
-        Consumer<Sample<T>> select) {
+    private Binding(BrowserRoot root, TimeSeries<T> reports, Consumer<Sample<T>> select) {
       this.root = root;
-      this.at = at;
       this.reports = reports;
       this.select = select;
     }
@@ -213,7 +208,7 @@ public final class TimeCursor {
     }
 
     /// The chart owns the fresh SVG. Labels describe the committed navigation target.
-    public Function<TagElement, IntoElement> plot(
+    public Function<TagElement, Content> plot(
         ElementRef surface, SamplePlot<?> plot, Function<Sample<T>, String> label) {
       if (!reports.window().equals(plot.window())) {
         throw new IllegalArgumentException("Use the same window for navigation and drawing");
@@ -226,7 +221,7 @@ public final class TimeCursor {
         svg.cursor(Cursor.POINTER);
         var hint = tooltip;
         if (hint == null) {
-          return at.place(bind(surface, svg, plot, label));
+          return bind(surface, svg, plot, label);
         }
         var sample = current(reports).orElseThrow();
         var anchor = plot.timeAnchor(sample.time());
@@ -242,7 +237,7 @@ public final class TimeCursor {
             t.ariaLabel(label.apply(target));
           }
         });
-        return Elements.fragment(anchor, at.place(bind(surface, svg, plot, label)));
+        return Elements.fragment(anchor, bind(surface, svg, plot, label));
       };
     }
 
@@ -311,7 +306,7 @@ public final class TimeCursor {
                   case "Enter", " " -> commit(current);
                   case "Escape" -> {
                     // Let a describing tooltip handle the same Escape.
-                    root.update(TimeCursor.this::clear).run();
+                    root.update(TimeCursor.this::clear);
                     return;
                   }
                   default -> {
@@ -351,12 +346,10 @@ public final class TimeCursor {
     }
 
     private void commit(Sample<T> sample) {
-      root.update(
-              () -> {
-                seek(sample.time());
-                select.accept(sample);
-              })
-          .run();
+      root.update(() -> {
+        seek(sample.time());
+        select.accept(sample);
+      });
     }
   }
 

@@ -23,17 +23,13 @@ For a minimal two-page application, follow [Getting started](docs/getting-starte
 ## Compile a page
 
 ```java
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.p;
-
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.page.PageDocument;
+import module dev.nthings.tessera.compiler;
+import static dev.nthings.tessera.core.Elements.*;
 
 void main() {
   var document = PageDocument.of("Hello", Elements.main(h1("Hello"), p("Built with Tessera.")));
 
-  System.out.println(Compiler.forPage().compile(document).html());
+  IO.println(Compiler.forPage().compile(document).html());
 }
 ```
 

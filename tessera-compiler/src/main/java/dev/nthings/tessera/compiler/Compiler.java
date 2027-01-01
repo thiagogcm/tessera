@@ -16,7 +16,9 @@ import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
+import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
+import java.util.List;
 
 /// Immutable compiler configuration pairing a [Theme] with an [OutputMode]. Start from [#forPage()]
 /// (default theme, inline CSS and scripts) or [#forSite()] (default theme, external assets under
@@ -27,9 +29,10 @@ import dev.nthings.tessera.site.SiteDefinition;
 /// other theme, as [#withTheme(Theme)] does, throws [CompilationException] with the theme's
 /// `theme-contrast` diagnostics, before any page is compiled.
 ///
-/// [#compile(PageDocument)] and [#compile(SiteDefinition)] throw [CompilationException] on
-/// authoring errors, carrying every collected diagnostic. Exceptions thrown by expand callbacks
-/// propagate unchanged. [Inspector] explains what a compiler does with a page.
+/// [#compile(PageDocument, FontFace...)] and [#compile(SiteDefinition)] throw
+/// [CompilationException] on authoring errors, carrying every collected diagnostic. Exceptions
+/// thrown by expand callbacks propagate unchanged. [Inspector] explains what a compiler does with a
+/// page.
 public final class Compiler {
   private static final Compiler FOR_PAGE =
       new Compiler(CompilationSettings.of(OutputMode.inline()));
@@ -102,9 +105,10 @@ public final class Compiler {
 
   /// Compiles `document` with this compiler's theme and output mode, throwing
   /// [CompilationException] on authoring errors. Publish every returned asset at its path (inline
-  /// output has none) and apply the response headers to the page when serving it.
-  public CompiledPage compile(PageDocument document) {
-    return PageCompiler.compile(document, settings);
+  /// output has none) and apply the response headers to the page when serving it. Inline output
+  /// embeds the font files directly. External output publishes them and honors preloads.
+  public CompiledPage compile(PageDocument document, FontFace... fonts) {
+    return PageCompiler.compile(document, settings, List.of(fonts));
   }
 
   /// Compiles every route of `site` into one [CompiledSite] using this compiler's theme and output

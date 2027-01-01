@@ -2,7 +2,7 @@
 
 Build the experimental `tessera-browser` module from source with the opt-in `wasm` profile. It compiles portable Tessera components to WebAssembly through GraalVM Web Image and mounts them as live browser roots. When asked to render, a mounted root reads application state and reconciles the native DOM while preserving focus, selection, and uncontrolled form edits.
 
-A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
+A browser root renders the same [`Content`](components.md#place-any-content-in-any-parent) as a page, plus live handlers, form bindings, widget adapters, and effects. A render reports document-only content, such as raw HTML, deferred or late nodes, and document components, as `document-only-content`.
 
 Import live authoring types such as `BrowserEntry`, `BrowserRoot`, `LiveElement` and
 `BrowserServices` from `dev.nthings.tessera.browser`, which also contains the live widget adapters.
@@ -79,7 +79,7 @@ var page =
             PageDocument.of(
                 "Editor",
                 Documents.wasmMount(
-                    "editor", "editor", bundle, Elements.a("/edit/", "Open the static editor"))));
+                    "editor", "editor", bundle, a("/edit/", "Open the static editor"))));
 ```
 
 ```mermaid
@@ -105,7 +105,7 @@ sequenceDiagram
 Follow these deployment rules when publishing pages with mounts:
 
 - Publish every asset in `page.assets()` (or `site.assets()`) at its path with matching media types (`.wasm` as `application/wasm`).
-- Apply `page.headers()` (or `site.headers()`) to the HTML response. External output uses this Content Security Policy: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-Gf7GwWFMdNGCTu6tqOt5jY3AwXItYXg3NVhcuQZ77QY='; object-src 'none'`. The hash allows the [page transition rule](sites.md#allow-the-page-transition-rule) in the page's head.
+- Apply `page.headers()` (or `site.headers()`) to the HTML response. External output uses this Content Security Policy: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-Gf7GwWFMdNGCTu6tqOt5jY3AwXItYXg3NVhcuQZ77QY='; object-src 'none'`. The hash allows the [page transition rule](sites.md#allow-the-page-transition-rule) in the page's head. On a site, a policy you set in `withHeaders` [replaces it](sites.md#replace-the-policy-of-browser-bundle-pages).
 - To get the whole application in one HTML document, compile the page with `OutputMode.inline()`. The page holds each launcher and image once, as compressed text, `page.assets()` is empty, and the bootstrap checks the same SHA-384 integrity after decompressing. This mode needs a [more permissive policy](sites.md#hold-everything-in-one-document).
 - See [Sites](sites.md#publish-and-preview) for `SiteWriter` and `SitePreviewServer`, which apply compiled headers automatically.
 
@@ -125,10 +125,10 @@ Documents.wasmMount(
     "editor",
     bundle,
     WasmActivation.PRESS,
-    Elements.section(
+    section(
         Documents.wasmStart("Open the editor (6 MB)"),
-        Elements.div()
-            .blockSize(CssLength.px(4))
+        div()
+            .blockSize(px(4))
             .inlineSize(WasmBundle.PROGRESS)
             .bg(Tokens.ACCENT_PRIMARY)));
 ```
@@ -141,7 +141,7 @@ Documents.wasmMount(
 
 ## Mount a view
 
-In your Web Image entry's `main`, pass a map of view names to mount factories into `BrowserEntry.start(args, views)`. Each view is a `LiveComponent` receiving `LiveContext`:
+In your Web Image entry's `main`, pass a map of view names to mount factories into `BrowserEntry.start(args, views)`. Each view builds its content again on every render:
 
 ```java
 public final class Editor {
@@ -150,33 +150,42 @@ public final class Editor {
 
   public static void main(String[] args) {
     var editor = new Editor();
-    BrowserEntry.start(args, Map.of("editor", host -> BrowserRoot.mount(host, editor::view)));
+    BrowserEntry.start(
+        args, Map.of("editor", host -> BrowserRoot.mount(host, _ -> editor.view())));
   }
 
-  private LiveContent view(LiveContext context) {
-    var root = context.root();
-    var input = Forms.input("name", InputType.TEXT);
-    return LiveElement.of(Elements.main().child(Elements.label().labelFor(input.ref()).text("Name")))
-        .child(
-            LiveElement.of(input)
-                .bindValue(name)
-                .onValueChange(value -> name = value))
-        .child(LiveElement.of(Button.of("Save")).onClick(root.update(() -> saved = true)))
-        .child(Elements.p(saved ? "Saved " + name : "Not saved"));
+  Content view() {
+    return Elements.main(
+        Field.of("Name", Forms.input("name", InputType.TEXT).bindValue(name, text -> name = text)),
+        Button.of("Save").onClick(() -> saved = true),
+        p(saved ? "Saved " + name : "Not saved"));
   }
 }
 ```
 
+Elements take the common handlers themselves. The root renders again after each one runs:
+
+| Method | On | The handler receives |
+| --- | --- | --- |
+| `onClick(Runnable)` | Any element and `Button` | Nothing |
+| `bindValue(String, Consumer<String>)` | Text inputs, `<textarea>`, single `<select>` | The committed text, after an input method finishes composing |
+| `bindChecked(boolean, Consumer<Boolean>)` | Checkbox and radio inputs | The new state |
+
+Wrap the element in [`LiveElement`](#handle-events) for any other event. The function you pass to `BrowserRoot.mount` receives a `LiveContext`. Use its `root()` to call browser services or to request a render.
+
+The same view can [supply the fallback](#show-the-view-before-it-starts) of its mount.
+
 ## Schedule updates
 
-Changing a Java field alone leaves the current view in place. `root.update(change)` returns a
-`Runnable`. Pass it to `onClick` as above, or call `.run()` to apply the change now. It requests
-a render even if the change throws. After the root closes the action does nothing.
+Changing a Java field alone leaves the current view in place. `root.update(change)` applies
+the change immediately and requests a render, even if the change throws. For a deferred action,
+use `() -> root.update(change)`. After the root closes the change is ignored.
 
 | Where the change happens | When the root renders |
 | --- | --- |
-| Plain `onClick` or `on` handler | Only on request. Wrap the change with `root.update` or call `root.invalidate()` after it. |
-| User edit of a control with `bindValue`, `bindChecked` or `bindSelectedValues` | Automatically. Accept the edit in the bound state or the render restores the old value. |
+| `onClick` | After the action. |
+| Handler added with `LiveElement.on` | Only on request. Call `root.invalidate()` after the change. |
+| User edit of a control with `bindValue`, `bindChecked` or `bindSelectedValues` | After the edit. Accept the edit in the bound state or the render restores the old value. |
 | `services.timeout` or `interval` | After the callback. |
 | `services.frame` | After the batch of frame callbacks, before that frame paints. |
 | `services.element(ref).pollVisible` | Only when the poll returns `true`. |
@@ -221,10 +230,8 @@ slot and clear its override on cancellation too. If a render can replace the tar
 
 ## Mount details
 
-- `LiveElement.of(host)` captures the host's current attributes, styles, refs and child list. Existing child objects stay shared. Bind refs before wrapping, as with `input.ref()` above. To reflect changing state on the host, create the wrapper inside the render function.
-- To put live content inside a portable component, see [Place live content in portable components](#place-live-content-in-portable-components).
+- `LiveElement.of(host)` captures the host's current attributes, styles, refs, handlers and child list. Existing child objects stay shared. Bind refs before wrapping. To reflect changing state on the host, create the wrapper inside the render function.
 - Pass a theme as the third argument, `BrowserRoot.mount(host, view, theme)`, to replace `Theme.defaults()`. The mount applies the static compiler's [theme contrast check](diagnostics.md#theme-contrast) and throws `IllegalArgumentException` for a failing theme; inside a `BrowserEntry` mount, the failure is reported as a failed mount and the host keeps its fallback content.
-- Portable content is accepted directly as a child of live builders; use `LiveContent.of(...)` where a `LiveContent` return value is required.
 - Multiple entries can share a page. Each launcher executes once per attempt for all its participating hosts.
 - The first committed render replaces the host's static fallback. A rejected first render preserves the fallback, releases ownership and throws from `mount`. `BrowserEntry` reports it and continues mounting siblings. A rejected update leaves the last committed tree interactive. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again. A call made while the root renders, as from an effect or a cleanup, takes effect when that render turn ends.
 - The replacement keeps the reader's place when fallback and live content render the same IDs. The fallback is compiled in the root's ID scope, so generated and `ElementRef.scoped` IDs carry the host prefix in both: a live control keeps what the user typed, checked, or selected in the fallback control with the same ID, focus on a fallback element moves to the live element with the same ID, and a window scrolled into the host keeps the first visible fallback element with an ID at the same height. A control property bound with `bindValue`, `bindChecked`, or `bindSelectedValues` shows application state instead of what the user entered in the fallback. See [First-commit fallback handoff](browser-internals.md#first-commit-fallback-handoff).
@@ -232,14 +239,14 @@ slot and clear its override on cancellation too. If a render can replace the tar
 
 ## Handle events
 
-Attach typed listeners to a `LiveElement` with `on(EventType<E>, Consumer<E>, EventOption...)` or `onClick(Runnable)`:
+Wrap an element in `LiveElement` to handle any browser event with `on(EventType<E>, Consumer<E>, EventOption...)`:
 
 ```java
-LiveElement.of(Elements.div())
+LiveElement.of(div())
     .on(Events.CLICK, event -> audit(), EventOption.CAPTURE)
     .on(Events.WHEEL, event -> recordScroll(event.deltaY(), event.deltaMode()), EventOption.PASSIVE)
     .child(
-        LiveElement.of(Elements.a("/help", "Help"))
+        LiveElement.of(a("/help", "Help"))
             .on(
                 Events.CLICK,
                 event -> {
@@ -248,6 +255,7 @@ LiveElement.of(Elements.div())
                 }));
 ```
 
+- An element keeps the handlers it had before wrapping. Where both handle one event, the element's handler runs first and the options given to `on` apply to both.
 - Handlers execute synchronously within native browser dispatch and user activation, so `preventDefault()`, `stopPropagation()`, and gesture-gated operations such as `showModal()` work immediately.
 - Each `Events` key determines which event type the handler receives. `BrowserEvent` has mouse,
   pointer, wheel, keyboard, control and motion subtypes. Other events, including those of
@@ -274,26 +282,28 @@ observed node. Recompute placement on scroll and zoom too.
 
 ## Bind form values
 
-Declare native reset defaults on portable controls with [`initialValue`, `initialChecked`, or `initialSelectedValues`](components.md#set-form-defaults). Attach live bindings on `LiveElement` when application state should control the current property across renders:
+Give each live property one owner. When `input.bindValue(text, this::edit)` already owns the value, `LiveElement.of(input).onValueChange(this::observe)` can observe the same edit. The element receives the committed change first. A second `bindValue` on the adapter rejects the render, as does a multiple-selection observer on a text field.
+
+Declare native reset defaults on portable controls with [`initialValue`, `initialChecked`, or `initialSelectedValues`](components.md#set-form-defaults). Bind a control when application state should decide its current property across renders. Elements bind a value or a checked state with its handler. Use `LiveElement` for a multiple select, or to bind the state and handle edits separately:
 
 ```java
 var enabled =
-    LiveElement.of(Elements.input(InputType.CHECKBOX).initialChecked(true))
-        .bindChecked(state.enabled)
-        .onCheckedChange(checked -> state.enabled = checked);
+    input(InputType.CHECKBOX)
+        .initialChecked(true)
+        .bindChecked(state.enabled, checked -> state.enabled = checked);
 
 var picks =
     LiveElement.of(
-            Elements.select()
+            select()
                 .boolAttr("multiple")
                 .initialSelectedValues("en")
                 .children(
-                    Elements.option("en", "English"), Elements.option("pt", "Portuguese")))
+                    option("en", "English"), option("pt", "Portuguese")))
         .bindSelectedValues(state.picks)
         .onSelectedValuesChange(values -> state.picks = values);
 ```
 
-| Live binding | Supported hosts | Typed change callback |
+| `LiveElement` binding | Supported hosts | Typed change callback |
 | --- | --- | --- |
 | `bindValue(String)` | Editable `<input>`, `<textarea>`, single `<select>` | `onValueChange` (on `input`) |
 | `bindChecked(boolean)` | Checkbox or radio `<input>` | `onCheckedChange` (on `change`) |
@@ -311,61 +321,73 @@ stateDiagram-v2
     AppOwned --> BrowserOwned: Render removes live binding (keeps current DOM state)
 ```
 
-- **IME composition**: Controlled text writes pause while an input method composes text. When composition ends, the control dispatches one more `input` event, so its `input` handlers and `onValueChange` receive the committed text with `composing()` set to `false`.
+- **IME composition**: Controlled text writes pause while an input method composes text. When composition ends, the control dispatches one more `input` event, so its `input` handlers and `onValueChange` receive the committed text with `composing()` set to `false`. The handler of `bindValue(value, handler)` receives only committed text.
 - **Native form reset**: Reset restores the portable insertion defaults, and the next render reapplies any live bindings. Update application state in the form's `reset` handler when reset should clear bound state too.
 
-## Place live content in portable components
+## Place live content in components
 
-`Card`, `Modal`, `ContentTabs`, and other portable components accept only portable children. `Live.compose` builds a portable layout and passes it a placer, whose `place(...)` turns live content into a portable child:
+Pass elements with handlers, adapters and effects to `Card`, `Modal`, `ContentTabs` and other components as you pass any content:
 
 ```java
-private LiveContent order(BrowserRoot root) {
-  return Live.compose(
-      at ->
-          Card.of("Order")
-              .body(Elements.p("Status: " + status))
-              .actions(
-                  at.place(
-                      LiveElement.of(Button.of("Cancel")).onClick(root.update(this::cancel)))));
+private Content order() {
+  return Card.of("Order")
+      .body(p("Status: " + status))
+      .actions(Button.of("Cancel").onClick(this::cancel));
 }
 ```
 
-- The placed content expands where it appears: it takes the ID scope of that place, and keyed content keeps its node, focus, and text when it moves among siblings. Set `scopeId(...)` on each component around keyed content.
-- Adapters can be placed too, so `at.place(LiveTabs.of(...))` puts live tabs in a card. The panels of those tabs can hold places of the same composition.
-- The result is `LiveContent`, so it cannot enter a static page. [`Documents.compose`](documents.md#place-document-content-in-portable-components) does the same for document content.
-- Call `place` while the callback builds the layout, and return the place in that layout. A place used anywhere else reports `foreign-placement`.
+The content takes the ID scope of the place where it appears. Keyed content keeps its node, focus, and text when it moves among siblings. Set `scopeId(...)` on each component around keyed content. A page reports live content as [`live-outside-root`](rules.md#live-outside-root).
 
-## Share a layout across activation
+## Show the view before it starts
 
-Implement `SharedView` in the application. Its `render` method returns ordinary content for a card, form or page. Publish a fresh instance's `fallback()` in the document. Mount another instance's `live()` with `BrowserRoot.mount`. The compiler only sees portable markup. A static page needs no Web Image.
+Give one view to both sides. Pass `view.render()` as the fallback of `Documents.wasmMount`, and mount another instance of the view in the browser. The page then shows the view in its initial state:
 
 ```java
-final class Filter implements SharedView {
+final class Filter {
   private String query = "";
 
-  @Override
-  public IntoElement render(Controls controls) {
-    return Elements.section(
-        controls.input(Elements.input(InputType.SEARCH).ariaLabel("Filter"), query, text -> query = text),
-        controls.button(Elements.button("Clear"), () -> query = ""));
+  Content render() {
+    return section(
+        input(InputType.SEARCH)
+            .ariaLabel("Filter")
+            .bindValue(query, text -> query = text),
+        Button.of("Clear").onClick(() -> query = ""));
   }
 }
+
+// In the page:
+Documents.wasmMount("filter", "filter", bundle, new Filter().render());
+// In the browser entry:
+var filter = new Filter();
+BrowserRoot.mount(host, _ -> filter.render());
 ```
 
-A button starts disabled. An input publishes its initial value and follows the application state after activation. Leave fields unbound when browser edits should survive the handoff. Use native links and disclosures directly.
+| In the view | On the page, before the root starts |
+| --- | --- |
+| Button with a click handler | Disabled |
+| Bound control | Shows the bound value |
+| Unbound field, link or native disclosure | Works as usual. An unbound field [keeps what the reader typed](#mount-details) |
+| `LiveTabs`, `LiveTable` and the other [adapters](#adapt-portable-widgets) | The widget they adapt |
+| `Live.when(still, live)` | The content of `still` |
+| `Live.effect`, and `Live.when(live)` | Nothing |
+| Your own `LiveComponent` or `LiveScope` | The result of its `still()` method, which is empty by default |
 
-Use `controls.handoff` for a start button that becomes a field or another button. Both elements receive one reference. The browser keeps provisional IME text while the user composes it. The handler receives the committed value. Use `controls.bind` with `Events.INPUT` for native events including intermediate edits.
+On a page that never starts a root, wrap the view in `Documents.still(view.render())`. Without the wrapper, the compiler reports [`live-outside-root`](rules.md#live-outside-root), because the handlers would never run.
+
+### Replace a start button
+
+Use `Live.when` where the two sides differ. Only one side is built. Give both elements the same scoped ID so that focus follows the reader from the start button to the control that replaces it:
 
 ```java
-var search = controls.handoff(ElementRef.scoped("query"), () -> Documents.wasmStart("Search"))
-    .input(Elements.input(InputType.SEARCH).ariaLabel("Search"), query, this::filter);
+Live.when(
+    () -> Documents.wasmStart("Search").id(QUERY),
+    _ -> input(InputType.SEARCH)
+        .id(QUERY)
+        .ariaLabel("Search")
+        .bindValue(query, text -> query = text))
 ```
 
-Use `controls.status(() -> Elements.p(message))` where a launcher becomes a status. Supply the launcher with `view.fallback(Documents.wasmStart("Start"))`. Only the active view evaluates the supplier. A plain `fallback()` leaves this position empty.
-
-Mount `view.live("search", setup)` to run an effect after the first commit. An `Effect.resource` gives event handlers synchronous access to a value owned by that effect. Keep one handle on each view instance. For example, place `private final Effect.Resource<BrowserServices.Latest> requests = Effect.resource(BrowserServices::latest);` on the view, mount `view.live("search", requests)` and call `requests.get().replace(...)` from a retry handler. Access before startup or after disposal throws. Register cleanup with the factory’s services. A rejected first render never starts the factory. Use `Live.effect` directly for conditional work or changing keys.
-
-Use `controls.bind` for specialized live components. Only one callback runs. In the [search and table example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/TableDemo.java), a `Documents.wasmStart` button and its live search field share a scoped ID. This allows focus to follow the visitor's choice. The table shares its columns and order, with `LiveTable` handling sorting after activation. A binding can return any live content, including event handlers that use the supplied root.
+The [search and table example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/TableDemo.java) uses this pattern beside a table that sorts after activation.
 
 ## Adapt portable widgets
 
@@ -376,37 +398,37 @@ Browser roots do not load static component ES modules. Place `CopyButton`, `Colo
 | `LiveTabs.of(tabs)` | Browser owns selection by default; if the selected tab disappears, selection moves to the next enabled tab, then previous, or none. Use `bindSelection(Optional<String>)` and `onSelectionRequest` for application ownership. Give `ContentTabs` an explicit `scopeId`. |
 | `LiveField.of(field, bindControl)` | Passes the field's control to `bindControl`. Set `Field.validation(invalid, message)` on each render to toggle the error without resetting the control. |
 | `LiveDialog.of(modalOrDrawer)` | Browser owns open state by default; use `bindOpen`, `onOpenRequest`, and `onDismiss` for application ownership. Select `mode(Mode.NON_MODAL)` for non-modal opening; a changed mode applies from the next opening. Closing returns focus to the opener, or to the menu button when a menu item opened the dialog. Use `focusFallback(ref)` when the opener may vanish or cannot take focus; focus the user moved elsewhere stays there. |
-| `LiveSearchPalette.of(palette)` | Place `triggerButton()` and the adapter in the root. Preserves query and result focus across list updates, handles arrow keys, and dismisses on Escape or link activation. A browser root does not handle the palette's keyboard shortcuts, so call `shortcuts()` without arguments to keep the trigger from advertising them. |
+| `LiveSearchPalette.of(palette)` | Place `triggerButton()` and the adapter in the root. Preserves query and result focus across list updates, handles arrow keys, and dismisses on Escape or link activation. The live trigger omits the shortcuts handled only by the static page script. |
 | `LiveTable.of(table, onOrder)` | Application owns the `TableOrder`. Adds buttons to the sortable headers of a table built with `TableColumns`. A click, Enter or Space passes the next order to `onOrder` and requests a render. See [Add live sorting](tables.md#add-live-sorting). |
 
 ```java
 var dialog =
     LiveDialog.of(
             Modal.of("Discard changes?")
-                .body(Elements.p().text("Unsaved changes will be lost.")))
+                .body(p().text("Unsaved changes will be lost.")))
         .bindOpen(state.confirming)
         .onOpenRequest(() -> state.confirming = true)
         .onDismiss(() -> state.confirming = false);
 
-return LiveElement.of(Elements.div()).child(dialog.triggerButton("Discard")).child(dialog);
+return div(dialog.triggerButton("Discard"), dialog);
 ```
 
 - A color scheme picker in a root restores the saved choice when the root mounts. To restore it before the first paint, keep a picker in the static part of the page or in the [fallback](#publish-a-browser-bundle).
 - For `LiveTabs`, automatic activation applies by default; `ContentTabs.Activation.MANUAL` moves focus with arrows, Home, and End, and requests selection on Enter or Space. A bound selection must name an enabled tab (or `Optional.empty()` when none are enabled); update the binding in the same render that removes a selected tab or the candidate is rejected with `tab-selection`.
+- Find in page and links select a closed tab only when the browser owns the selection. The browser opens the panel without asking, so the closed panels of bound tabs stay out of its reach.
 - For bound `LiveDialog`, update bound state to `false` in `onDismiss` to accept dismissal, or leave it `true` to keep the dialog open. The adapter invalidates the root after each callback.
 
 ## Preserve identity across updates
 
-Call `key(String)` on elements, components, scopes, or `Live.fragment(...)` children whose sibling positions change:
+Call `key(String)` on elements, components, scopes, or `Elements.fragment(...)` children whose sibling positions change:
 
 ```java
-var entries = LiveElement.of(Elements.div());
+var entries = div();
 for (var item : items) {
   entries.child(
-      Live.fragment(
-              LiveContent.of(Field.of(item.label(), Forms.input(item.id(), InputType.TEXT))),
-              LiveElement.of(Button.of("Choose " + item.label()))
-                  .onClick(() -> choose(item)))
+      fragment(
+              Field.of(item.label(), Forms.input(item.id(), InputType.TEXT)),
+              Button.of("Choose " + item.label()).onClick(() -> choose(item)))
           .key(item.id()));
 }
 ```
@@ -434,6 +456,23 @@ var ticker =
 - Effect keys share the sibling key namespace with keyed children, so collisions report `duplicate-key`.
 - Removing the effect, changing its key, or closing the root runs its `onDispose` cleanups (newest first) and cancels the timers and requests started through its `BrowserServices`; on a key change, the old effect is disposed before the new one starts.
 - Use `root.services()` for work and cleanups that last until the root closes. It offers the same services as an effect's `BrowserServices`.
+
+### Share a service with event handlers
+
+An `Effect.resource` holds a value that belongs to an effect and gives event handlers access to it. Keep one on each view and place it with `Live.effect`:
+
+```java
+private final Effect.Resource<BrowserServices.Latest> requests =
+    Effect.resource(BrowserServices::latest);
+
+Content view() {
+  return fragment(
+      Button.of("Retry").onClick(() -> load(requests.get())),
+      Live.effect("requests", requests));
+}
+```
+
+Calling `get()` before the effect starts or after it is disposed throws. Register cleanup with the services that the factory receives.
 
 ### Replace work while the view stays open
 
@@ -507,8 +546,8 @@ final class ReviewCard {
 
   LiveElement view(BrowserRoot root) {
     var slide = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE);
-    var offset = Translation.x(CssLength.rem(review ? 2 : 0));
-    return LiveElement.of(Elements.div().id(card).translate(offset).transition(slide))
+    var offset = Translation.x(rem(review ? 2 : 0));
+    return LiveElement.of(div().id(card).translate(offset).transition(slide))
         .on(Events.TRANSITIONEND, event -> {
           if (event.matches(Animatable.TRANSLATE)) checkMove(root);
         })
@@ -554,28 +593,25 @@ final class Discard {
   String saved = "";
   String error = "";
 
-  LiveContent view(LiveContext context) {
+  Content view(LiveContext context) {
     var services = context.root().services();
-    return LiveElement.of(
-            Elements.main(
-                Elements.input(InputType.TEXT).id(draft).ariaLabel("Draft"),
-                Modal.of("Discard changes?").bindDialog(confirm)))
-        .children(
-            LiveElement.of(Button.of("Discard")).onClick(() -> services.element(confirm).showModal()),
-            LiveElement.of(Button.of("Select draft")).onClick(() -> services.element(draft).selectAll()),
-            LiveElement.of(Button.of("Autosave"))
-                .onClick(
-                    () ->
-                        services.fetchText(
-                            "/save",
-                            result -> {
-                              switch (result) {
-                                case FetchResult.Ok(var body) -> saved = body;
-                                case FetchResult.HttpError(var status, _) ->
-                                    error = "HTTP " + status;
-                                case FetchResult.NetworkError(var message) -> error = message;
-                              }
-                            })));
+    return main(
+        input(InputType.TEXT).id(draft).ariaLabel("Draft"),
+        Modal.of("Discard changes?").bindDialog(confirm),
+        Button.of("Discard").onClick(() -> services.element(confirm).showModal()),
+        Button.of("Select draft").onClick(() -> services.element(draft).selectAll()),
+        Button.of("Autosave")
+            .onClick(
+                () ->
+                    services.fetchText(
+                        "/save",
+                        result -> {
+                          switch (result) {
+                            case FetchResult.Ok(var body) -> saved = body;
+                            case FetchResult.HttpError(var status, _) -> error = "HTTP " + status;
+                            case FetchResult.NetworkError(var message) -> error = message;
+                          }
+                        })));
   }
 }
 ```
@@ -624,7 +660,7 @@ survives a reload. The panel keeps edits in memory if access fails.
 - Check `failure.reason()` for `DENIED`, `QUOTA` or `UNEXPECTED`. Keep defaults, serialization and
   migration in the application. Closing a root leaves its stored values intact.
 
-Operations run synchronously. Wrap a click that updates a status message with `root.update`.
+Operations run synchronously.
 Try `tessera examples show remember` for a complete [signature editor](../examples/live/example/Remember.java).
 
 ## Wait in a thread
@@ -703,9 +739,9 @@ Try `/workers/` in the showcase. Choose **Keep refining**, then edit the measure
 Ordinary CSS declarations generate one content-addressed rule per distinct value. For values that change frequently across renders, wrap them in `live(...)`:
 
 ```java
-Elements.div()
-    .blockSize(CssLength.px(4))
-    .live(style -> style.inlineSize(CssLength.px(progress)));
+div()
+    .blockSize(px(4))
+    .live(style -> style.inlineSize(px(progress)));
 ```
 
 In a browser root, `live(...)` keeps one stable CSS rule and updates an element-local custom property through CSSOM, staying compatible with `style-src 'self'`. Static pages compile `live(...)` like ordinary declarations.

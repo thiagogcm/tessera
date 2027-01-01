@@ -1,7 +1,7 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.foundation.FluentBuilder;
@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -29,8 +30,7 @@ import org.jspecify.annotations.Nullable;
 public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>> {
   private final String label;
   private final Function<R, @Nullable V> extract;
-  private Function<? super V, ? extends IntoElement> render =
-      value -> Elements.text(value.toString());
+  private Function<? super V, ? extends Content> render = value -> Elements.text(value.toString());
   private @Nullable BiConsumer<V, Declarations> style;
   private TableGrid.Align align = TableGrid.Align.START;
   private @Nullable CssLength width;
@@ -83,7 +83,7 @@ public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>>
   }
 
   /// Displays portable content such as a link, badge or inline chart.
-  public TableColumn<R, V> render(Function<? super V, ? extends IntoElement> render) {
+  public TableColumn<R, V> render(Function<? super V, ? extends Content> render) {
     this.render = Objects.requireNonNull(render);
     return this;
   }
@@ -131,9 +131,11 @@ public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>>
 
   private record Ranked<R, V>(R row, @Nullable V value) {}
 
-  /// A copy of `rows` in the order of this column. It extracts each value once, whatever the number
-  /// of comparisons.
-  List<R> sorted(Iterable<? extends R> rows, boolean descending) {
+  /// Rank and display each row using the same reading. Render only after sorting.
+  List<TableGrid.Row> sorted(
+      Iterable<? extends R> rows,
+      boolean descending,
+      BiFunction<R, TableGrid.Cell, TableGrid.Row> renderRow) {
     var ranked = new ArrayList<Ranked<R, V>>();
     for (var row : rows) {
       ranked.add(new Ranked<>(row, extract.apply(row)));
@@ -141,7 +143,7 @@ public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>>
     var compare = requiredSort().compare();
     var order = Comparator.<@Nullable V>nullsLast(descending ? compare.reversed() : compare);
     ranked.sort((left, right) -> order.compare(left.value(), right.value()));
-    return ranked.stream().map(Ranked::row).toList();
+    return ranked.stream().map(r -> renderRow.apply(r.row(), cellFor(r.value()))).toList();
   }
 
   TableGrid.Cell heading() {
@@ -149,7 +151,10 @@ public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>>
   }
 
   TableGrid.Cell cell(R row) {
-    var value = extract.apply(row);
+    return cellFor(extract.apply(row));
+  }
+
+  private TableGrid.Cell cellFor(@Nullable V value) {
     var content = value == null ? Elements.empty() : render.apply(value);
     var cell =
         (rowHeader ? TableGrid.rowHeader(content) : TableGrid.data(content)).withAlign(align);

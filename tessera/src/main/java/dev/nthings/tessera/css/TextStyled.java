@@ -225,6 +225,12 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.VERTICAL_ALIGN, alignment);
   }
 
+  /// `overflow-wrap: break-word`: a word too long for its line breaks, but still counts in full
+  /// when the box takes its size from its content, as a table column does.
+  default SELF overflowWrapBreakWord() {
+    return put(this, CssProperty.OVERFLOW_WRAP, "break-word");
+  }
+
   /// `overflow-wrap: anywhere`: a word too long for its line breaks, and the box may shrink to it.
   default SELF overflowWrapAnywhere() {
     return put(this, CssProperty.OVERFLOW_WRAP, "anywhere");

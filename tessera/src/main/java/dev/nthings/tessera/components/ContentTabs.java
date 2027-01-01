@@ -3,16 +3,17 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Anchor;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.State;
@@ -29,12 +30,14 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// In-page tabs that switch between panels of content, following the ARIA tabs pattern. Create one
-/// with [#of(String)] and add tabs with [#tab(String, String, IntoElement)]; the first enabled tab
-/// starts selected unless you call [#initialSelected(String)]. All panels are in the page. Arrow,
-/// Home and End keys move between tabs, which HTML does not do on its own, so a static document
-/// loads the `tessera-tabs` page script. Until that script loads, and in a browser root, which does
-/// not load it, the tab bar is hidden and every panel is visible. Tabs without any tab report
-/// `empty-content-tabs`. Two tabs whose keys give the same id suffix report `duplicate-tab`.
+/// with [#of(String)] and add tabs with [#tab(String, String, Content)]; the first enabled tab
+/// starts selected unless you call [#initialSelected(String)]. All panels are in the page. The
+/// panel of an enabled tab stays searchable while it is closed: when find in page or a link reaches
+/// its content, its tab is selected. Arrow, Home and End keys move between tabs, which HTML does
+/// not do on its own, so a static document loads the `tessera-tabs` page script. Until that script
+/// loads, and in a browser root, which does not load it, the tab bar is hidden and every panel is
+/// visible. Tabs without any tab report `empty-content-tabs`. Two tabs whose keys give the same id
+/// suffix report `duplicate-tab`.
 ///
 /// Each tab's key becomes the id suffix, `<id>--tab-<key>` and `<id>--panel-<key>`, so inserting a
 /// tab does not rename the others. Characters outside `[A-Za-z0-9_-]` become `-` and runs of `-`
@@ -112,23 +115,23 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
 
   /// Adds a tab with the stable id suffix `key`, showing `label`, whose panel holds `content`.
   /// Throws IllegalArgumentException if `key` is blank.
-  public ContentTabs tab(String key, String label, IntoElement content) {
+  public ContentTabs tab(String key, String label, Content content) {
     return add(key, label, null, content, false);
   }
 
   /// Places a decorative icon before the visible label. Supply non-interactive phrasing content,
   /// such as an [Icon] SVG or an [Image]. The label alone names the tab and its panel.
-  public ContentTabs tab(String key, String label, IntoElement icon, IntoElement content) {
+  public ContentTabs tab(String key, String label, Content icon, Content content) {
     return add(key, label, icon.intoElement(), content, false);
   }
 
   /// Adds a disabled tab, which cannot be selected or receive roving keyboard focus.
-  public ContentTabs disabledTab(String key, String label, IntoElement content) {
+  public ContentTabs disabledTab(String key, String label, Content content) {
     return add(key, label, null, content, true);
   }
 
   /// Adds a disabled tab with a decorative icon before its label.
-  public ContentTabs disabledTab(String key, String label, IntoElement icon, IntoElement content) {
+  public ContentTabs disabledTab(String key, String label, Content icon, Content content) {
     return add(key, label, icon.intoElement(), content, true);
   }
 
@@ -145,7 +148,7 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
   }
 
   private ContentTabs add(
-      String key, String label, @Nullable Element icon, IntoElement content, boolean disabled) {
+      String key, String label, @Nullable Element icon, Content content, boolean disabled) {
     if (key.isBlank()) {
       throw new IllegalArgumentException("A tab key must not be blank");
     }
@@ -205,11 +208,16 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
 
   @Override
   void configureBehavior(ComponentStyle<ContentTabs> scope) {
-    // A panel layout such as display:grid must not expose an inactive panel after upgrade.
+    // A panel layout such as display:grid must not expose an inactive panel after upgrade. The
+    // browser finds text only in a panel that has a box, so a findable one leaves the layout.
     scope
         .select(":scope:not(:defined) > .tab-bar", s -> s.hidden())
-        .select(":scope:not(:defined) > [role=\"tabpanel\"][hidden]", s -> s.block())
-        .select(":scope:defined > [role=\"tabpanel\"][hidden]", s -> s.hidden());
+        .select(
+            ":scope:not(:defined) > [role=\"tabpanel\"][hidden]", s -> s.block().contentVisible())
+        .select(":scope:defined > [role=\"tabpanel\"][hidden]", s -> s.hidden())
+        .select(
+            ":scope:defined > [role=\"tabpanel\"][hidden=\"until-found\"]",
+            s -> s.block().visuallyHidden().minBlockSize(CssLength.zero()));
   }
 
   @Override
@@ -223,7 +231,7 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
     if (selected != null && !enabledKeys().contains(selected)) {
       reportSelection(context);
     }
-    var root = render(context, selected, false).host();
+    var root = render(context, selected, false, true).host();
     // Static pages upgrade the host to `<tessera-tabs>`; raw browser placement keeps the readable
     // `:not(:defined)` fallback. A live adapter owns the behavior of its own tabs.
     AuthoringAccess.get().tag(root).behavior = BundledBehavior.TABS;
@@ -238,7 +246,7 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
     if (controlled && (selection != null ? !enabled.contains(selection) : !enabled.isEmpty())) {
       reportSelection(context);
     }
-    return render(context, controlled ? selection : selected, true);
+    return render(context, controlled ? selection : selected, true, !controlled);
   }
 
   private boolean manual() {
@@ -259,7 +267,10 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
   /// Lays out the tabs with `initial` selected, or the first enabled tab when it does not name one.
   /// Keyed content is id-scoped by its key, so only a live root, which needs tabs and panels to
   /// keep their DOM across edits, asks for `keyed` ones: documents keep the `<id>--tab-<key>` ids.
-  private TabsParts render(ViewContext context, @Nullable String initial, boolean keyed) {
+  /// The browser opens a `findable` panel by itself, so an application that owns the selection has
+  /// none.
+  private TabsParts render(
+      ViewContext context, @Nullable String initial, boolean keyed, boolean findable) {
     var enabled = enabledKeys();
     var selection =
         enabled.contains(initial) ? initial : enabled.isEmpty() ? null : enabled.getFirst();
@@ -302,13 +313,14 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
         tab.ariaLabel(panel.label())
             .child(labelSlot.render(new TabLabel(panel.key(), panel.label(), panel.disabled())));
       }
+      var closed = findable && !panel.disabled() ? "until-found" : "";
       var contents =
           div()
               .id(panelRef)
               .role(Role.TABPANEL)
               .ariaLabelledBy(tabRef)
-              .tabIndex(0)
-              .onlyIf(!isSelected, el -> el.boolAttr("hidden"))
+              .tabIndex(isSelected ? 0 : -1)
+              .onlyIf(!isSelected, el -> el.attr("hidden", closed))
               .child(panel.content());
       tabBar.child(keyed ? tab.key(panel.key()) : tab);
       root.child(keyed ? contents.key(panel.key()) : contents);

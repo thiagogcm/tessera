@@ -60,8 +60,9 @@ final class BrowserJourney {
   Reply execute() {
     var options =
         new Browser.NewPageOptions()
-            .setViewportSize(plan.width(), plan.height())
+            .setViewportSize(plan.viewport().width(), plan.viewport().height())
             .setDeviceScaleFactor(plan.density())
+            .setHasTouch(plan.touches())
             .setServiceWorkers(ServiceWorkerPolicy.BLOCK);
     try (var local = LocalBrowser.open(request.engine(), content.site());
         var page = local.browser().newPage(options)) {
@@ -87,11 +88,14 @@ final class BrowserJourney {
     page.setDefaultTimeout(plan.timeoutMs());
     network.observe(page, local);
     emulate(page, plan.preferences());
+    var pointer = new JourneyPointer(page, plan.timeoutMs());
     // Leading failures are armed before navigation, including load-activated images.
     while (index < plan.steps().size() && plan.steps().get(index).action() == Action.FAIL_ONCE) {
       var step = plan.steps().get(index++);
       network.arm(step);
-      steps.add(new Observation(index, step.action().id(), step.preferences(), Map.of(), Map.of()));
+      steps.add(
+          new Observation(
+              index, step.action().id(), step.viewport(), step.preferences(), Map.of(), Map.of()));
     }
     problem = "The starting document did not load.";
     var response = page.navigate(local.siteUrl() + journey.start().documentUri());
@@ -105,12 +109,13 @@ final class BrowserJourney {
               + step.action().id()
               + " action failed or timed out. Check its target and readiness.";
       network.begin(index);
-      var measurement = perform(page, step);
+      var measurement = perform(page, pointer, step);
       var focus = page.evaluate("() => (" + STATE + ")(document.activeElement || document.body)");
       steps.add(
           new Observation(
               index,
               step.action().id(),
+              step.viewport(),
               step.preferences(),
               Objects.requireNonNull(focus),
               measurement));
@@ -141,15 +146,16 @@ final class BrowserJourney {
                 request.engine(),
                 "--plan",
                 request.plan());
+    var viewport = index == 0 ? plan.viewport() : plan.steps().get(index - 1).viewport();
     String message =
         "Journey step "
             + index
             + " on "
             + request.engine()
             + " at "
-            + plan.width()
+            + viewport.width()
             + "x"
-            + plan.height()
+            + viewport.height()
             + " in "
             + request.id()
             + ". "
@@ -194,7 +200,7 @@ final class BrowserJourney {
     return unique(page, step.get("selector"));
   }
 
-  private Object perform(Page page, Step step) throws IOException {
+  private Object perform(Page page, JourneyPointer pointer, Step step) throws IOException {
     return switch (step.action()) {
       case FOCUS -> done(target(page, step)::focus);
       case PRESS -> done(() -> page.keyboard().press(step.get("key")));
@@ -202,6 +208,20 @@ final class BrowserJourney {
       case FILL -> done(() -> target(page, step).fill(step.get("value")));
       case SELECT -> done(() -> target(page, step).selectOption(step.get("value")));
       case DRAG -> done(() -> target(page, step).dragTo(unique(page, step.get("to"))));
+      case POINTER_DOWN -> {
+        problem = "The pointer did not reach the target. Check what covers it.";
+        pointer.down(target(page, step), step.get("pointer").equals("touch"));
+        yield Map.of("pointer", step.get("pointer"));
+      }
+      case POINTER_MOVE -> {
+        var target = target(page, step);
+        problem = "The pointer can move only to a visible target. Reveal it before the gesture.";
+        yield done(() -> pointer.move(target));
+      }
+      case POINTER_UP -> done(pointer::up);
+      case POINTER_CANCEL -> done(pointer::cancel);
+      case VIEWPORT ->
+          done(() -> page.setViewportSize(step.viewport().width(), step.viewport().height()));
       case RELOAD -> {
         var response = page.reload();
         if (response == null || !response.ok()) {

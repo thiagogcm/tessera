@@ -1,6 +1,7 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.components.SearchPalette;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.widget.SearchController;
@@ -18,15 +19,18 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
     return new LiveSearchPalette(palette);
   }
 
-  /// Creates the palette's native modal invoker. A browser root does not handle the palette's
-  /// shortcuts, so call [SearchPalette#shortcuts] without arguments to keep the button from
-  /// advertising them.
+  /// A native modal invoker without the static page script's shortcut hints.
   public TagElement triggerButton() {
-    return palette.triggerButton();
+    return WidgetBridge.get().searchTrigger(palette);
   }
 
   @Override
-  LiveContent expand(LiveContext context) {
+  Content still() {
+    return palette;
+  }
+
+  @Override
+  Content expand(LiveContext context) {
     return new WidgetScope(
         WidgetBridge.scope(palette),
         _ -> {

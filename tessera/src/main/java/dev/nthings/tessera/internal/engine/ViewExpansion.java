@@ -1,9 +1,11 @@
 package dev.nthings.tessera.internal.engine;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.HtmlTag;
+import dev.nthings.tessera.core.MathTag;
 import dev.nthings.tessera.core.ScopeDefinition;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
@@ -16,8 +18,9 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.authoring.ClassNames;
-import dev.nthings.tessera.internal.authoring.Composition;
+import dev.nthings.tessera.internal.authoring.Interaction;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.authoring.SharedStyles;
 import dev.nthings.tessera.internal.authoring.TagData;
@@ -44,7 +47,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
-/// Shared expansion for one page or one live render. It expands portable authoring, establishes
+/// Shared expansion for one page or one live render. It expands authored content, establishes
 /// component and ID scopes, collects styles, and links the result. Each backend lowers its own
 /// placements using the same operations.
 public abstract class ViewExpansion<C extends ViewContext, M> {
@@ -57,11 +60,19 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   private final Set<ViewNode.Tag<M>> stretchedImages =
       Collections.newSetFromMap(new IdentityHashMap<>());
 
+  /// HTML parsers stop nesting at 512 open elements and flatten what is deeper. The limit also
+  /// stops content that includes itself before it fills the stack.
+  private static final int MAX_DEPTH = 512;
+
+  /// How many contents hold the one being expanded, across elements, components and fragments.
+  private int depth;
+
+  /// Whether content passed [#MAX_DEPTH]. The rest of the expansion is then left out, since content
+  /// that includes itself twice would otherwise reach the limit once per branch.
+  private boolean tooDeep;
+
   /// The failing themes already reported.
   private final Set<Theme> failingThemes = new HashSet<>();
-
-  /// The content of every composition being expanded, by the identity of its place.
-  private final Map<Object, Placement<C, M>> places = new IdentityHashMap<>();
 
   protected ViewExpansion(StyleSheet styles, ViewScope scope) {
     this.styles = styles;
@@ -84,15 +95,21 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   /// Checks the `node` that `element` expanded to and collects what it contributes to the backend.
   protected abstract void expanded(ViewNode.Tag<M> node, TagData element, ExpansionContext context);
 
-  protected final ViewNode<M> expand(Placement<C, M> content, ExpansionContext context) {
+  /// Lowers content of either backend. Content of the other one is reported and left out.
+  protected abstract ViewNode<M> backend(BackendContent content, ExpansionContext context);
+
+  /// The payload of an element that carries behavior and, from its own placement, `payload`.
+  protected abstract @Nullable M interact(
+      TagData element, @Nullable M payload, Location location, ExpansionContext context);
+
+  /// Whether interactive elements show their initial state without running.
+  protected boolean still() {
+    return false;
+  }
+
+  protected final ViewNode<M> lower(Placement<C, M> content, ExpansionContext context) {
     return switch (content) {
-      case Placement.Portable<C, M>(var element) -> expandPortable(element, context);
       case Placement.Host<C, M> host -> host(host, context);
-      case Placement.Composed<C, M>(var composition) -> compose(composition, context);
-      case Placement.Fragment<C, M>(var children) ->
-          ViewNode.fragment(context.location(), children(children, context, this::expand));
-      case Placement.Keyed<C, M>(var key, var child) ->
-          keyed(key, context, inner -> expand(child, inner));
       case Placement.OfComponent<C, M>(var type, var source, var expand) ->
           component(type, source, context, child -> expandWith("Expand", expand, child));
       case Placement.OfScope<C, M>(var scope, var source, var expand) ->
@@ -105,26 +122,57 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     };
   }
 
-  /// Runs an authoring callback of the family and expands what it returns.
+  /// Runs an authoring callback of the backend and expands what it returns.
   protected final ViewNode<M> expandWith(
-      String phase, Function<C, Placement<C, M>> content, ExpansionContext context) {
-    return expand(callback(context, phase, () -> content.apply(context(context))), context);
+      String phase, Function<C, ? extends Content> content, ExpansionContext context) {
+    return expand(
+        callback(context, phase, () -> content.apply(context(context)).intoElement()), context);
   }
 
   private ViewNode.Tag<M> host(Placement.Host<C, M> host, ExpansionContext context) {
-    return tag(
-        host.host(),
-        child -> children(host.children(), child, this::expand),
-        host.payload(),
-        context);
+    return tag(host.host(), _ -> List.of(), host.payload(), context);
   }
 
-  private ViewNode<M> expandPortable(Element node, ExpansionContext context) {
+  protected final ViewNode<M> expand(Element node, ExpansionContext context) {
+    if (tooDeep) {
+      return new ViewNode.Empty<>();
+    }
+    if (depth == MAX_DEPTH) {
+      tooDeep = true;
+      reportDepth(context.location());
+      return new ViewNode.Empty<>();
+    }
+    depth++;
+    try {
+      return expandNested(node, context);
+    } finally {
+      depth--;
+    }
+  }
+
+  /// Reports content below `location`, naming only the ends of a component path that may hold
+  /// hundreds of entries.
+  private void reportDepth(Location location) {
+    var path = location.components();
+    if (path.size() > 6) {
+      path =
+          Stream.of(path.subList(0, 3), List.of("..."), path.subList(path.size() - 2, path.size()))
+              .flatMap(List::stream)
+              .toList();
+    }
+    state.report(
+        new Location(null, null, path, location.tag(), null, location.source()),
+        "nesting-depth",
+        "Content is nested more than " + MAX_DEPTH + " levels deep",
+        "Check for a component that places itself without an end, or flatten the content.");
+  }
+
+  private ViewNode<M> expandNested(Element node, ExpansionContext context) {
     return switch (node) {
       case FragmentElement fragment ->
           ViewNode.fragment(
               context.location(),
-              children(AuthoringAccess.get().fragment(fragment), context, this::expandPortable));
+              children(AuthoringAccess.get().fragment(fragment), context, this::expand));
       case TagElement tag -> tag(tag, context);
       default ->
           switch (AuthoringAccess.get().portable(node)) {
@@ -133,9 +181,9 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
               ViewValidation.checkFrameText(text, context.frame(), state);
               yield new LinkedNode.Text<>(text);
             }
-            case PortableNode.Place(var identity) -> placed(identity, context);
+            case PortableNode.BackendPlacement(var content) -> backend(content, context);
             case PortableNode.Keyed(var key, var content) ->
-                keyed(key, context, child -> expandPortable(content, child));
+                keyed(key, context, child -> expand(content, child));
             case PortableNode.ScopePlacement(var scope, var source) ->
                 scope(
                     scope,
@@ -148,35 +196,11 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
                     source,
                     context,
                     child ->
-                        expandPortable(
+                        expand(
                             callback(child, "Expand", () -> component.expand(child).intoElement()),
                             child));
           };
     };
-  }
-
-  private ViewNode<M> compose(Composition<Placement<C, M>> composition, ExpansionContext context) {
-    var placed = composition.placed();
-    places.putAll(placed);
-    try {
-      return expandPortable(composition.layout(), context);
-    } finally {
-      placed.keySet().forEach(places::remove);
-    }
-  }
-
-  private ViewNode<M> placed(Object identity, ExpansionContext context) {
-    var content = places.get(identity);
-    if (content == null) {
-      state.report(
-          context.location(),
-          "foreign-placement",
-          "Placed content is outside the composition that placed it",
-          "Call place(...) while the compose callback builds its layout, and return the place in"
-              + " that layout.");
-      return new ViewNode.Empty<>();
-    }
-    return expand(content, context);
   }
 
   /// Expands a component of the authoring class `type` with `body`, in the component's own context.
@@ -347,7 +371,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   protected final ViewNode.Tag<M> tag(
       TagElement host,
       Function<ExpansionContext, List<ViewNode<M>>> extra,
-      @Nullable M payload,
+      @Nullable M placed,
       ExpansionContext context) {
     var element = AuthoringAccess.get().tag(host);
     var tagName = element.tag;
@@ -372,13 +396,26 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
             : context.fallbackSource();
     var location = new Location(null, null, placedBy.components(), tagName.tagName(), null, source);
     String domId = null;
-    var refs = element.refs;
+    var refs = element.refs();
     if (!refs.isEmpty()) {
       location = state.bind(refs, context.idScope(), location);
       domId = Objects.requireNonNull(location.domId());
       attrs.put("id", domId);
     }
     validateNamespace(tagName, context.namespace(), location);
+
+    var payload = placed;
+    var initial = element.initial;
+    var interaction = element.interaction;
+    if (interaction != Interaction.NONE || element.behavior != null || element.tooltip != null) {
+      payload = interact(element, placed, location, context);
+      if (still() && interaction != Interaction.NONE) {
+        initial = interaction.initial(initial);
+        if (interaction.click() != null && tagName == HtmlTag.BUTTON) {
+          attrs.put("disabled", "");
+        }
+      }
+    }
 
     var style = identityStyles(element, domId, location);
     Map<String, String> live = Map.of();
@@ -433,27 +470,19 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var owner = keyOwner(refs);
     var childContext =
         (owner == null ? context : context.withKeyOwner(owner))
-            .withNamespace(tagName.namespace())
+            .withNamespace(tagName.contentNamespace())
             .withFrame(
                 !context.scopedColumns() && CssAccess.get().isContentFrame(element.style)
                     ? location
                     : null);
-    var children = children(element.children, childContext, this::expandPortable);
+    var children = children(element.children, childContext, this::expand);
     var additional = extra.apply(childContext);
     if (!additional.isEmpty()) {
       children.addAll(additional);
     }
     var node =
         new ViewNode.Tag<>(
-            tagName,
-            location,
-            payload,
-            attrs,
-            references,
-            children,
-            live,
-            element.initial,
-            companion);
+            tagName, location, payload, attrs, references, children, live, initial, companion);
     if (context.frame() != null) {
       ViewValidation.checkFrameChild(node, style, state);
     }
@@ -481,7 +510,8 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   }
 
   private void validateNamespace(TagName tag, TagName.Namespace parent, Location location) {
-    if (tag.namespace() == parent || tag == SvgTag.SVG) {
+    if (tag.namespace() == parent
+        || (parent == TagName.Namespace.HTML && (tag == SvgTag.SVG || tag == MathTag.MATH))) {
       return;
     }
     if (parent == TagName.Namespace.SVG) {
@@ -489,7 +519,20 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
           location,
           "svg-namespace",
           "<" + tag.tagName() + "> is placed inside SVG content",
-          "Place HTML elements outside the svg element.");
+          "Place HTML and MathML elements outside the svg element.");
+    } else if (parent == TagName.Namespace.MATHML) {
+      state.report(
+          location,
+          "math-namespace",
+          "<" + tag.tagName() + "> is placed inside MathML content",
+          "Place it in an element that holds text, such as <mtext>, or outside the math element.");
+    } else if (tag instanceof MathTag) {
+      state.report(
+          location,
+          "math-namespace",
+          "MathML <" + tag.tagName() + "> is placed outside a math element",
+          "Place it inside el(MathTag.MATH), and not inside an element that holds text, such as"
+              + " <mi>.");
     } else {
       state.report(
           location,
@@ -544,8 +587,15 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     return null;
   }
 
+  /// A self-contained root has no document head or late contributions to collect before linking.
+  protected final List<LinkedNode<M>> expandRoot(Function<C, ? extends Content> content) {
+    var nodes = link(expandWith("Expand", content, root));
+    ViewValidation.check(nodes, state);
+    return nodes;
+  }
+
   /// Resolves references, late slots and tooltip companions of `node` into linked nodes.
-  public List<LinkedNode<M>> link(ViewNode<M> node) {
+  protected final List<LinkedNode<M>> link(ViewNode<M> node) {
     return new ReferenceLinker<M>(state).link(node);
   }
 

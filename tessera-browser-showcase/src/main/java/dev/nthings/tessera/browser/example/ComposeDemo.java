@@ -1,8 +1,6 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveDialog;
 import dev.nthings.tessera.browser.LiveElement;
@@ -12,9 +10,9 @@ import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Modal;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -33,41 +31,30 @@ final class ComposeDemo {
     return BrowserRoot.mount(host, new ComposeDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
-    return Live.compose(at ->
-        Card.of("Order")
-            .scopeId("order")
-            .headingLevel(2)
-            .body(
-                Elements.p("Status: " + status),
-                at.place(
-                    LiveTabs.of(
-                        ContentTabs.of("Order sections")
-                            .scopeId("sections")
-                            .tab(
-                                "summary",
-                                "Summary",
-                                at.place(
-                                    Ui.button(
-                                        "Cancel order", root.update(() -> confirming = true))))
-                            .tab("details", "Details", at.place(details(root))))),
-                at.place(confirmation(root))));
+    return Card.of("Order")
+        .scopeId("order")
+        .headingLevel(2)
+        .body(
+            Elements.p("Status: " + status),
+            LiveTabs.of(
+                ContentTabs.of("Order sections")
+                    .scopeId("sections")
+                    .tab("summary", "Summary", Ui.button("Cancel order", () -> confirming = true))
+                    .tab("details", "Details", details(root))),
+            confirmation(root));
   }
 
   /// The controlled fields in application order; each keeps its node, focus and text when it moves.
-  private LiveContent details(BrowserRoot root) {
-    return Live.compose(at ->
-        Card.of("Details")
-            .scopeId("details")
-            .body(
-                fields.stream()
-                    .map(name -> at.place(field(root, name).key(name)))
-                    .toArray(IntoElement[]::new)));
+  private Content details(BrowserRoot root) {
+    return Card.of("Details")
+        .scopeId("details")
+        .body(fields.stream().map(name -> field(root, name).key(name)).toArray(Content[]::new));
   }
 
-  private LiveElement field(BrowserRoot root, String name) {
-    return LiveElement.of(Elements.div())
+  private Content field(BrowserRoot root, String name) {
+    return Elements.div()
         .child(input(root, name))
         .child(Elements.p(name + ": " + values.getOrDefault(name, "")));
   }
@@ -86,22 +73,19 @@ final class ComposeDemo {
             });
   }
 
-  private LiveContent confirmation(BrowserRoot root) {
-    return Live.compose(at ->
-        at.place(
-            LiveDialog.of(
-                    Modal.of("Cancel this order?")
-                        .scopeId("confirmation")
-                        .body(at.place(input(root, "Reason")))
-                        .actions(
-                            at.place(
-                                Ui.button(
-                                    "Confirm",
-                                    root.update(() -> {
-                                      status = "cancelled, " + values.get("Reason");
-                                      confirming = false;
-                                    })))))
-                .bindOpen(confirming)
-                .onDismiss(() -> confirming = false)));
+  private Content confirmation(BrowserRoot root) {
+    return LiveDialog.of(
+            Modal.of("Cancel this order?")
+                .scopeId("confirmation")
+                .body(input(root, "Reason"))
+                .actions(
+                    Ui.button(
+                        "Confirm",
+                        () -> {
+                          status = "cancelled, " + values.get("Reason");
+                          confirming = false;
+                        })))
+        .bindOpen(confirming)
+        .onDismiss(() -> confirming = false);
   }
 }

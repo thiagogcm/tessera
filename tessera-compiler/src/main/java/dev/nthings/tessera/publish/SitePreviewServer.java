@@ -30,8 +30,8 @@ import org.jspecify.annotations.Nullable;
 /// host does, so nothing answers outside that path. Responses carry `Cache-Control: no-store`. A
 /// route requested without its trailing slash gets a 308 redirect to its directory URL, keeping the
 /// query string, and `index.html` aliases are accepted. Every response carries the site's
-/// [CompiledSite#siteHeaders()], and each page also its route's [CompiledSite#headers()]. A name in
-/// both is sent twice, as Cloudflare Pages does for `_headers`, so two policies both apply. Other
+/// [CompiledSite#siteHeaders()], and each page also its route's [CompiledSite.Route#headers()]. A
+/// name in both is sent twice, as Cloudflare Pages does for `_headers`, so both values apply. Other
 /// paths return 404 with the site's [SiteRoute#notFound(PageDocument)] page when it has one.
 ///
 /// [#start(CompiledSite, int)] serves a fixed snapshot. [#watch(int, Supplier, Path...)] rebuilds
@@ -313,8 +313,8 @@ public final class SitePreviewServer implements AutoCloseable {
       HttpExchange exchange, Snapshot snapshot, boolean live, int status, String route)
       throws IOException {
     var site = snapshot.site();
-    site.headers().getOrDefault(route, Map.of()).forEach(exchange.getResponseHeaders()::add);
-    var html = Objects.requireNonNull(site.pages().get(route));
+    site.page(route).headers().forEach(exchange.getResponseHeaders()::add);
+    var html = site.page(route).html();
     sendResponse(
         exchange,
         status,

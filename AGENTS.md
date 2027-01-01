@@ -10,6 +10,11 @@ Use `tessera --json schema` for commands, arguments and effects. If the CLI is m
 - Look up an exact signature with `tessera api Button.styles`. Quote wildcards, as in `tessera api 'Button.st*'`, `tessera api 'Button.*'` or `tessera api '*.scopeStyles'`. Qualify ambiguous types with their owner, as in `Dropdown.Item`.
 - Paste a diagnostic into `tessera diagnose '[duplicate-id]'` or list codes with `tessera diagnose`. These work even when compilation fails. For Java type errors, `tessera examples show rejected` shows invalid calls and replacements.
 
+## Write short Java
+
+- Start a source file with `import module dev.nthings.tessera.compiler;`, or `.browser` for live views, then `import static dev.nthings.tessera.core.Elements.*;` and `import static dev.nthings.tessera.css.CssLength.*;`. Add `import module java.base;` for collections and paths. See [Import the API](docs/getting-started.md#import-the-api) for names that need a longer form.
+- Pass any content to any parent, put `onClick` on the element, and let `SiteDefinition.withLayout` frame the pages. `tessera examples show guide` has all of a small site.
+
 ## Choose the module
 
 - Keep portable elements, components and styles in `tessera`. Use exported types in consumer examples. Prefer typed component parts for styling.

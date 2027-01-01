@@ -11,7 +11,7 @@ import dev.nthings.tessera.core.ViewContext;
 /// content still receive only a [ViewContext].
 public interface LiveContext extends ViewContext {
 
-  /// The root this render belongs to. Capture it in handlers and effects to invalidate it, wrap
+  /// The root this render belongs to. Capture it in handlers and effects to invalidate it, apply
   /// updates with [BrowserRoot#update(Runnable)] or reach its [BrowserRoot#services()] services.
   BrowserRoot root();
 }

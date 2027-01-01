@@ -12,7 +12,6 @@ import dev.nthings.tessera.cli.protocol.Request.Inspection;
 import dev.nthings.tessera.cli.protocol.Request.Measure;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
@@ -43,7 +42,7 @@ class SourceInspectionIT {
     assertThat(data(reply).getAsJsonArray("stylesheets").asList())
         .hasSize(2)
         .extracting(url -> url.getAsString())
-        .containsExactlyElementsOf(monitor.site().stylesheets("/"));
+        .containsExactlyElementsOf(monitor.site().page("/").stylesheets());
     var result = report(reply);
     assertThat(result.get("computed").getAsString()).isEqualTo("300px");
     var nodes = objects(result, "nodes");
@@ -95,10 +94,11 @@ class SourceInspectionIT {
             measure(engine, Inspection.LAYOUT, "article, button", 390),
             () -> {
               var view =
-                  DocumentElement.of(main())
+                  main()
                       .child(
                           rawHtml(
-                              "<article data-src=\"thumbnail.png\"><button>Expand photo</button></article>"));
+                              "<article data-src=\"thumbnail.png\"><button>Expand"
+                                  + " photo</button></article>"));
               return PageDocument.of("Gallery", view);
             });
     assertThat(objects(report(reply), "boxes"))

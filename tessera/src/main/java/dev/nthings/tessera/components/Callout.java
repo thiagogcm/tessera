@@ -4,9 +4,9 @@ import static dev.nthings.tessera.core.Elements.aside;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.span;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
@@ -24,9 +24,8 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// Admonition rendered as an `<aside role="note">` with a colored icon, a title, and a tinted
-/// background. Create one with [#of(Kind, String)] or [#of(Kind, IntoElement...)], and add more
-/// content as children. The title defaults to the English name of the [Kind]; [#title(String)]
-/// replaces it.
+/// background. Create one with [#of(Kind, String)] or [#of(Kind, Content...)], and add more content
+/// as children. The title defaults to the English name of the [Kind]; [#title(String)] replaces it.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `callout-<n>`.
 public final class Callout extends BuiltinScope<Callout> implements ParentElement<Callout> {
@@ -99,7 +98,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
   }
 
   /// Creates a callout of `kind` whose body is `elements`.
-  public static Callout of(Kind kind, IntoElement... elements) {
+  public static Callout of(Kind kind, Content... elements) {
     return new Callout(kind).children(elements);
   }
 
@@ -115,7 +114,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
   }
 
   @Override
-  public Callout child(IntoElement child) {
+  public Callout child(Content child) {
     children.add(child.intoElement());
     return this;
   }

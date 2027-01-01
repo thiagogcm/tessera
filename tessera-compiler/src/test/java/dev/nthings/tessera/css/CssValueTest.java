@@ -148,11 +148,11 @@ class CssValueTest {
         argumentSet(
             "image over a color",
             (StyleBlock) s -> s.bg(CssColor.srgb(0xffffff)).styles(grid),
-            "background:#ffffff;background-image:" + layers + ";background-size:1rem 2rem"),
+            "background-image:" + layers + ";background-size:1rem 2rem;background-color:#ffffff"),
         argumentSet(
-            "a later background clears its image",
+            "a later color preserves the sized image",
             (StyleBlock) s -> s.styles(grid).bg(CssColor.srgb(0xffffff)),
-            "background:#ffffff"),
+            "background-image:" + layers + ";background-size:1rem 2rem;background-color:#ffffff"),
         argumentSet(
             "SVG paint",
             (StyleBlock)
@@ -359,6 +359,9 @@ class CssValueTest {
     assertThat(CssColor.hex("#544DFF").toCss()).isEqualTo("#544dff");
     assertThat(CssColor.srgb(84, 77, 255).toCss()).isEqualTo("#544dff");
     assertThat(CssColor.srgb(84, 77, 255, 0.5).toCss()).isEqualTo("rgb(84 77 255 / 0.5)");
+    assertThat(CssColor.lightDark("#111", "#eee").toCss())
+        .isEqualTo(CssColor.lightDark(CssColor.hex("#111"), CssColor.hex("#eee")).toCss())
+        .isEqualTo("light-dark(#111111, #eeeeee)");
     assertThatIllegalArgumentException().isThrownBy(() -> CssColor.hex("nope"));
     assertThatIllegalArgumentException().isThrownBy(() -> CssColor.srgb(-1, 0, 0));
     assertThatIllegalArgumentException().isThrownBy(() -> CssColor.srgb(0, 256, 0));

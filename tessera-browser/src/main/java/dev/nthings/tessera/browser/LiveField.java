@@ -1,6 +1,7 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.components.Field;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import java.util.function.Consumer;
@@ -29,7 +30,12 @@ public final class LiveField extends BuiltinLiveComponent implements FluentBuild
   }
 
   @Override
-  LiveContent expand(LiveContext context) {
+  Content still() {
+    return field;
+  }
+
+  @Override
+  Content expand(LiveContext context) {
     return new WidgetScope(
         WidgetBridge.scope(field),
         _ -> {

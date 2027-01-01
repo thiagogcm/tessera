@@ -7,7 +7,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Scoped;
@@ -91,7 +91,7 @@ class LocalThemeTest {
             div(),
             scope -> scope.on(Media.MOTION_SAFE, rules -> rules.root(s -> s.theme(invalid))));
 
-    for (IntoElement content :
+    for (Content content :
         List.of(div().on(State.HOVER, s -> s.theme(invalid)), main().child(panel))) {
       assertThat(
               Diagnostics.rules(() -> Compiler.forPage().compile(PageDocument.of("Page", content))))

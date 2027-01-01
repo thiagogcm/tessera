@@ -97,7 +97,7 @@ public final class DialogController extends WidgetController {
           if (binding.open() == null) {
             show();
           } else {
-            root.update(binding.opening()).run();
+            root.update(binding.opening());
           }
         }
       }
@@ -114,7 +114,7 @@ public final class DialogController extends WidgetController {
   private void requestDismissal(JSObject event) {
     if (binding.open() != null) {
       Dom.preventDefault(event);
-      root.update(binding.dismissal()).run();
+      root.update(binding.dismissal());
     }
   }
 
@@ -138,7 +138,7 @@ public final class DialogController extends WidgetController {
       if (!Dom.flag(node, "open")) {
         returnFocus();
       }
-      root.update(binding.dismissal()).run();
+      root.update(binding.dismissal());
     }
   }
 

@@ -41,7 +41,7 @@ record LiveBackend(BrowserRoot root) implements ViewRenderer.Backend<LiveContext
     var controls = added == null ? ControlProperties.UNCONTROLLED : added.controls();
     var click = interaction.click();
     if (click != null) {
-      listen(events, EventListener.of(Events.CLICK, _ -> root.update(click).run(), null));
+      listen(events, EventListener.of(Events.CLICK, _ -> root.update(click), null));
     }
     var value = interaction.value();
     if (value != null) {

@@ -90,7 +90,7 @@ Failures are surfaced as readable browser `Error` reports naming the host root r
 | DOM failure during the first commit | The first commit builds off-host and then replaces the fallback in one step. The original fallback nodes stay, or return with focus on the element that had it; the root closes and reports the error, and other hosts continue mounting. |
 | Unexpected native DOM failure during update of live tree | Closes the root, releases everything it owns, and reports the error without claiming arbitrary DOM rollback. |
 | Event handler or effect startup failure | Reports the error and disposes any partial effect immediately. Siblings continue unless the root closes. |
-| `update(change)` wrapper whose change throws | Invalidates the root anyway, so state changed before the failure renders; the failure propagates to the caller (an event handler reports it). |
+| `update(change)` when the change throws | Invalidates the root anyway, so state changed before the failure renders; the failure propagates to the caller (an event handler reports it). |
 | Cleanup failure during retirement or close | Continues running all remaining cleanups and reports collected failures together once. |
 | Async completion after cancellation or close | Ignored; never invokes application callback or invalidates the root. A cancelled `thread` is interrupted instead, and an open root still renders once its task ends. |
 

@@ -171,7 +171,7 @@ public final class TabsController extends WidgetController {
     state = binding.controlled() ? state.withStop(key) : state.select(key);
     apply();
     if (changed) {
-      root.update(() -> binding.request().accept(key)).run();
+      root.update(() -> binding.request().accept(key));
     }
   }
 

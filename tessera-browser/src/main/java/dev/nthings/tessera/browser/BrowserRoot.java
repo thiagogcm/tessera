@@ -70,13 +70,10 @@ public final class BrowserRoot implements AutoCloseable {
     return root;
   }
 
-  /// Wraps `change` so that running it applies the change and invalidates this root. The root is
-  /// invalidated even when `change` throws, so whatever it changed before failing still renders.
-  ///
-  /// After [#close()] the wrapper does nothing. Asynchronous work wraps its completion when it
-  /// starts, so a late result cannot mutate a disposed root.
-  public Runnable update(Runnable change) {
-    return root.update(change);
+  /// Applies the change immediately and requests a render, even if the change throws. After
+  /// [#close()] the change is ignored.
+  public void update(Runnable change) {
+    root.update(change);
   }
 
   /// Browser services bound to this root. Their cleanups run when the root closes, after its

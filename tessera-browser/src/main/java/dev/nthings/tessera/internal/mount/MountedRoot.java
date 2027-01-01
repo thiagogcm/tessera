@@ -70,6 +70,9 @@ public final class MountedRoot {
   /// Whether an invalidation awaits a render turn.
   private boolean dirty;
 
+  /// The active frame will flush before paint, including edits made by its last callback.
+  private boolean runningFrame;
+
   /// The scheduled flush, or `null`.
   private @Nullable JSObject pending;
 
@@ -122,22 +125,17 @@ public final class MountedRoot {
     return lifetime;
   }
 
-  /// Wraps `change` so that running it applies the change and invalidates this root. The root is
-  /// invalidated even when `change` throws, so whatever it changed before failing still renders.
-  ///
-  /// After [#close()] the wrapper does nothing. Asynchronous work wraps its completion when it
-  /// starts, so a late result cannot mutate a disposed root.
-  public Runnable update(Runnable change) {
-    return () -> {
-      if (closed()) {
-        return;
-      }
-      try {
-        change.run();
-      } finally {
-        invalidate();
-      }
-    };
+  /// Applies the change immediately and requests a render, even if the change throws. After
+  /// [#close()] the change is ignored.
+  public void update(Runnable change) {
+    if (closed()) {
+      return;
+    }
+    try {
+      change.run();
+    } finally {
+      invalidate();
+    }
   }
 
   public String hostId() {
@@ -232,11 +230,15 @@ public final class MountedRoot {
     frameRequest = null;
     var tasks = frameTasks;
     frameTasks = new ArrayList<>();
-    tasks.forEach(Runnable::run);
-    // A task's invalidation scheduled a flush; this one renders before the frame paints instead.
-    if (dirty && phase == Phase.OPEN) {
-      pending = Dom.cancel(pending);
-      flush();
+    runningFrame = true;
+    try {
+      tasks.forEach(Runnable::run);
+    } finally {
+      runningFrame = false;
+      if (dirty && phase == Phase.OPEN) {
+        pending = Dom.cancel(pending);
+        flush();
+      }
     }
   }
 
@@ -249,7 +251,7 @@ public final class MountedRoot {
       case OPEN -> {
         dirty = true;
         selfInvalidations = 0;
-        if (pending == null) {
+        if (!runningFrame && pending == null) {
           pending = Dom.defer(this::flush);
         }
       }

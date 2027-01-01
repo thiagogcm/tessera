@@ -207,7 +207,7 @@ public final class TimeBrush {
     var p = at.orElseThrow();
     if (Math.abs(e.clientX() - active.x()) < TAP_SLOP) {
       if (svgWidth > 0 && Math.abs(e.clientY() - active.y()) < TAP_SLOP) {
-        root.update(() -> pick.accept(root.services(), p)).run();
+        root.update(() -> pick.accept(root.services(), p));
       }
       return;
     }
@@ -293,7 +293,7 @@ public final class TimeBrush {
 
   private static void commit(BrowserRoot root, TimeNavigation navigation, TimeViewport next) {
     if (!next.equals(navigation.viewport())) {
-      root.update(() -> navigation.navigate(next)).run();
+      root.update(() -> navigation.navigate(next));
     }
   }
 }

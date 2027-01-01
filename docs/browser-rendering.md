@@ -177,9 +177,9 @@ The same view can [supply the fallback](#show-the-view-before-it-starts) of its 
 
 ## Schedule updates
 
-Changing a Java field alone leaves the current view in place. `root.update(change)` returns a
-`Runnable` that applies the change and requests a render, even if the change throws. Call `.run()`
-to apply the change now. After the root closes the action does nothing.
+Changing a Java field alone leaves the current view in place. `root.update(change)` applies
+the change immediately and requests a render, even if the change throws. For a deferred action,
+use `() -> root.update(change)`. After the root closes the change is ignored.
 
 | Where the change happens | When the root renders |
 | --- | --- |

@@ -56,7 +56,7 @@ class SiteCompilationTest {
 
     for (var route : site.pages().keySet()) {
       var page = RenderedPage.of(site, route);
-      assertThat(site.stylesheets().get(route)).containsExactly(stylesheetPath(site));
+      assertThat(site.page(route).stylesheets()).containsExactly(stylesheetPath(site));
       assertThat(page.elements("link[rel=stylesheet]"))
           .singleElement()
           .satisfies(link -> assertThat(link).hasAttribute("href", stylesheetPath(site)));
@@ -393,11 +393,11 @@ class SiteCompilationTest {
     var css =
         compiler
             .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main(p("Home"))))))
-            .page("/")
-            .css();
+            .css("/");
 
     assertThat(css)
-        .contains(":scope{scroll-padding-block-start:5rem}", "::selection{background:#c6e96b}");
+        .contains(
+            ":scope{scroll-padding-block-start:5rem}", "::selection{background-color:#c6e96b}");
     assertThat(
             Compiler.forPage()
                 .withDocumentStyles(document -> document.select("body", s -> s.m(CssLength.zero())))

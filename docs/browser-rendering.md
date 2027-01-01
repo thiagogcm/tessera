@@ -177,9 +177,9 @@ The same view can [supply the fallback](#show-the-view-before-it-starts) of its 
 
 ## Schedule updates
 
-Changing a Java field alone leaves the current view in place. `root.update(change)` returns a
-`Runnable` that applies the change and requests a render, even if the change throws. Call `.run()`
-to apply the change now. After the root closes the action does nothing.
+Changing a Java field alone leaves the current view in place. `root.update(change)` applies
+the change immediately and requests a render, even if the change throws. For a deferred action,
+use `() -> root.update(change)`. After the root closes the change is ignored.
 
 | Where the change happens | When the root renders |
 | --- | --- |
@@ -281,6 +281,8 @@ Register `services.element(plot).observeSize(this::resize)` in an effect with th
 observed node. Recompute placement on scroll and zoom too.
 
 ## Bind form values
+
+Give each live property one owner. When `input.bindValue(text, this::edit)` already owns the value, `LiveElement.of(input).onValueChange(this::observe)` can observe the same edit. The element receives the committed change first. A second `bindValue` on the adapter rejects the render, as does a multiple-selection observer on a text field.
 
 Declare native reset defaults on portable controls with [`initialValue`, `initialChecked`, or `initialSelectedValues`](components.md#set-form-defaults). Bind a control when application state should decide its current property across renders. Elements bind a value or a checked state with its handler. Use `LiveElement` for a multiple select, or to bind the state and handle edits separately:
 
@@ -396,7 +398,7 @@ Browser roots do not load static component ES modules. Place `CopyButton`, `Colo
 | `LiveTabs.of(tabs)` | Browser owns selection by default; if the selected tab disappears, selection moves to the next enabled tab, then previous, or none. Use `bindSelection(Optional<String>)` and `onSelectionRequest` for application ownership. Give `ContentTabs` an explicit `scopeId`. |
 | `LiveField.of(field, bindControl)` | Passes the field's control to `bindControl`. Set `Field.validation(invalid, message)` on each render to toggle the error without resetting the control. |
 | `LiveDialog.of(modalOrDrawer)` | Browser owns open state by default; use `bindOpen`, `onOpenRequest`, and `onDismiss` for application ownership. Select `mode(Mode.NON_MODAL)` for non-modal opening; a changed mode applies from the next opening. Closing returns focus to the opener, or to the menu button when a menu item opened the dialog. Use `focusFallback(ref)` when the opener may vanish or cannot take focus; focus the user moved elsewhere stays there. |
-| `LiveSearchPalette.of(palette)` | Place `triggerButton()` and the adapter in the root. Preserves query and result focus across list updates, handles arrow keys, and dismisses on Escape or link activation. A browser root does not handle the palette's keyboard shortcuts, so call `shortcuts()` without arguments to keep the trigger from advertising them. |
+| `LiveSearchPalette.of(palette)` | Place `triggerButton()` and the adapter in the root. Preserves query and result focus across list updates, handles arrow keys, and dismisses on Escape or link activation. The live trigger omits the shortcuts handled only by the static page script. |
 | `LiveTable.of(table, onOrder)` | Application owns the `TableOrder`. Adds buttons to the sortable headers of a table built with `TableColumns`. A click, Enter or Space passes the next order to `onOrder` and requests a render. See [Add live sorting](tables.md#add-live-sorting). |
 
 ```java

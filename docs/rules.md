@@ -202,15 +202,15 @@ Choose one source of defaults and remove competing attributes or text.
 
 ## control-value
 
-A live value binding or change callback uses an incompatible host
+The host cannot handle a live value, or two bindings control its value
 
-Bind the value of a supported input, textarea or single select.
+Bind the value once on a supported input, textarea or single select.
 
 ## control-checked
 
-A checked binding or change callback uses an incompatible host
+The host cannot handle a checked state, or two bindings control that state
 
-Use `bindChecked` on a checkbox or radio input.
+Use `bindChecked` once on a checkbox or radio input.
 
 ## control-selection
 

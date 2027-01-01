@@ -91,7 +91,7 @@ class HostIntegrationTest {
         Compiler.forSite()
             .compile(docsSite(notFound()).withBaseUrl(URI.create("https://example.com")));
 
-    var page = Jsoup.parse(site.pages().get("/404.html"));
+    var page = Jsoup.parse(site.page("/404.html").html());
     assertThat(page.title()).isEqualTo("Not found");
     assertThat(page.selectFirst("link[rel=stylesheet]").attr("href"))
         .isEqualTo(stylesheetPath(site));

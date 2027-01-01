@@ -10,11 +10,13 @@ import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.ViewValidation;
 import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.resource.BundlePublication;
+import dev.nthings.tessera.internal.resource.FontRules;
 import dev.nthings.tessera.internal.resource.OutputPaths;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.FontFace;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -27,11 +29,15 @@ public final class PageCompiler {
   private PageCompiler() {}
 
   /// Compiles one standalone page.
-  public static CompiledPage compile(PageDocument document, CompilationSettings settings) {
+  public static CompiledPage compile(
+      PageDocument document, CompilationSettings settings, List<FontFace> fonts) {
     var page = prepare(document, settings);
     var diagnostics = new ArrayList<>(page.warnings());
     settings.addDocumentStyles(page.styles(), diagnostics);
-    var css = page.styles().render(settings.theme());
+    var inline = settings.output() instanceof OutputMode.Inline;
+    var css =
+        FontRules.css(fonts, inline ? Asset::dataUrl : Asset::url)
+            + page.styles().render(settings.theme());
     var assets = List.<Asset>of();
     DiagnosticSink report =
         (location, rule, message, fix) ->
@@ -43,6 +49,9 @@ public final class PageCompiler {
             PageResources.external(
                 css, external, BasePath.NONE, page.scripts(), page.workers(), report);
         var paths = new OutputPaths(diagnostics);
+        for (var font : fonts) {
+          font.files().forEach(file -> paths.file(file, "Font file"));
+        }
         resources.assets().forEach(asset -> paths.file(asset, "Generated file"));
         page.mounts().generated().forEach(asset -> paths.file(asset, "Generated file"));
         page.mounts().dependencies().forEach(asset -> paths.file(asset, "Activation dependency"));
@@ -52,7 +61,11 @@ public final class PageCompiler {
           resources = PageResources.inline(css, page.scripts(), page.workers(), report);
     }
     WarningPolicy.requireNoErrors(diagnostics);
-    var written = HtmlWriter.emit(page, resources, SiteHead.NONE);
+    var head =
+        inline || fonts.isEmpty()
+            ? SiteHead.NONE
+            : new SiteHead(BasePath.NONE, null, FontRules.preloads(fonts), null);
+    var written = HtmlWriter.emit(page, resources, head);
     return new CompiledPage(
         written.html(),
         css,

@@ -18,9 +18,9 @@ The runtime calls no public type of `browser`. `BrowserRoot` gives `MountedRoot`
 
 ## Live rendering pipeline
 
-`ViewRenderer.render(...)` (qualified-exported from `dev.nthings.tessera.internal.live` only to `dev.nthings.tessera.browser`) lowers `Placement<C, M>` trees through shared `ViewExpansion`, `ReferenceLinker`, and `ViewValidation` before any DOM mutation occurs. `tessera-browser` implements `ViewRenderer.Backend` in `LiveBackend`. It wraps the shared `ExpansionContext` in a `LiveContext`, while portable callbacks still receive only `ViewContext`.
+The browser module’s `LivePass` extends the shared `ViewExpansion`. It links and validates a candidate tree before any DOM mutation. Live callbacks receive a `LiveContext` with access to the root. Portable callbacks receive a `ViewContext`.
 
-The browser module owns the concrete payload type `M` carrying event listeners, `ControlProperties`, widget controllers, and effect descriptors. Shared expansion carries `M` through `LinkedNode` without interpreting browser types and invokes the backend to validate live control bindings alongside shared semantic checks.
+The browser module owns the concrete payload type `M` carrying event listeners, `ControlValues`, widget controllers, and effect descriptors. Shared expansion carries `M` through `LinkedNode` without interpreting browser types and invokes the backend to validate live control bindings alongside shared semantic checks.
 
 ## Commit phases and root lifecycle
 
@@ -31,7 +31,7 @@ sequenceDiagram
     accTitle: Browser commit phases
     accDescr: MountedRoot expands and validates a candidate, adds its style rules, patches the DOM, commits the tree with its references and IDs, retires obsolete work, hands off fallback focus and scroll on the first commit, and starts new effects only if the root remains open.
     participant Root as MountedRoot
-    participant Render as ViewRenderer
+    participant Render as LivePass
     participant Reconcile as DomReconciler
     participant App as Application callbacks
 
@@ -90,7 +90,7 @@ Failures are surfaced as readable browser `Error` reports naming the host root r
 | DOM failure during the first commit | The first commit builds off-host and then replaces the fallback in one step. The original fallback nodes stay, or return with focus on the element that had it; the root closes and reports the error, and other hosts continue mounting. |
 | Unexpected native DOM failure during update of live tree | Closes the root, releases everything it owns, and reports the error without claiming arbitrary DOM rollback. |
 | Event handler or effect startup failure | Reports the error and disposes any partial effect immediately. Siblings continue unless the root closes. |
-| `update(change)` wrapper whose change throws | Invalidates the root anyway, so state changed before the failure renders; the failure propagates to the caller (an event handler reports it). |
+| `update(change)` when the change throws | Invalidates the root anyway, so state changed before the failure renders; the failure propagates to the caller (an event handler reports it). |
 | Cleanup failure during retirement or close | Continues running all remaining cleanups and reports collected failures together once. |
 | Async completion after cancellation or close | Ignored; never invokes application callback or invalidates the root. A cancelled `thread` is interrupted instead, and an open root still renders once its task ends. |
 
@@ -118,7 +118,7 @@ For each parent, the pure `SiblingPlan` decides which previous sibling each cand
 - **Native events**: The `NativeEvent` record implements every public event interface and holds only the dispatched JavaScript event, which it reads when an accessor is called; the `EventType` of the handler selects the interface it receives. A property the event lacks reads as its default. `KeyboardEvent.composing()` reads the native `isComposing` flag, which the built-in widget adapters also check before acting on a key.
 - **Listeners**: Listener identity is `(type, capture)`. Re-rendering with unchanged `EventOption` flags swaps the Java callback behind the single native listener without re-registering; changed flags re-register, and omitted listeners detach immediately. A spent `ONCE` listener stays spent until a render omits it.
 - **Portable defaults**: Shared `ControlLowerer` lowers `initialValue`, `initialChecked`, and `initialSelectedValues` identically for both backends and tags each default declaration in `ViewSnapshot`. On insertion, `DomReconciler` establishes the native reset baseline; on updates to retained controls, user edits survive. Newly added `<option>` elements still apply their declared default on arrival.
-- **Live control bindings**: Each mounted input, textarea, or select has one `FormControl`, which holds its native state across a commit. It applies the `ControlProperties` (bound values, checked flags, and multi-select lists) after DOM children are patched so native radio-group updates settle first. When a render removes a binding, it captures the native state of the control before patching and restores it afterwards, so control returns to the browser seamlessly. Only actual property differences are written.
+- **Live control bindings**: Each mounted input, textarea, or select has one `FormControl`, which holds its native state across a commit. It applies the `ControlValues` (bound values, checked flags, and multi-select lists) after DOM children are patched so native radio-group updates settle first. When a render removes a binding, it captures the native state of the control before patching and restores it afterwards, so control returns to the browser seamlessly. Only actual property differences are written.
 - **IME composition**: Inputs and textareas track composition state per native node. Controlled value writes defer until `compositionend`, when `FormControl` dispatches one more `input` event with the committed text and `composing() == false`. Like any edit, it requests reconciliation.
 
 ## Effects and host services

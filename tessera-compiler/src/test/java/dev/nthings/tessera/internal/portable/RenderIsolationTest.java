@@ -1,11 +1,11 @@
-package dev.nthings.tessera.internal.live;
+package dev.nthings.tessera.internal.portable;
 
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
-import static dev.nthings.tessera.internal.live.LiveDom.dom;
-import static dev.nthings.tessera.internal.live.LiveDom.page;
-import static dev.nthings.tessera.internal.live.LiveDom.semantics;
+import static dev.nthings.tessera.internal.portable.LinkedDom.dom;
+import static dev.nthings.tessera.internal.portable.LinkedDom.page;
+import static dev.nthings.tessera.internal.portable.LinkedDom.semantics;
 import static dev.nthings.tessera.support.Snapshots.render;
 import static dev.nthings.tessera.support.Snapshots.styleRules;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +25,7 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -112,7 +113,7 @@ class RenderIsolationTest {
     assertThat(failure.getSuppressed())
         .singleElement()
         .isInstanceOfSatisfying(
-            ViewException.class,
+            CompilationException.class,
             context ->
                 assertThat(context.diagnostics())
                     .singleElement()

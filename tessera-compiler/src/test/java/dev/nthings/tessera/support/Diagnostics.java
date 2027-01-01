@@ -1,7 +1,6 @@
 package dev.nthings.tessera.support;
 
 import dev.nthings.tessera.diagnostic.Diagnostic;
-import dev.nthings.tessera.internal.live.ViewException;
 import dev.nthings.tessera.page.CompilationException;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -37,8 +36,6 @@ public final class Diagnostics {
     try {
       action.call();
     } catch (CompilationException error) {
-      return error.diagnostics().stream().map(Found::of).toList();
-    } catch (ViewException error) {
       return error.diagnostics().stream().map(Found::of).toList();
     } catch (Throwable error) {
       throw new AssertionError("Expected reported diagnostics but got " + error, error);

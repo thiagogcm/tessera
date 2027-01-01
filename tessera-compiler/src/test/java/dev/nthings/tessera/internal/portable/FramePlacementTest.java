@@ -1,4 +1,4 @@
-package dev.nthings.tessera.internal.live;
+package dev.nthings.tessera.internal.portable;
 
 import static dev.nthings.tessera.core.Elements.article;
 import static dev.nthings.tessera.core.Elements.dialog;
@@ -9,7 +9,7 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.internal.live.LiveDom.page;
+import static dev.nthings.tessera.internal.portable.LinkedDom.page;
 import static dev.nthings.tessera.support.Snapshots.render;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -39,7 +39,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@DisplayName("Placement of content frame children in both backends")
+@DisplayName("Placement of content frame children in the document and portable tree")
 class FramePlacementTest {
   private static final ContentFrame FRAME = Layout.frame(rem(40), rem(60), rem(1));
 

@@ -3,7 +3,6 @@ package dev.nthings.tessera.internal.mount;
 import dev.nthings.tessera.browser.event.BrowserEvent;
 import dev.nthings.tessera.browser.event.EventOption;
 import dev.nthings.tessera.browser.event.EventType;
-import dev.nthings.tessera.internal.mount.ControlProperties.Kind;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -17,6 +16,12 @@ public record EventListener(
     Consumer<BrowserEvent> handler,
     @Nullable Kind observed) {
 
+  public enum Kind {
+    VALUE,
+    CHECKED,
+    SELECTION
+  }
+
   /// Binds `handler` to `event`, whose name [EventType] has already checked is not blank.
   public static <E extends BrowserEvent> EventListener of(
       EventType<E> event, Consumer<E> handler, @Nullable Kind observed, EventOption... options) {
@@ -27,13 +32,9 @@ public record EventListener(
         observed);
   }
 
-  /// This listener followed by `next`, registered with the options of `next`.
-  public EventListener andThen(EventListener next) {
-    return new EventListener(
-        type,
-        next.options,
-        handler.andThen(next.handler),
-        observed == null ? next.observed : observed);
+  /// Runs the portable binding before this adapter's observer, preserving its native options.
+  public EventListener precededBy(Consumer<BrowserEvent> first) {
+    return new EventListener(type, options, first.andThen(handler), observed);
   }
 
   /// The listener's identity on its element: one listener per type and phase, as with

@@ -1,4 +1,4 @@
-package dev.nthings.tessera.internal.live;
+package dev.nthings.tessera.internal.portable;
 
 import static dev.nthings.tessera.core.Elements.article;
 import static dev.nthings.tessera.core.Elements.div;
@@ -7,9 +7,9 @@ import static dev.nthings.tessera.core.Elements.li;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.ul;
-import static dev.nthings.tessera.internal.live.LiveDom.dom;
-import static dev.nthings.tessera.internal.live.LiveDom.page;
-import static dev.nthings.tessera.internal.live.LiveDom.semantics;
+import static dev.nthings.tessera.internal.portable.LinkedDom.dom;
+import static dev.nthings.tessera.internal.portable.LinkedDom.page;
+import static dev.nthings.tessera.internal.portable.LinkedDom.semantics;
 import static dev.nthings.tessera.support.Snapshots.render;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -81,7 +81,7 @@ class KeyedIdentityTest {
   }
 
   @Test
-  @DisplayName("a key repeated among siblings is reported in both backends")
+  @DisplayName("a key repeated among siblings is reported in the document and portable tree")
   void duplicateSiblingKeysAreReported() {
     var repeated = keyedFields(List.of("a", "a"));
 

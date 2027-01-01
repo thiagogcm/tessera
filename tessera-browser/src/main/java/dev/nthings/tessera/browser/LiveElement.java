@@ -10,8 +10,8 @@ import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.authoring.ControlValues;
 import dev.nthings.tessera.internal.engine.Placement;
-import dev.nthings.tessera.internal.mount.ControlProperties;
 import dev.nthings.tessera.internal.mount.EventListener;
 import dev.nthings.tessera.internal.mount.LiveBehavior;
 import dev.nthings.tessera.internal.mount.WidgetBinding;
@@ -38,7 +38,7 @@ public final class LiveElement
 
   private final TagElement host;
   private final Map<EventListener.Key, EventListener> events = new LinkedHashMap<>();
-  private ControlProperties controls = ControlProperties.UNCONTROLLED;
+  private ControlValues controls = ControlValues.NONE;
   private @Nullable WidgetBinding widget;
 
   private LiveElement(TagElement host) {
@@ -120,7 +120,7 @@ public final class LiveElement
         EventListener.of(
             Events.INPUT,
             event -> handler.accept(event.control().value()),
-            ControlProperties.Kind.VALUE));
+            EventListener.Kind.VALUE));
   }
 
   /// Reports the checked state on a native `change` event from a checkbox or radio.
@@ -129,7 +129,7 @@ public final class LiveElement
         EventListener.of(
             Events.CHANGE,
             event -> handler.accept(event.control().checked()),
-            ControlProperties.Kind.CHECKED));
+            EventListener.Kind.CHECKED));
   }
 
   /// Reports the selected values of a multiple select in option order on a native `input` event.
@@ -138,7 +138,7 @@ public final class LiveElement
         EventListener.of(
             Events.INPUT,
             event -> handler.accept(event.control().selectedValues()),
-            ControlProperties.Kind.SELECTION));
+            EventListener.Kind.SELECTION));
   }
 
   /// Adds `child` as the next child. Throws IllegalStateException for a void host.
@@ -181,6 +181,6 @@ public final class LiveElement
   }
 
   Placement.Host<LiveContext, LiveBehavior> capture() {
-    return new Placement.Host<>(host, new LiveBehavior.Bindings(events, controls, widget));
+    return new Placement.Host<>(host, new LiveBehavior.Bindings(events, controls, widget, false));
   }
 }

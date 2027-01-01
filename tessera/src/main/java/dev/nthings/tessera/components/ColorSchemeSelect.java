@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.select;
 import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.Visibility;
 import java.util.List;
 
 /// Native scheme picker. Shares the saved preference, its restoration and cross-tab updates with
@@ -63,7 +64,7 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
   private static void styles(ComponentStyle<ColorSchemeSelect> scope) {
     scope.select(
         ":root[data-color-scheme] :scope:not(:defined) > select",
-        s -> s.css("visibility", "hidden"));
+        s -> s.visibility(Visibility.HIDDEN));
   }
 
   @Override

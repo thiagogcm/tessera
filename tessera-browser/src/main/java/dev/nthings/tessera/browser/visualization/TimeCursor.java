@@ -306,7 +306,7 @@ public final class TimeCursor {
                   case "Enter", " " -> commit(current);
                   case "Escape" -> {
                     // Let a describing tooltip handle the same Escape.
-                    root.update(TimeCursor.this::clear).run();
+                    root.update(TimeCursor.this::clear);
                     return;
                   }
                   default -> {
@@ -346,12 +346,10 @@ public final class TimeCursor {
     }
 
     private void commit(Sample<T> sample) {
-      root.update(
-              () -> {
-                seek(sample.time());
-                select.accept(sample);
-              })
-          .run();
+      root.update(() -> {
+        seek(sample.time());
+        select.accept(sample);
+      });
     }
   }
 

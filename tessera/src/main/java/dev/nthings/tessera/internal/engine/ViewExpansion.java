@@ -98,9 +98,9 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   /// Lowers content of either backend. Content of the other one is reported and left out.
   protected abstract ViewNode<M> backend(BackendContent content, ExpansionContext context);
 
-  /// The payload of an element that carries `interaction` and, from its own placement, `payload`.
+  /// The payload of an element that carries behavior and, from its own placement, `payload`.
   protected abstract @Nullable M interact(
-      Interaction interaction, @Nullable M payload, Location location, ExpansionContext context);
+      TagData element, @Nullable M payload, Location location, ExpansionContext context);
 
   /// Whether interactive elements show their initial state without running.
   protected boolean still() {
@@ -407,9 +407,9 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var payload = placed;
     var initial = element.initial;
     var interaction = element.interaction;
-    if (interaction != Interaction.NONE) {
-      payload = interact(interaction, placed, location, context);
-      if (still()) {
+    if (interaction != Interaction.NONE || element.behavior != null || element.tooltip != null) {
+      payload = interact(element, placed, location, context);
+      if (still() && interaction != Interaction.NONE) {
         initial = interaction.initial(initial);
         if (interaction.click() != null && tagName == HtmlTag.BUTTON) {
           attrs.put("disabled", "");
@@ -587,8 +587,15 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     return null;
   }
 
+  /// A self-contained root has no document head or late contributions to collect before linking.
+  protected final List<LinkedNode<M>> expandRoot(Function<C, ? extends Content> content) {
+    var nodes = link(expandWith("Expand", content, root));
+    ViewValidation.check(nodes, state);
+    return nodes;
+  }
+
   /// Resolves references, late slots and tooltip companions of `node` into linked nodes.
-  public List<LinkedNode<M>> link(ViewNode<M> node) {
+  protected final List<LinkedNode<M>> link(ViewNode<M> node) {
     return new ReferenceLinker<M>(state).link(node);
   }
 

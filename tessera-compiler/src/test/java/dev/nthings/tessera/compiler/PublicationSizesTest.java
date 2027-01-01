@@ -205,7 +205,7 @@ class PublicationSizesTest {
     assertThat(publication.sizes().files())
         .filteredOn(file -> "/search/index.bin".equals(file.path()))
         .containsExactly(new File("/search/index.bin", 5, false));
-    assertThat(publication.bundles())
+    assertThat(publication.page("/").bundles())
         .hasSize(2)
         .allSatisfy(bundle -> {
           assertThat(bundle.resources())

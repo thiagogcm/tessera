@@ -35,7 +35,17 @@ public record RenderedPage(CompiledPage compiled, Document dom) {
   /// The page at `route` of `site`, with the route's CSS and response headers. Its assets are
   /// empty: the site publishes them in [CompiledSite#assets()].
   public static RenderedPage of(CompiledSite site, String route) {
-    return of(site.page(route));
+    var page = site.page(route);
+    return of(
+        new CompiledPage(
+            page.html(),
+            site.css(route),
+            List.of(),
+            page.headers(),
+            page.bundles(),
+            page.workers(),
+            page.embedded(),
+            page.warnings()));
   }
 
   public static RenderedPage of(CompiledPage compiled) {

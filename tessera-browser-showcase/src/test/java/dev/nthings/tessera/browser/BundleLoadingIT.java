@@ -55,7 +55,7 @@ class BundleLoadingIT {
   @DisplayName("a failing resource keeps that entry's fallback usable while the other entry mounts")
   void failingResourcesKeepTheFallback(Session session) {
     var site = session.fixture().site();
-    var home = Jsoup.parse(Objects.requireNonNull(site.pages().get("/")));
+    var home = Jsoup.parse(Objects.requireNonNull(site.page("/").html()));
     var app = home.expectFirst("#app");
     var launcher = app.attr("data-tessera-entry");
     var image = app.attr("data-tessera-image");
@@ -152,7 +152,7 @@ class BundleLoadingIT {
   void activationDelaysTheDownload(Session session) {
     var page = session.page();
     var home =
-        Jsoup.parse(Objects.requireNonNull(session.fixture().site().pages().get("/activation")));
+        Jsoup.parse(Objects.requireNonNull(session.fixture().site().page("/activation").html()));
     var app = home.expectFirst("#app");
     var requested = new ArrayList<String>();
     page.onRequest(request -> requested.add(request.url()));
@@ -224,7 +224,7 @@ class BundleLoadingIT {
   void lateDownload(Session session) {
     var page = session.page();
     var fallback =
-        Jsoup.parse(Objects.requireNonNull(session.fixture().site().pages().get("/activation")));
+        Jsoup.parse(Objects.requireNonNull(session.fixture().site().page("/activation").html()));
     var launcher = fallback.expectFirst("#app").attr("data-tessera-entry");
     var pending = new ArrayList<Route>();
     var scripts = new ArrayList<Route>();

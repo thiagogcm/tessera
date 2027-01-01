@@ -5,7 +5,6 @@ import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Picture;
 import dev.nthings.tessera.components.SearchPalette;
-import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Scope;
@@ -56,8 +55,6 @@ public abstract class WidgetBridge {
   /// so one that changes position keeps its identity.
   public record SearchResult(ElementRef ref, SearchPalette.Result result, String searchText) {}
 
-  public record SectionParts(TagElement section, TagElement body) {}
-
   /// The parts of `tabs`. Controlled tabs render `selection` instead of their own.
   public abstract TabsParts tabs(
       ContentTabs tabs, ViewContext context, boolean controlled, @Nullable String selection);
@@ -66,7 +63,7 @@ public abstract class WidgetBridge {
 
   public abstract SearchParts search(SearchPalette palette);
 
-  public abstract SectionParts section(Section section);
+  public abstract TagElement searchTrigger(SearchPalette palette);
 
   /// The viewport range in which `picture` shows its fallback image, as a media query.
   public abstract String fallbackMedia(Picture picture);

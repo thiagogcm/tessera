@@ -23,14 +23,12 @@ import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.PlotFrame;
-import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries.Aligned;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.function.Function;
-import org.jspecify.annotations.Nullable;
 
 /// A live minute, two synchronized plots and an inspector that survives the rolling horizon.
 final class ServiceDemo {
@@ -47,7 +45,6 @@ final class ServiceDemo {
   private final ServiceInspector inspector = new ServiceInspector(live, filters);
   private final ServiceCheckouts checkouts = new ServiceCheckouts(view, filters, inspector);
   private final ServiceSamples samples = new ServiceSamples(live, inspector);
-  private @Nullable ServiceChart prepared;
 
   static BrowserRoot mount(String host) {
     return BrowserRoot.mount(host, new ServiceDemo()::render);
@@ -86,18 +83,10 @@ final class ServiceDemo {
                 .child(chart.samples(Optional.empty(), sample -> text(clock(sample.time())))));
   }
 
-  private ServiceChart chart(RegularSeries<Report> data) {
-    if (prepared == null || prepared.series() != data.series()) {
-      prepared = new ServiceChart(data, filters.previous());
-    }
-    return prepared;
-  }
-
   private Content render(LiveContext context) {
     var root = context.root();
     var time = overview.controls();
-    var data = filters.visible();
-    var chart = chart(data);
+    var chart = filters.chart();
     var active = cursor.current(chart.readings);
     var position = cursor.position(chart.readings);
     var pinned = filters.pinned().filter(_ -> filters.sameFilters());
@@ -156,7 +145,10 @@ final class ServiceDemo {
                     (bucket, bar) -> filters.band(bucket, bar)),
                 detail(chart),
                 small(
-                        "Arrows pause live updates to inspect seconds. Tab keeps your place across charts. Enter pins a second. Escape clears the cursor. Click or tap to keep the counts at a second. Choose a count to inspect the requests.")
+                        "Arrows pause live updates to inspect seconds. Tab keeps your place across"
+                            + " charts. Enter pins a second. Escape clears the cursor. Click or tap"
+                            + " to keep the counts at a second. Choose a count to inspect the"
+                            + " requests.")
                     .textColor(DIM),
                 note(),
                 checkouts.render(),
@@ -170,7 +162,9 @@ final class ServiceDemo {
             div(overview).fontSize(px(11)).textColor(DIM),
             div(time.endpoints("Start", "End")).accentColor(MINT).fontSize(px(14)),
             small(
-                    "Overview of all checkouts · 60 seconds retained. Drag to select seconds or tap to center. Use + and − to zoom, arrows to pan, Home to reset and Escape to cancel.")
+                    "Overview of all checkouts · 60 seconds retained. Drag to select seconds or tap"
+                        + " to center. Use + and − to zoom, arrows to pan, Home to reset and Escape"
+                        + " to cancel.")
                 .textColor(DIM))
         .grid()
         .gap(px(8))
@@ -347,7 +341,8 @@ final class ServiceDemo {
   private static TagElement note() {
     return small(
             text(
-                "Traffic gaps mark missing reports. Latency also skips seconds without matches. The dashed line is the median. The area above the median extends to "),
+                "Traffic gaps mark missing reports. Latency also skips seconds without matches. The"
+                    + " dashed line is the median. The area above the median extends to "),
             span("p95")
                 .underline()
                 .tabIndex(0)

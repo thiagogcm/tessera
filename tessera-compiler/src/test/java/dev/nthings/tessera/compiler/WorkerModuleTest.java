@@ -104,17 +104,18 @@ class WorkerModuleTest {
         .containsKeys(imports.get("tessera:workers").string(), imports.get("page-only").string());
 
     var ids = List.of("sum:lib/a.wasm", "sum:add.js", "sum:lib/index.js", "sum:job.js");
-    assertThat(site.workers())
+    assertThat(site.pages().values().stream().flatMap(page -> page.workers().stream()))
         .extracting(PublishedWorker::page, PublishedWorker::name, w -> w.resources().keySet())
         .containsExactly(
             tuple("/index.html", "sum", Set.copyOf(ids)),
             tuple("/other/index.html", "sum", Set.copyOf(ids)));
-    var published = site.workers().getFirst();
+    var published = site.page("/").workers().getFirst();
     assertThat(published.resources())
         .containsEntry("sum:job.js", entry)
         .containsEntry("sum:lib/a.wasm", base + "/lib/a.wasm")
         .doesNotContainEntry(
-            "sum:lib/a.wasm", site.workers().getLast().resources().get("sum:lib/a.wasm"));
+            "sum:lib/a.wasm",
+            site.page("/other").workers().getFirst().resources().get("sum:lib/a.wasm"));
     assertThat(published.bytes())
         .isEqualTo(
             published.resources().values().stream()

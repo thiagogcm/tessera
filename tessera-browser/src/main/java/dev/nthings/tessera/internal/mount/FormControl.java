@@ -1,6 +1,7 @@
 package dev.nthings.tessera.internal.mount;
 
 import dev.nthings.tessera.core.HtmlTag;
+import dev.nthings.tessera.internal.authoring.ControlValues;
 import dev.nthings.tessera.internal.dom.ControlCodec;
 import dev.nthings.tessera.internal.dom.Dom;
 import dev.nthings.tessera.internal.engine.ControlSemantics;
@@ -40,7 +41,7 @@ final class FormControl {
             node,
             "input",
             _ -> {
-              if (bindings().isControlled()) {
+              if (!bindings().isEmpty()) {
                 root.invalidate();
               }
             }));
@@ -68,7 +69,7 @@ final class FormControl {
         : null;
   }
 
-  private ControlProperties bindings() {
+  private ControlValues bindings() {
     return LiveBehavior.bindings(tag).controls();
   }
 
@@ -96,15 +97,15 @@ final class FormControl {
   }
 
   private boolean pending() {
-    return retained != null || bindings().isControlled();
+    return retained != null || !bindings().isEmpty();
   }
 
   /// Whether the native state must return after the patch: a binding hands a property back to the
   /// browser, or the options of a browser-owned select with a typed default may change.
-  private boolean keepsState(ControlProperties previous, LinkedNode.Defaults defaults) {
+  private boolean keepsState(ControlValues previous, LinkedNode.Defaults defaults) {
     var next = bindings();
     if (tag.tag() == HtmlTag.SELECT) {
-      return !next.isControlled() && (defaults.selection() || previous.isControlled());
+      return next.isEmpty() && (defaults.selection() || !previous.isEmpty());
     }
     return (previous.value() != null && next.value() == null)
         || (previous.checked() != null && next.checked() == null);

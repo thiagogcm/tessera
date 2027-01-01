@@ -25,6 +25,7 @@ import dev.nthings.tessera.visualization.TimeViewport;
 import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.LongConsumer;
 import org.jspecify.annotations.Nullable;
 
 /// Horizontal range selection on a full-domain overview. Keep one instance per stable host and key
@@ -40,7 +41,13 @@ public final class TimeBrush {
   private final ElementRef surface = ElementRef.anonymous();
   private final ElementRef preview;
   private final double svgWidth;
-  private final BiConsumer<BrowserServices, SvgPoint> pick;
+  private final Tap pick;
+
+  @FunctionalInterface
+  private interface Tap {
+    void accept(BrowserServices services, SvgPoint point, long time);
+  }
+
   private final WheelZoom zoom = new WheelZoom();
   private @Nullable Drag drag;
 
@@ -64,7 +71,7 @@ public final class TimeBrush {
     }
   }
 
-  private TimeBrush(double svgWidth, BiConsumer<BrowserServices, SvgPoint> pick) {
+  private TimeBrush(double svgWidth, Tap pick) {
     preview = svgWidth == 0 ? surface : ElementRef.anonymous();
     this.svgWidth = svgWidth;
     this.pick = pick;
@@ -78,7 +85,7 @@ public final class TimeBrush {
 
   /// The surface's bounding rectangle spans the domain and receives the preview properties.
   public static TimeBrush html() {
-    return new TimeBrush(0, (_, _) -> {});
+    return new TimeBrush(0, (_, _, _) -> {});
   }
 
   /// Tap a visible bar using the same projection as the overview.
@@ -97,7 +104,11 @@ public final class TimeBrush {
     if (!(width > 0 && Double.isFinite(width))) {
       throw new IllegalArgumentException("Expected a positive finite SVG width");
     }
-    return new TimeBrush(width, pick);
+    return new TimeBrush(width, (services, point, _) -> pick.accept(services, point));
+  }
+
+  static TimeBrush timeline(int width, LongConsumer center) {
+    return new TimeBrush(width, (_, _, time) -> center.accept(time));
   }
 
   /// Place this optional band over the SVG in a positioned wrapper with a background. It follows
@@ -207,7 +218,7 @@ public final class TimeBrush {
     var p = at.orElseThrow();
     if (Math.abs(e.clientX() - active.x()) < TAP_SLOP) {
       if (svgWidth > 0 && Math.abs(e.clientY() - active.y()) < TAP_SLOP) {
-        root.update(() -> pick.accept(root.services(), p)).run();
+        root.update(() -> pick.accept(root.services(), p, time(view, p)));
       }
       return;
     }
@@ -293,7 +304,7 @@ public final class TimeBrush {
 
   private static void commit(BrowserRoot root, TimeNavigation navigation, TimeViewport next) {
     if (!next.equals(navigation.viewport())) {
-      root.update(() -> navigation.navigate(next)).run();
+      root.update(() -> navigation.navigate(next));
     }
   }
 }

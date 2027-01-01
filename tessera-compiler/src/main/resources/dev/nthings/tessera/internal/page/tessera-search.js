@@ -12,7 +12,7 @@ function indexPage(page) {
     const href = id ? url.href + "#" + encodeURIComponent(id) : url.href;
     return {
       href, title, text, description: page.description, category: page.category,
-      parent: id ? page.title : "", pageTitle, preceding: texts.slice(0, position),
+      parent: id ? page.title : "", pageTitle, texts, position,
       fields: [normalize(title), keywords, description, normalize(text)],
     };
   }
@@ -108,7 +108,9 @@ function textFragment(entry, { start, end }) {
   const after = near[last + 1];
   // The browser opens the first occurrence on the page, which must not precede this section.
   const quote = cut(before ? first - 1 : first, after ? last + 1 : last);
-  if (entry.preceding.some((text) => text.includes(quote))) return "";
+  for (let i = 0; i < entry.position; i++) {
+    if (entry.texts[i].includes(quote)) return "";
+  }
   const encode = (text) => encodeURIComponent(text).replaceAll("-", "%2D");
   return ":~:text=" + (before ? encode(before.segment) + "-," : "") + encode(cut(first, last)) +
     (after ? ",-" + encode(after.segment) : "");

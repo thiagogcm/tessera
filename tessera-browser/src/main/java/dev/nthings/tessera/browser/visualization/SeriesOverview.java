@@ -15,7 +15,6 @@ import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesView;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.LongFunction;
@@ -36,8 +35,10 @@ public final class SeriesOverview<T> implements LiveComponent {
   private final CssColor accent;
   private final LongFunction<String> format;
   private final Function<RegularSeries<T>, SeriesChart<T>> prepare;
-  private @Nullable RegularSeries<T> prepared;
-  private @Nullable SeriesChart<T> chart;
+
+  private record Prepared<T>(RegularSeries<T> source, SeriesChart<T> chart) {}
+
+  private @Nullable Prepared<T> prepared;
   private @Nullable TimeBrush brush;
 
   /// Prepare the chart once per displayed overview snapshot. Use the supplied series and a stable
@@ -73,25 +74,24 @@ public final class SeriesOverview<T> implements LiveComponent {
   @Override
   public Content expand(LiveContext context) {
     var series = view.overview();
-    if (chart == null || prepared != series) {
+    if (prepared == null || prepared.source() != series) {
       var next = prepare.apply(series);
       var plot = next.plot();
       if (!plot.window().equals(series.window())
-          || (chart != null && plot.width() != chart.plot().width())) {
+          || (prepared != null && plot.width() != prepared.chart().plot().width())) {
         throw new IllegalArgumentException("Use the full time domain and a stable SVG width");
       }
-      chart = next;
-      prepared = series;
+      prepared = new Prepared<>(series, next);
     }
+    var chart = prepared.chart();
     if (brush == null) {
-      brush = TimeBrush.svg(chart.plot().width(), (_, point) -> center(point.x()));
+      brush = TimeBrush.timeline(chart.plot().width(), this::center);
     }
     return overview(context.root(), chart, brush);
   }
 
-  private void center(double x) {
+  private void center(long time) {
     var current = view.viewport();
-    long time = Objects.requireNonNull(chart).plot().timeAt(x);
     view.navigate(
         current.window().equals(current.domain())
             ? current.centeredBuckets(time, tapBuckets)
@@ -133,7 +133,8 @@ public final class SeriesOverview<T> implements LiveComponent {
                   .child(selection);
               return Elements.div(
                       Elements.span(
-                              "Use arrows to pan, plus and minus to zoom, Home to reset and Escape to cancel a drag.")
+                              "Use arrows to pan, plus and minus to zoom, Home to reset and Escape"
+                                  + " to cancel a drag.")
                           .id(keys)
                           .visuallyHidden(),
                       brush.bind(root, svg, view),

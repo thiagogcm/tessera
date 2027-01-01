@@ -42,7 +42,7 @@ class SourceInspectionIT {
     assertThat(data(reply).getAsJsonArray("stylesheets").asList())
         .hasSize(2)
         .extracting(url -> url.getAsString())
-        .containsExactlyElementsOf(monitor.site().stylesheets("/"));
+        .containsExactlyElementsOf(monitor.site().page("/").stylesheets());
     var result = report(reply);
     assertThat(result.get("computed").getAsString()).isEqualTo("300px");
     var nodes = objects(result, "nodes");
@@ -97,7 +97,8 @@ class SourceInspectionIT {
                   main()
                       .child(
                           rawHtml(
-                              "<article data-src=\"thumbnail.png\"><button>Expand photo</button></article>"));
+                              "<article data-src=\"thumbnail.png\"><button>Expand"
+                                  + " photo</button></article>"));
               return PageDocument.of("Gallery", view);
             });
     assertThat(objects(report(reply), "boxes"))

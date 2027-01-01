@@ -7,6 +7,7 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.TableLayout;
+import java.util.ArrayDeque;
 import java.util.List;
 import org.jsoup.nodes.Element;
 import org.jspecify.annotations.Nullable;
@@ -70,6 +71,21 @@ class TableColumnsTest {
     assertThat(page.element("th:last-child a")).hasAttribute("href", "/checks/time/up/");
     assertThat(page.elements("tbody tr")).isEmpty();
     assertThat(renderMain(table).elements("a")).isEmpty();
+  }
+
+  @Test
+  void displaysTheReadingThatDeterminedTheOrder() {
+    var backlog = new ArrayDeque<>(List.of(12, 3, 8));
+    var queued =
+        TableColumn.<String, Integer>of("Queued", _ -> backlog.poll())
+            .format(n -> n + " tasks")
+            .sortable("queue", Integer::compare);
+    var workers = TableColumns.of((String name) -> name, queued);
+    var page =
+        renderMain(workers.table("workers", "Workers", List.of("a", "b", "c"), queued.ascending()));
+    assertThat(page.elements("tbody td"))
+        .extracting(Element::text)
+        .containsExactly("3 tasks", "8 tasks", "12 tasks");
   }
 
   @Test

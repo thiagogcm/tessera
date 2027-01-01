@@ -80,9 +80,9 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.MARGIN_INLINE_END, length);
   }
 
-  /// `background` set to a single color.
+  /// Sets only the fill color, preserving images and their sizing in either call order.
   default SELF bg(CssColor color) {
-    return put(this, CssProperty.BACKGROUND, color);
+    return put(this, CssProperty.BACKGROUND_COLOR, color);
   }
 
   /// Replaces the entire background, including prior image and size declarations.
@@ -202,8 +202,7 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.FIELD_SIZING, "content");
   }
 
-  /// `background-image` layers, first on top, over the [#bg(CssColor)] color. Setting the
-  /// background again removes them, so write the color first.
+  /// `background-image` layers, first on top, over the [#bg(CssColor)] color.
   default SELF backgroundImage(CssImage first, CssImage... rest) {
     return put(this, CssProperty.BACKGROUND_IMAGE, first, rest);
   }

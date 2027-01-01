@@ -148,7 +148,7 @@ Share one sheet for sites whose visitors move between many similar pages. If vis
 var compiler = Compiler.forSite()
     .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE));
 var site = compiler.compile(definition);
-for (var url : site.stylesheets("/guide/")) {
+for (var url : site.page("/guide/").stylesheets()) {
   System.out.println(url + " " + site.assets().get(url).byteLength());
 }
 ```
@@ -191,13 +191,13 @@ var texture = new DesignToken.Image("texture", CssImage.none());
 var page =
     Compiler.forPage()
         .withTheme(Theme.defaults().with(texture, CssImage.url(paper.dataUrl())))
-        .withDocumentStyles(document -> document.stylesheet(
-            "@font-face { font-family: Inter; src: url(" + inter.dataUrl() + ") }"))
         .compile(PageDocument.of("Report", main(
             header(h1("Report")).backgroundImage(texture),
-            footer(p("End")).backgroundImage(texture))));
+            footer(p("End")).backgroundImage(texture))),
+            FontFace.of("Inter", inter).withWeight(100, 900));
 ```
 
+- The compiler embeds each standalone font source in inline output. External output publishes the files and honors font preloads. Use `SiteDefinition.withFonts` for a site.
 - A data URL takes about a third more bytes than its file, and each place that writes it holds a copy. Store an image that several styles use in a `DesignToken.Image`, as above. The page then holds it once, in a custom property.
 - `sizes().embedded()` counts these bytes in the `stylesheet` entry. Compare them with `asset.byteLength()`.
 - Under external output, register the file and use `asset.url()`, so that the browser can cache it.
@@ -216,15 +216,16 @@ erDiagram
     SITE_DEFINITION ||--|| COMPILED_SITE : "Compiler.forSite().compile()"
     COMPILED_SITE ||--|{ HTML_PAGE : "pages() in route order"
     COMPILED_SITE ||--|{ PUBLISHED_FILE : "assets(): files, CSS, JS, wasm, search-index.json, sitemap.xml"
-    COMPILED_SITE ||--o{ PAGE_HEADERS : "headers() by route"
+    HTML_PAGE ||--o{ PAGE_HEADERS : "headers()"
 ```
 
 | Result type | Accessors |
 | --- | --- |
 | `CompiledPage` | `html()`, `css()`, `assets()`, `headers()`, `bundles()`, `workers()`, `embedded()`, `warnings()`, `sizes()` |
-| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `redirects()`, `bundles()`, `workers()`, `embedded()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
+| `CompiledSite` | `pages()` in route order, `page(route)`, `css(route)`, `assets()`, `siteHeaders()`, `redirects()`, `siteWarnings()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
+| `CompiledSite.Route` | `html()`, `stylesheets()`, `headers()`, `bundles()`, `workers()`, `embedded()`, `warnings()` |
 
-`site.stylesheets("/guide/")` gives the generated stylesheet URLs in link order. The full map uses the same normalized keys as `site.pages()`. Read the files from `site.assets()` or use `site.page("/guide/").css()` for the combined text. Use `site.pages()` to read HTML without decoding CSS.
+`site.page("/guide/")` looks up the normalized route. Its `stylesheets()` lists the generated paths in link order. Read individual files from `site.assets()` or call `site.css("/guide/")` to decode and join them. Route lookup leaves the stylesheets encoded. `site.warnings()` combines route and site diagnostics in publication order.
 
 ## Measure published bytes
 

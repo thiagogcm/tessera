@@ -13,6 +13,7 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TableLayout;
@@ -43,6 +44,22 @@ public final class DataTable extends BuiltinScope<DataTable> {
 
   /// Tables with more columns than this are set in small type on paper.
   private static final int WIDE_COLUMNS = 6;
+
+  /// A shadow at each edge of the region that hides columns, drawn from a sticky sliver in the grid
+  /// cell of the table. Its scroll timeline has no progress in a region that does not scroll, which
+  /// leaves it transparent. The effect follows the reader's scrolling and moves nothing, so it also
+  /// shows when they ask for reduced motion.
+  private static final String EDGE_SHADOWS =
+      ":scope::before,:scope::after{content:\"\";grid-area:1/1;position:sticky;z-index:3;"
+          + "inline-size:1px;pointer-events:none;opacity:0;box-shadow:0 0 .75rem .25rem "
+          + Tokens.TEXT_PRIMARY.mixTransparent(30).toCss()
+          + ";animation:tessera-table-start linear both;animation-timeline:scroll(nearest inline)}"
+          + ":scope::before{inset-inline-start:-1px;justify-self:start}"
+          + ":scope::after{inset-inline-end:-1px;justify-self:end;"
+          + "animation-name:tessera-table-end}"
+          + "@keyframes tessera-table-start{10%,to{opacity:1}}"
+          + "@keyframes tessera-table-end{from,90%{opacity:1}}"
+          + "@media print{:scope::before,:scope::after{display:none}}";
 
   private final String caption;
   private final TableGrid grid;
@@ -192,7 +209,8 @@ public final class DataTable extends BuiltinScope<DataTable> {
   void configureScope(ComponentStyle<DataTable> scope) {
     scope
         .root(s ->
-            s.overflow(Overflow.AUTO)
+            s.grid()
+                .overflow(Overflow.AUTO)
                 .minInlineSize(CssLength.px(0))
                 .maxInlineSize(CssLength.pct(100))
                 .container(TABLE)
@@ -202,7 +220,9 @@ public final class DataTable extends BuiltinScope<DataTable> {
         .select(
             ":scope > table",
             s ->
-                s.inlineSize(CssLength.pct(100))
+                s.gridRow(GridPlacement.at(1))
+                    .gridColumn(GridPlacement.at(1))
+                    .inlineSize(CssLength.pct(100))
                     .tableLayout(layout)
                     .borderSeparateZero()
                     .textAlign(TextAlign.START))
@@ -234,6 +254,11 @@ public final class DataTable extends BuiltinScope<DataTable> {
             STICKY_CELLS,
             s -> s.sticky().insetInlineStart(CssLength.px(0)).zIndex(1).bg(Tokens.SURFACE_CARD));
 
+    scope.stylesheet(EDGE_SHADOWS);
+    if (stickyFirstColumn) {
+      // The columns on that side are hidden by the sticky one, not by the edge.
+      scope.stylesheet(":scope::before{display:none}");
+    }
     var offset = stickyHead;
     if (offset != null) {
       // Clipping the block axis leaves the region scrolling on one axis only, so its head sticks to

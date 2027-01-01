@@ -165,7 +165,7 @@ and give the table a `scopeId`.
 
 ## Scroll, stick, and stack on narrow viewports
 
-`DataTable.of(caption, grid)` wraps the table in a labelled, keyboard-scrollable region that scrolls horizontally whenever columns exceed the container width.
+`DataTable.of(caption, grid)` wraps the table in a labelled, keyboard-scrollable region that scrolls horizontally whenever columns exceed the container width. A shadow marks each edge that hides columns.
 
 | Option | Behavior |
 | --- | --- |

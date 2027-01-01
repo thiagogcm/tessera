@@ -384,7 +384,7 @@ Remove the unsupported state or use the appropriate native control.
 
 Repeated landmarks of the same kind lack distinct accessible names
 
-Give repeated landmarks distinct names using `.ariaLabel(...)` or `.ariaLabelledBy(...)`.
+Give repeated landmarks distinct names using `.ariaLabel(...)` or `.ariaLabelledBy(...)`. Tables are named by their [plain caption](tables.md#caption-a-table).
 
 ## multiple-main
 

@@ -9,6 +9,7 @@ import static dev.nthings.tessera.support.SiteFixtures.documentationRoutes;
 
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Card;
+import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
@@ -216,6 +217,21 @@ class SiteArtifactsTest {
     assertThat(entry.get("headings").list())
         .extracting(item -> item.get("text").string())
         .containsExactly("First", "Second");
+  }
+
+  @Test
+  @DisplayName("the text of closed tabs is indexed, except in a tab the reader cannot open")
+  void indexesClosedTabs() {
+    var tabs =
+        ContentTabs.of("Build tool")
+            .tab("maven", "Maven", p("Run verify"))
+            .tab("gradle", "Gradle", p("Run check"))
+            .disabledTab("bazel", "Bazel", p("Not supported yet"));
+    var page = PageDocument.of("Build", main(tabs));
+    var site = Compiler.forSite().compile(SiteDefinition.of(SiteRoute.of("/", page)));
+    var entry = Json.parse(site.searchIndexJson()).list().getFirst();
+
+    assertThat(entry.get("text").string()).isEqualTo("Run verify Run check");
   }
 
   @Test

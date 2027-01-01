@@ -50,6 +50,19 @@ class TabsIT {
   }
 
   @BothEngines
+  @DisplayName("a link into a closed tab selects it, and only one panel stays open")
+  void linkOpensClosedTab(Session session) {
+    var page = session.page();
+    session.open("/tabs/");
+    var sent = tab(session.role(AriaRole.TABLIST, "Mailboxes"), "Sent");
+
+    page.evaluate("id => { location.hash = id; }", sent.getAttribute("aria-controls"));
+    assertSelected(sent);
+    assertThat(session.text("Sent messages")).isVisible();
+    assertThat(session.text("Drafts messages")).isHidden();
+  }
+
+  @BothEngines
   void staticMailboxesSwitchWithTheKeyboard(Session session) {
     session.open("/tabs/static/");
     var list = session.role(AriaRole.TABLIST, "Mailboxes");

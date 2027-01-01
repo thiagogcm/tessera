@@ -455,6 +455,8 @@ var close =
 
 `ContentTabs.of(label).tab(key, label, content)` incorporates each tab key into tab and panel IDs. Blank keys throw `IllegalArgumentException`, and duplicate keys report `duplicate-tab`. On static pages, its bundled module manages selection and keyboard focus; in browser roots, wrap it with [`LiveTabs`](browser-rendering.md#adapt-portable-widgets).
 
+The text of a closed tab stays within reach. Find in page, a link to an element in the panel, and a [text fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment/Text_fragments) each select the tab that holds their target, and the [search index](sites.md#add-navigation-and-search) includes its prose. The panel of a disabled tab stays out of all four.
+
 For a decorative icon before the visible label, use `tab(key, label, icon, content)` or `disabledTab(key, label, icon, content)`. The icon must be non-interactive. The text label names both the tab and its panel.
 
 Call `onClick(action)` on a `Button` or any element to run Java code in a browser root. See [Mount a view](browser-rendering.md#mount-a-view) for this and the other handlers.

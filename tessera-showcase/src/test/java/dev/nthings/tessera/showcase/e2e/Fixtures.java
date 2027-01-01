@@ -4,6 +4,7 @@ import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.blockquote;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.core.Elements.el;
 import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.h2;
@@ -41,6 +42,7 @@ import dev.nthings.tessera.components.TableGrid.Merge;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.MathTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Animation;
@@ -283,8 +285,8 @@ final class Fixtures {
         StepList.of("Step"));
   }
 
-  /// Every heading level between paragraphs, one of them with a word wider than a phone, in each of
-  /// the two containers for long text.
+  /// Every heading level between paragraphs, one of them with a word wider than a phone, then a
+  /// formula wider than a phone, in each of the two containers for long text.
   private static TagElement articlePage() {
     return main()
         .child(DocLayout.of(article()).scopeId("layout"))
@@ -311,7 +313,15 @@ final class Fixtures {
           p("First paragraph at level " + level),
           p("Second paragraph with " + "a".repeat(64) + " at level " + level));
     }
-    return article;
+    // One row, because Firefox breaks lines between the children of the root.
+    var sum = el(MathTag.MROW);
+    for (var i = 1; i <= 20; i++) {
+      sum.children(
+          el(MathTag.MFRAC).children(el(MathTag.MN).text("1"), el(MathTag.MN).text("" + i)),
+          el(MathTag.MO).text("+"));
+    }
+    sum.child(el(MathTag.MI).text("x"));
+    return article.child(div(el(MathTag.MATH).attr("display", "block").child(sum)));
   }
 
   private static TagElement fontSettingsPage() {

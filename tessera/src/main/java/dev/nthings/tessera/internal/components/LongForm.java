@@ -2,6 +2,7 @@ package dev.nthings.tessera.internal.components;
 
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Tokens;
 import java.util.function.BiConsumer;
@@ -21,6 +22,11 @@ public final class LongForm {
 
   /// An element without styles of its own, from a class or a component scope.
   private static final String PLAIN = ":not([class], [data-scope])";
+
+  /// The element around a formula on a line of its own. It scrolls in place of the formula, because
+  /// Firefox ignores `overflow` on `math`.
+  private static final String FORMULA =
+      " :is(div, p)" + PLAIN + ":has(> math[display=block]:only-child)";
 
   private LongForm() {}
 
@@ -51,6 +57,10 @@ public final class LongForm {
             s.border(Border.none())
                 .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
                 .my(CssLength.rem(2.25)));
+    // The padding keeps tall symbols inside the box.
+    select.accept(
+        column + FORMULA,
+        s -> s.my(Tokens.SPACE_4).py(Tokens.SPACE_1).overflow(Overflow.AUTO, Overflow.HIDDEN));
     heading(column, select, 1, CssLength.rem(2.5), Tokens.SPACE_4, 1.2);
     heading(column, select, 2, CssLength.rem(2.25), Tokens.SPACE_3, 1.3);
     heading(column, select, 3, CssLength.rem(1.75), Tokens.SPACE_2, 1.4);
@@ -64,6 +74,11 @@ public final class LongForm {
         column + " > " + first + ", " + column + " > section" + PLAIN + ":first-child > " + first,
         s -> s.mt(CssLength.px(0)));
     select.accept(column + " > :last-child:last-child", s -> s.mb(CssLength.px(0)));
+  }
+
+  /// The rules for paper, which cannot scroll, with the arguments of [#flow].
+  public static void print(String column, BiConsumer<String, StyleBlock> select) {
+    select.accept(column + FORMULA, s -> s.overflow(Overflow.VISIBLE));
   }
 
   private static void heading(

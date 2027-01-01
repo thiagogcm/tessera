@@ -500,8 +500,8 @@ public final class TagElement
                 PositionTry.flip(PositionTry.Flip.BLOCK), PositionTry.flip(PositionTry.Flip.INLINE))
             .m(CssLength.rem(0.25));
     tooltip.configure(base);
-    // The popover source must be an HTMLElement. A standalone SVG can still be a CSS anchor.
-    if (data.tag instanceof SvgTag && base.data.anchorTarget == null) {
+    // The popover source must be an HTMLElement. Other elements can still be CSS anchors.
+    if (data.tag.namespace() != TagName.Namespace.HTML && base.data.anchorTarget == null) {
       base.data.anchorTarget = anchor().ref();
     }
     base.ref();

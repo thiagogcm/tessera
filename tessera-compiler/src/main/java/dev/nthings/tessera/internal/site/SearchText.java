@@ -22,6 +22,7 @@ final class SearchText {
           "template",
           "pre",
           "svg",
+          "annotation",
           "button",
           "search",
           "select",

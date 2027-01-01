@@ -7,6 +7,7 @@ import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.internal.components.LongForm;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,5 +52,6 @@ public final class Prose extends BuiltinScope<Prose> implements ParentElement<Pr
   private static void styles(ComponentStyle<Prose> scope) {
     scope.root(LongForm.COLUMN);
     LongForm.flow(":scope", scope::select);
+    scope.on(Media.PRINT, paper -> LongForm.print(":scope", paper::select));
   }
 }

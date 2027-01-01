@@ -1,7 +1,9 @@
 package dev.nthings.tessera.internal.engine;
 
+import dev.nthings.tessera.core.CustomElement;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.MathTag;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
@@ -67,7 +69,14 @@ final class NestingRules {
           // SVG content follows other parsing rules, and rejects HTML with a rule of its own.
           if (!tag.children().isEmpty() && tag.tag() != SvgTag.SVG) {
             visit(
-                tag.children(), tag, tag.tag() instanceof HtmlTag html ? open.within(html) : open);
+                tag.children(),
+                tag,
+                switch (tag.tag()) {
+                  case HtmlTag html -> open.within(html);
+                  // HTML inside a formula closes nothing outside it but a form.
+                  case MathTag _ -> new Open(false, open.form(), false, false);
+                  case CustomElement _, SvgTag _ -> open;
+                });
           }
         }
       }

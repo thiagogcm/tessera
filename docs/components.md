@@ -24,8 +24,32 @@ Special tags and namespaces follow strict validation rules:
 - **Custom elements**: Use `Elements.custom("my-widget")`. Names must begin with a lowercase ASCII letter, include a hyphen, and use only lowercase ASCII letters, digits, `.`, `_`, and `-`. Check additional reserved names against the HTML specification. Contribute its ES module from a document component as described in [Documents](documents.md#contribute-a-page-script).
 - **Generic attributes**: Attribute names allow only ASCII letters, digits, `-`, `_`, `.`, and `:`.
 - **Inline SVG**: Use `Icon.svg(width, height)` with `Elements.el(SvgTag.PATH)` children to build structured SVG nodes that work in both static HTML and DOM reconciliation. Place SVG shapes inside an `svg` root and keep HTML tags outside SVG; mismatches report `svg-namespace`. `SvgTag` covers `g`, shapes, `text`, `tspan` and `textPath`, `title` and `desc`, `defs`, `symbol` and `use`, gradients and `stop`, `clipPath`, `mask`, `pattern`, `marker`, and `filter` with common filter primitives.
+- **Formulas**: Build MathML from `Elements.el(MathTag.MATH)`, as in [Write a formula](#write-a-formula).
 - **Line icons**: `Icon.stroked(size, shapes...)` builds a Lucide-style icon on a 24-unit grid, stroked in `currentColor` and hidden from assistive technology, from `Icon.path`, `circle`, `ellipse`, `line`, `rect`, `polyline`, and `polygon`. Pass a Lucide icon's shapes to define your own set. Name an icon that carries meaning with `.ariaHidden(false).role(Role.IMG).ariaLabel(...)`.
 - **Script safety**: Portable builders have no `<script>` factory, reject inline event handlers (`on*`) and `srcdoc` attributes in any letter case, and report `javascript:` URLs as `script-url`.
+
+### Write a formula
+
+`MathTag` has the elements of MathML Core, which both browsers render without a script:
+
+```java
+import static dev.nthings.tessera.core.MathTag.*;
+
+var energy = div(el(MATH).attr("display", "block").children(
+    el(MI).text("E"), el(MO).text("="), el(MI).text("m"),
+    el(MSUP).children(el(MI).text("c"), el(MN).text("2"))));
+```
+
+| Need | Use |
+| --- | --- |
+| A formula within a sentence | `MATH` without `display` |
+| A formula on a line of its own | `display="block"`, in a `div` or `p` of its own. In `Prose` and `DocLayout`, that element scrolls when the formula is wider than the text |
+| A formula that Firefox must not break across lines | One `MROW` as the only child of `MATH` |
+| A name, a number, an operator or words | `MI`, `MN`, `MO` or `MTEXT`. Only these and `MS` may contain HTML, such as a link |
+| Several elements as one part, such as a numerator | `MROW` |
+| The TeX source beside the formula | `SEMANTICS` with the formula and an `ANNOTATION`. Browsers do not show it and site search skips it |
+
+Elements outside their place report `math-namespace`. Brackets and roots grow with their content only in a font with a mathematics table, such as Cambria Math or STIX Two Math. Publish one and set it on the formula with `fontFamily` if your readers' systems may lack it.
 
 ### Place any content in any parent
 

@@ -5,6 +5,7 @@ import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.HtmlTag;
+import dev.nthings.tessera.core.MathTag;
 import dev.nthings.tessera.core.ScopeDefinition;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
@@ -469,7 +470,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var owner = keyOwner(refs);
     var childContext =
         (owner == null ? context : context.withKeyOwner(owner))
-            .withNamespace(tagName.namespace())
+            .withNamespace(tagName.contentNamespace())
             .withFrame(
                 !context.scopedColumns() && CssAccess.get().isContentFrame(element.style)
                     ? location
@@ -509,7 +510,8 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   }
 
   private void validateNamespace(TagName tag, TagName.Namespace parent, Location location) {
-    if (tag.namespace() == parent || tag == SvgTag.SVG) {
+    if (tag.namespace() == parent
+        || (parent == TagName.Namespace.HTML && (tag == SvgTag.SVG || tag == MathTag.MATH))) {
       return;
     }
     if (parent == TagName.Namespace.SVG) {
@@ -517,7 +519,20 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
           location,
           "svg-namespace",
           "<" + tag.tagName() + "> is placed inside SVG content",
-          "Place HTML elements outside the svg element.");
+          "Place HTML and MathML elements outside the svg element.");
+    } else if (parent == TagName.Namespace.MATHML) {
+      state.report(
+          location,
+          "math-namespace",
+          "<" + tag.tagName() + "> is placed inside MathML content",
+          "Place it in an element that holds text, such as <mtext>, or outside the math element.");
+    } else if (tag instanceof MathTag) {
+      state.report(
+          location,
+          "math-namespace",
+          "MathML <" + tag.tagName() + "> is placed outside a math element",
+          "Place it inside el(MathTag.MATH), and not inside an element that holds text, such as"
+              + " <mi>.");
     } else {
       state.report(
           location,

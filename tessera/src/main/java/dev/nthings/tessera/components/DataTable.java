@@ -47,6 +47,8 @@ public final class DataTable extends BuiltinScope<DataTable> {
   private final Map<Integer, String> sortKeys;
 
   private final @Nullable TableOrder order;
+  private @Nullable Element captionContent;
+  private boolean captionHidden;
   private @Nullable CssLength stackBelow;
   private List<CssLength> widths = List.of();
   private TableLayout layout = TableLayout.AUTO;
@@ -55,14 +57,34 @@ public final class DataTable extends BuiltinScope<DataTable> {
 
   DataTable(
       String caption, TableGrid grid, Map<Integer, String> sortKeys, @Nullable TableOrder order) {
+    if (caption.isBlank()) {
+      throw new IllegalArgumentException("A table needs a caption. Use hideCaption() to show none");
+    }
     this.caption = caption;
     this.grid = grid;
     this.sortKeys = sortKeys;
     this.order = order;
   }
 
+  /// A table of `grid`. `caption` is shown above it and names its scroll region for assistive
+  /// technology, so tables on one page need distinct captions. To show other content, or the same
+  /// words above several tables, add [#caption]. Throws IllegalArgumentException if it is blank.
   public static DataTable of(String caption, TableGrid grid) {
     return new DataTable(caption, grid, Map.of(), null);
+  }
+
+  /// Shows `first` and `more` as the caption, such as text with emphasis, links or a line break.
+  /// The plain caption of the table keeps naming its scroll region.
+  public DataTable caption(Content first, Content... more) {
+    captionContent = Elements.fragment(first, more);
+    return this;
+  }
+
+  /// Keeps the caption for assistive technology and off the page, for a table that the text around
+  /// it already introduces.
+  public DataTable hideCaption() {
+    captionHidden = true;
+    return this;
   }
 
   /// Places a control on each sortable header of a [TableColumns] table. The control receives the
@@ -199,6 +221,9 @@ public final class DataTable extends BuiltinScope<DataTable> {
             STICKY_CELLS,
             s -> s.sticky().insetInlineStart(CssLength.px(0)).zIndex(1).bg(Tokens.SURFACE_CARD));
 
+    if (captionHidden) {
+      scope.root(s -> s.relative()).select(":scope > table > caption", s -> s.visuallyHidden());
+    }
     if (layout == TableLayout.FIXED) {
       scope.select(CELLS, s -> s.overflowWrapAnywhere());
     }
@@ -256,7 +281,16 @@ public final class DataTable extends BuiltinScope<DataTable> {
                         .ariaHidden(true)
                         .text(head.cell().label() + ": "))
                 .toList();
-    var table = Elements.table().child(Elements.caption().id(captionRef).text(caption));
+    var captionEl = Elements.caption();
+    var region = Elements.div().tabIndex(0).role(Role.REGION);
+    if (captionContent == null) {
+      region.ariaLabelledBy(captionRef);
+      captionEl.id(captionRef).text(caption);
+    } else {
+      region.ariaLabel(caption);
+      captionEl.child(captionContent);
+    }
+    var table = Elements.table().child(captionEl);
     if (!widths.isEmpty()) {
       var columns = Elements.colgroup();
       for (var width : widths) {
@@ -288,12 +322,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
       }
       table.child(section);
     }
-    return Elements.div()
-        .tabIndex(0)
-        .role(Role.REGION)
-        .ariaLabelledBy(captionRef)
-        .onlyIf(stickyHead, el -> el.boolAttr("data-sticky-head"))
-        .child(table);
+    return region.onlyIf(stickyHead, el -> el.boolAttr("data-sticky-head")).child(table);
   }
 
   private TagElement renderCell(

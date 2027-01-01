@@ -16,6 +16,8 @@ import static dev.nthings.tessera.components.TableGrid.rowHeader;
 import static dev.nthings.tessera.components.TableGrid.sectionHeader;
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.code;
+import static dev.nthings.tessera.core.Elements.em;
+import static dev.nthings.tessera.core.Elements.text;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
@@ -84,6 +86,40 @@ class DataTableTest {
     assertThat(table.select("tbody")).hasSize(2);
     assertThat(table.select("tbody td:empty")).hasSize(1);
     assertThat(table.selectFirst("tfoot th")).hasAttribute("colspan", "2").hasText("Total");
+  }
+
+  @Test
+  @DisplayName("rich captions can read the same while plain captions keep the regions apart")
+  void richCaptions() {
+    var grid =
+        TableGrid.of(
+            body(
+                row(sectionHeader(a("https://example.com").text("Trial")), LEFT),
+                row(cornerHeader(code().text("n")), data("12"))));
+    var page =
+        renderMain(
+            DataTable.of("Results, 2025", grid).caption(text("Results ("), em("TWh"), text(")")),
+            DataTable.of("Results, 2026", grid).caption(text("Results ("), em("TWh"), text(")")));
+
+    assertThat(page.elements("[role=region]").eachAttr("aria-label"))
+        .containsExactly("Results, 2025", "Results, 2026");
+    assertThat(page.elements("caption").eachText()).containsOnly("Results (TWh)");
+    assertThat(page.element("caption em")).hasText("TWh");
+    assertThat(page.element("th[scope=rowgroup] > a")).hasText("Trial");
+    assertThat(page.element("th > code")).hasText("n");
+  }
+
+  @Test
+  @DisplayName("a table without a caption is rejected, and a hidden caption still names it")
+  void captionIsRequired() {
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> DataTable.of(" ", sales))
+        .withMessageContaining("hideCaption()");
+
+    var page = renderMain(DataTable.of("Sales", sales).hideCaption());
+    assertThat(page.target(page.element("[role=region]"), "aria-labelledby"))
+        .hasTagName("caption")
+        .hasText("Sales");
   }
 
   @Test

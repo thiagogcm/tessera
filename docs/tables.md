@@ -109,6 +109,23 @@ var table = DataTable.of("Quarterly sales", grid).scopeId("sales").stickyHead().
 
 Grid construction validates topology immediately and throws `IllegalArgumentException` for ragged rows, missing merge neighbors, non-rectangular spans, or merges that cross row-group boundaries. Grid topology is immutable; individual cell contents follow the standard mutable element-builder contract.
 
+## Caption a table
+
+Every table needs a plain caption. It appears above the table and names the scroll region for assistive technology, so tables on one page need distinct captions.
+
+| Need | Call |
+| --- | --- |
+| Emphasis, a link or a line break in the caption | `.caption(text("Energy, in "), em("TWh"))` |
+| The same visible words above several tables | Distinct plain captions, with the shared words in `.caption(...)` |
+| No visible caption, because the text around the table introduces it | `.hideCaption()` |
+
+```java
+var first = DataTable.of("Results, 2025", grid2025).caption(text("Results"));
+var second = DataTable.of("Results, 2026", grid2026).caption(text("Results"));
+```
+
+Content passed to `caption` replaces what readers see. The plain caption keeps naming the region.
+
 ## Classify headers and align cells
 
 `TableGrid` distinguishes four header roles so `DataTable` can name each cell. A [flat grid](#scroll-stick-and-stack-on-narrow-viewports) needs only the `scope` of its headers. Other grids, and tables in card mode, also get table-local IDs and accurate HTML `headers` attributes:
@@ -121,7 +138,7 @@ Grid construction validates topology immediately and throws `IllegalArgumentExce
 | `cornerHeader(...)` | Marks the intersection of row and column headers without associating it with data cells |
 | `data(...)` | Standard table data cell |
 
-Data cells, column headers, and row headers accept plain text or any `Content`, including links, code spans, or nested tables. Section and corner headers accept plain text only. When a column header contains rich elements and the table uses card mode, pass `columnHeader(plainTextLabel, content)` so card labels remain readable plain text.
+Every cell factory accepts plain text or any `Content`, including links, code spans, or nested tables. When a column header contains rich elements and the table uses card mode, pass `columnHeader(plainTextLabel, content)` so card labels remain readable plain text.
 
 Control cell alignment with `cell.withAlign(TableGrid.Align)`:
 

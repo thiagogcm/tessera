@@ -183,12 +183,22 @@ public final class TableGrid {
 
   /// Header at the intersection of row and column headings; it does not label data cells.
   public static Cell cornerHeader(String text) {
-    return cell(Kind.CORNER_HEADER, "", Elements.text(text));
+    return cornerHeader(Elements.text(text));
+  }
+
+  /// As [#cornerHeader(String)], with any content.
+  public static Cell cornerHeader(Content content) {
+    return cell(Kind.CORNER_HEADER, "", content);
   }
 
   /// Labels the cells in its body group. Use a separate [#body] for each section.
   public static Cell sectionHeader(String text) {
-    return cell(Kind.SECTION_HEADER, "", Elements.text(text));
+    return sectionHeader(Elements.text(text));
+  }
+
+  /// As [#sectionHeader(String)], with any content.
+  public static Cell sectionHeader(Content content) {
+    return cell(Kind.SECTION_HEADER, "", content);
   }
 
   private static Cell cell(Kind kind, String label, Content content) {

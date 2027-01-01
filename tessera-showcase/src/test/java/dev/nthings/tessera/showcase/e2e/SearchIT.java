@@ -261,7 +261,7 @@ class SearchIT {
         """
         () => {
           const text = "Résumé of a long guide. ".repeat(400);
-          const pages = Array.from({length: 300}, (_, i) => ({
+          const pages = Array.from({length: 1500}, (_, i) => ({
             url: "/" + i, title: "Item " + i, text, keywords: [], headings: []
           }));
           const query = document.querySelector("dialog[data-search-index] input");
@@ -278,9 +278,9 @@ class SearchIT {
         }
         """);
     var dialog = session.openSearch();
-    dialog.getByRole(AriaRole.SEARCHBOX).fill("item 299");
+    dialog.getByRole(AriaRole.SEARCHBOX).fill("item 1499");
 
-    assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName(Pattern.compile("Item 299"));
+    assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName(Pattern.compile("Item 1499"));
     assertThat((Integer) page.evaluate("window.paints")).isPositive();
   }
 

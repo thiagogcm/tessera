@@ -2,6 +2,8 @@
 
 Run `tessera examples create checkout` to edit the [latency investigation](investigation/README.md), compile a Web Image and trace a failed request back to a Java view.
 
+Run [Phase Space](phase-space/README.md) to drive a live particle plot and an SVG trace from four Java workers.
+
 Use the [installed CLI](../docs/cli.md) with JDK 25. Check one example with its name in lowercase, as in `tessera examples check guide`. Use `tessera examples check live` or `tessera examples check static` for a whole group. For Inspect, add `--output inspect-example.html` to keep the page it writes. Each example is a standalone Java program. Copy the imports and the code above its `main` method into your application. The `import module` lines need a [module descriptor](../docs/getting-started.md#add-tessera-to-a-maven-project) in a Maven project.
 
 | Task                                                            | Source |

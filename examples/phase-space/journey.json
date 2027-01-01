@@ -1,0 +1,31 @@
+{
+  "width": 1280, "height": 800, "density": 1,
+  "motion": "reduce", "timeoutMs": 30000,
+  "steps": [
+    {"action":"waitText", "selector":".name", "text":"8,192 particles"},
+    {"action":"waitAccessible", "selector":".play", "role":"button", "name":"Play"},
+    {"action":"focus", "selector":"canvas"},
+    {"action":"press", "key":"."},
+    {"action":"waitAccessible", "selector":".play", "role":"button", "name":"Play"},
+    {"action":"press", "key":"ArrowDown"},
+    {"action":"press", "key":"0"},
+    {"action":"activate", "selector":"[aria-label='Glacier']"},
+    {"action":"activate", "selector":".dock button:nth-child(2)"},
+    {"action":"waitText", "selector":"h1", "text":"Aizawa"},
+    {"action":"waitText", "selector":".name", "text":"8,192 particles"},
+    {"action":"waitAccessible", "selector":"input[aria-label='Gamma']", "role":"slider", "name":"Gamma"},
+    {"action":"activate", "selector":".pulse"},
+    {"action":"waitVisible", "selector":".scope:has(.event)"},
+    {"action":"waitAccessible", "selector":".play", "role":"button", "name":"Pause"},
+    {"action":"activate", "selector":".play"},
+    {"action":"viewport", "width":390, "height":844},
+    {"action":"pointerDown", "selector":"canvas", "pointer":"mouse"},
+    {"action":"pointerMove", "selector":".name"},
+    {"action":"pointerUp"},
+    {"action":"activate", "selector":".expand"},
+    {"action":"waitAccessible", "selector":".expand", "role":"button", "name":"Exit focus mode"},
+    {"action":"focus", "selector":".expand"},
+    {"action":"press", "key":"Escape"},
+    {"action":"waitState", "selector":".dock", "state":"inViewport", "value":"true"}
+  ]
+}

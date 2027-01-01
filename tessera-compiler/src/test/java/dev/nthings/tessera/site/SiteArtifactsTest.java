@@ -14,6 +14,7 @@ import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.MathTag;
 import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.document.components.Footnotes;
 import dev.nthings.tessera.document.components.SocialMeta;
@@ -203,7 +204,17 @@ class SiteArtifactsTest {
                 p().attr("data-search-ignore", "").text("Ignored"),
                 Elements.pre().text("Example"),
                 Section.of("one", "One").child(p("First")),
-                Section.of("two", "Two").child(p("Second")));
+                Section.of("two", "Two")
+                    .child(
+                        p("Energy is ")
+                            .child(
+                                Elements.el(MathTag.MATH)
+                                    .child(
+                                        Elements.el(MathTag.SEMANTICS)
+                                            .children(
+                                                Elements.el(MathTag.MI).text("E"),
+                                                Elements.el(MathTag.ANNOTATION)
+                                                    .text("\\mathrm{E}"))))));
     var route =
         SiteRoute.of("/café", PageDocument.of("Test", body))
             .withSearch(SearchMetadata.of("Example").withKeywords(List.of("a\"b", "tag")));
@@ -216,7 +227,7 @@ class SiteArtifactsTest {
     assertThat(entry.get("text").string()).isEqualTo("Intro");
     assertThat(entry.get("headings").list())
         .extracting(item -> item.get("text").string())
-        .containsExactly("First", "Second");
+        .containsExactly("First", "Energy is E");
   }
 
   @Test

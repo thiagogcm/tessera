@@ -22,6 +22,7 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.MathTag;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
@@ -394,6 +395,38 @@ class BackendDiagnosticsTest {
 
     var valid = main().child(Icon.svg(16, 16).child(Elements.el(SvgTag.CIRCLE)));
     page(valid);
+    render(valid);
+  }
+
+  @Test
+  @DisplayName("a formula holds MathML, and HTML only in the elements for text")
+  void mathNamespaceTransitionsAreValidated() {
+    var fraction = Elements.el(MathTag.MFRAC);
+    assertBothReport(main().child(p().child(fraction)), "math-namespace", "mfrac");
+    assertBothReport(
+        main().child(Elements.el(MathTag.MATH).child(span().text("x"))), "math-namespace", "span");
+    assertBothReport(
+        main().child(Elements.el(MathTag.MATH).child(Icon.svg(16, 16))), "math-namespace", "svg");
+    assertBothReport(
+        main()
+            .child(
+                Elements.el(MathTag.MATH)
+                    .child(Elements.el(MathTag.MI).child(Elements.el(MathTag.MN).text("2")))),
+        "math-namespace",
+        "mn");
+    assertBothReport(
+        main().child(Icon.svg(16, 16).child(Elements.el(MathTag.MATH))), "svg-namespace", "math");
+
+    var valid =
+        main()
+            .child(
+                p().text("Where ")
+                    .child(
+                        Elements.el(MathTag.MATH)
+                            .children(
+                                Elements.el(MathTag.MI).text("x"),
+                                Elements.el(MathTag.MTEXT).child(a("/units").text("metres")))));
+    assertThat(page(valid).select("p > math > mtext > a").text()).isEqualTo("metres");
     render(valid);
   }
 

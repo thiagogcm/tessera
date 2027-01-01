@@ -11,8 +11,8 @@ final class Attributes {
   /// methods, and the attributes that embed script or markup: inline event handlers (`on*`) and
   /// `srcdoc`. Names are compared case-insensitively, as HTML does. Checks `attribute` as
   /// [#requireGeneric(String)] does and returns the name to store: lowercase on an HTML element,
-  /// whose attribute names are case-insensitive, and as written on SVG, whose names such as
-  /// `viewBox` are case-sensitive. A URL attribute is lowercase on both: the HTML parser reads it
+  /// whose attribute names are case-insensitive, and as written on SVG and MathML, where names such
+  /// as `viewBox` are case-sensitive. A URL attribute is lowercase on all: the HTML parser reads it
   /// so in SVG too, and the URL checks find it by that name.
   static String generic(TagName tag, String attribute) {
     requireGeneric(attribute);

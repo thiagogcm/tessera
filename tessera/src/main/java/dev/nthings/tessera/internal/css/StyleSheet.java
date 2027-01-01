@@ -458,7 +458,9 @@ public final class StyleSheet {
             + within(host, "*::after")
             + "{box-sizing:border-box;margin:0;padding:0}";
     var media = within(host, "img,svg,video") + "{max-inline-size:100%;block-size:auto}";
-    return root + boxes + media;
+    // The browser spaces matrix cells and fraction bars by padding.
+    var math = within(host, "mfrac,mtd") + "{padding:revert}";
+    return root + boxes + media + math;
   }
 
   /// The base rules beneath `host`, an embedded root's selector, or of the whole document when

@@ -85,8 +85,17 @@ class LayoutIT {
       }
     }
     assertThat(session.width(Session.PHONE_WIDTH).fitsViewport())
-        .as("a word wider than the page breaks")
+        .as("a word wider than the page breaks, and a formula scrolls")
         .isTrue();
+    for (var formula : page.locator("math").all()) {
+      var start = formula.locator("mn").first();
+      var end = formula.locator("mi");
+      start.scrollIntoViewIfNeeded();
+      assertThat(start).isInViewport();
+      assertThat(end).not().isInViewport();
+      end.scrollIntoViewIfNeeded();
+      assertThat(end).isInViewport();
+    }
   }
 
   @BrowserTest

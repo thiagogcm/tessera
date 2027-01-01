@@ -56,6 +56,12 @@ An SVG shape sits outside `<svg>`, or an HTML element sits inside `<svg>`
 
 Place shapes inside SVG and move HTML outside the SVG namespace.
 
+## math-namespace
+
+A MathML element sits outside `<math>` or directly in an element for text such as `<mi>`, or another element sits in a formula outside those
+
+Start the formula with `el(MathTag.MATH)`. Put HTML inside `<mtext>` or outside the formula.
+
 ## invalid-nesting
 
 An HTML parser would move, split or drop an element because of the elements around it: a block in a `<p>`, a form in a form, a heading in a heading, a list or description item in another, or content outside its place in a table

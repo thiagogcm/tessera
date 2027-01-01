@@ -201,6 +201,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
                       .select(
                           ASIDE + ":not(:hover, :has(:focus-visible))",
                           s -> s.scrollSnapMandatory(ScrollAxis.BLOCK)))
+          .on(Media.PRINT, paper -> LongForm.print(COLUMN, paper::select))
           // Paper has no rail: the outline stays above sections that may be wider than their
           // column.
           .on(

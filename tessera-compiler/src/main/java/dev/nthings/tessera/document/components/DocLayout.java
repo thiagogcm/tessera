@@ -29,8 +29,8 @@ import org.jspecify.annotations.Nullable;
 
 /// Two-column documentation layout: sections on the left and, on the right, a sticky
 /// [TableOfContents] listing every heading on the page. In a container narrower than 48rem, the
-/// table of contents stacks above the sections. Text placed without a section, such as a Markdown
-/// body, is spaced as in [dev.nthings.tessera.components.Prose].
+/// table of contents stacks above the sections. Headings and text, such as a Markdown body, look as
+/// in [dev.nthings.tessera.components.Prose].
 ///
 /// The table of contents is collected from the document, so the layout is document content. Create
 /// one with [#of(Content...)] and add more sections as children; they keep their page-level ids, so

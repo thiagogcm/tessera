@@ -24,7 +24,7 @@ var route =
         .withDescription(page.frontMatter().value("description").orElseThrow());
 ```
 
-`parse` returns a `MarkdownPage` with the front matter and the body as `Content`. Place the body in `DocLayout`, in `Prose.of(page.body())`, or in any other parent on a static page. `DocLayout` spaces paragraphs, lists, quotes and rules as `Prose` does.
+`parse` returns a `MarkdownPage` with the front matter and the body as `Content`. Place the body in `DocLayout`, in `Prose.of(page.body())`, or in any other parent on a static page. `DocLayout` sizes headings and spaces paragraphs, lists, quotes and rules as `Prose` does.
 
 `parse(Path)` reads UTF-8 and uses the supplied path in diagnostics. For synchronized content, `parse("otlp4j/public-api.md", text)` gives an in-memory source a stable name. `parse(text)` uses `<markdown>`. Source names stay out of the generated HTML. See [Markdown diagnostics](diagnostics.md#trace-markdown-diagnostics).
 

@@ -18,6 +18,7 @@ import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.components.LongForm;
 import dev.nthings.tessera.internal.components.WidgetBridge.SectionParts;
 import dev.nthings.tessera.internal.css.Tints;
 import java.util.ArrayList;
@@ -112,7 +113,10 @@ public final class Section extends BuiltinComponent
 
   SectionParts render() {
     var heading =
-        Heading.of(level, title).outline(target).styles(Heading.scale(level)).m(CssLength.px(0));
+        Heading.of(level, title)
+            .outline(target)
+            .styles(LongForm.headingScale(level))
+            .m(CssLength.px(0));
 
     var headerEl = header().flex().flexCol().gap(CssLength.rem(0.35));
     if (eyebrow != null) {

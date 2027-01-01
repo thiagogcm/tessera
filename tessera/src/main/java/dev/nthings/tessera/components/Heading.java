@@ -8,7 +8,6 @@ import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Group;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.StyleBlock;
@@ -91,19 +90,6 @@ public final class Heading extends BuiltinComponent
   public Heading styles(StyleBlock block) {
     heading.styles(block);
     return this;
-  }
-
-  /// The type scale of headings in document content, shared by [Section] titles and [Prose].
-  static StyleBlock scale(int level) {
-    return switch (level) {
-      case 1 -> s -> s.fontSize(CssLength.rem(2)).fontWeight(700);
-      case 2 -> s -> s.fontSize(Tokens.FONT_SIZE_2XL).fontWeight(700);
-      case 3 -> s -> s.fontSize(Tokens.FONT_SIZE_XL).fontWeight(600);
-      case 4 -> s -> s.fontSize(Tokens.FONT_SIZE_LG).fontWeight(600);
-      case 5 -> s -> s.fontSize(Tokens.FONT_SIZE_MD).fontWeight(600);
-      case 6 -> s -> s.fontSize(Tokens.FONT_SIZE_SM).fontWeight(700);
-      default -> throw new IllegalArgumentException("Heading level must be 1 to 6: " + level);
-    };
   }
 
   @Override

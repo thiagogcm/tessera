@@ -21,6 +21,7 @@ import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.LongForm;
 import dev.nthings.tessera.internal.components.WidgetBridge.SectionParts;
 import dev.nthings.tessera.internal.css.Tints;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -143,6 +144,7 @@ public final class Section extends BuiltinComponent
     var sectionEl =
         section()
             .id(target)
+            .attr("data-surface", Identifiers.fromConstant(surface.name()))
             .flex()
             .flexCol()
             .gap(Tokens.SPACE_5)

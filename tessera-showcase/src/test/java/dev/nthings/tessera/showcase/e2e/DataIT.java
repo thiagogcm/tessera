@@ -92,6 +92,24 @@ class DataIT {
   }
 
   @BrowserTest
+  @DisplayName(
+      "beside an outline, a wide table uses the free width and a card table the text width")
+  void wideTableUsesFreeWidth(Session session) {
+    session.open("/fixtures/tables/");
+    var text = Session.box(session.role(AriaRole.HEADING, "Wide and long tables"));
+    var wide = Session.box(session.role(AriaRole.REGION, "Twenty columns"));
+    var outline = Session.box(session.role(AriaRole.NAVIGATION, "On this page"));
+
+    assertThat(wide.x).isEqualTo(text.x);
+    assertThat(wide.width).isGreaterThan(text.width * 1.3);
+    assertThat(wide.x + wide.width).isLessThan(outline.x);
+    assertThat(Session.box(session.role(AriaRole.REGION, "Sales by quarter")).width)
+        .isLessThanOrEqualTo(text.width);
+
+    assertThat(session.width(800).fitsViewport()).isTrue();
+  }
+
+  @BrowserTest
   @DisplayName("a shadow marks each edge of a table that hides columns, with reduced motion too")
   void edgesShowHiddenColumns(Session session) {
     session.width(Session.PHONE_WIDTH).reducedMotion().open("/fixtures/tables/");

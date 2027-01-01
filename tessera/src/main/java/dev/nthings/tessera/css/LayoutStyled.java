@@ -294,6 +294,12 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.INLINE_SIZE, length);
   }
 
+  /// `inline-size: min-content`: as narrow as the content can be without overflowing, even where
+  /// that is wider than the parent. Limit it with [#maxInlineSize(CssLength)].
+  default SELF inlineSizeMinContent() {
+    return put(this, CssProperty.INLINE_SIZE, "min-content");
+  }
+
   /// `block-size`, the logical height.
   default SELF blockSize(CssLength length) {
     return put(this, CssProperty.BLOCK_SIZE, length);

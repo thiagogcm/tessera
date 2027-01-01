@@ -35,7 +35,7 @@ Modules are deduplicated once per page and packaged according to the page's [out
 | Component | Bundled ES module | Responsibility |
 | --- | --- | --- |
 | `ContentTabs` | `tessera-tabs.js` (`<tessera-tabs>`) | Sync panel selection through `aria-controls`; select the tab whose closed panel (`hidden="until-found"`) a search or a link reaches; manage Arrow Left, Arrow Right, Home, and End focus |
-| `SearchPalette` | `tessera-search.js` (customized `<dialog>`) | Filter rendered links or [search a site index](sites.md#add-navigation-and-search), move result focus, and handle shortcuts |
+| `SearchPalette` | `tessera-search.js` (customized `<dialog>`) | Filter rendered links or [search a site index](sites.md#add-navigation-and-search), mark matches with the CSS Custom Highlight API, move result focus, and handle shortcuts |
 | `ColorSchemeToggle`, `ColorSchemeSelect` | `tessera-color-scheme.js` (`<tessera-color-scheme>`) | Restore the choice saved in `localStorage` before the first paint; set the root's `data-color-scheme` to the next or selected choice (system, light, and dark by default); follow other tabs; change the scheme in a view transition when `animated()` |
 | `Dropdown` with command or custom items | `tessera-menu.js` (`<tessera-menu>`) | Return focus to the menu button after a dialog opened from the menu closes |
 | `CopyButton` (and `CodeControls.copyButton()`) | `tessera-copy.js` | Copy `data-tessera-copy` text via the clipboard API and announce results in the adjacent live region |

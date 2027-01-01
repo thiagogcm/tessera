@@ -11,6 +11,8 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.EditorialRule;
+import dev.nthings.tessera.document.DocumentComponent;
+import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
@@ -29,7 +31,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 @DisplayName("Site archive")
 class SiteArchiveTest {
-  private static final CompiledSite SITE = compile();
+  private final CompiledSite site = compile();
 
   @TempDir Path directory;
 
@@ -39,6 +41,12 @@ class SiteArchiveTest {
         Elements.main(
             Elements.h1("Métricas").fontSize(CssLength.px(37)),
             Elements.at(imported.at("guide.md", 3, 1), () -> Elements.h3("測定")));
+    DocumentComponent dashboard =
+        context -> {
+          context.contributeWorker(
+              ScriptModule.of("counts", "onmessage = e => postMessage(e.data.length);"));
+          return body;
+        };
     var module = new byte[100_000];
     module[0] = (byte) 0xff;
     module[module.length - 1] = 42;
@@ -47,7 +55,7 @@ class SiteArchiveTest {
         .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
         .compile(
             SiteDefinition.of(
-                    SiteRoute.of("/dashboard", PageDocument.of("Dashboard", body)),
+                    SiteRoute.of("/dashboard", PageDocument.of("Dashboard", dashboard)),
                     SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.h1("Home")))))
                 .withBaseUrl(URI.create("https://user.example/project"))
                 .withHeaders(new LinkedHashMap<>(Map.of("X-Frame-Options", "DENY")))
@@ -61,23 +69,34 @@ class SiteArchiveTest {
   @DisplayName("a site is read back as it was written")
   void roundTrips() throws IOException {
     var file = directory.resolve("site.bin");
-    SiteArchive.write(file, SITE);
+    SiteArchive.write(file, site);
 
     var read = SiteArchive.read(file);
 
-    assertThat(SITE.warnings()).isNotEmpty();
+    assertThat(site.warnings()).isNotEmpty();
     assertThat(read.basePath()).isEqualTo("/project");
-    assertThat(read).usingRecursiveComparison().isEqualTo(SITE);
+    var home = read.page("/");
+    var dashboard = read.page("/dashboard/");
+    assertThat(dashboard.stylesheets()).startsWith(home.stylesheets().getFirst()).hasSize(2);
+    assertThat(read.css("/dashboard")).contains("font-size:37px");
+    assertThat(home.workers()).isEmpty();
+    assertThat(dashboard.workers())
+        .singleElement()
+        .satisfies(
+            worker -> assertThat(read.assets().keySet()).containsAll(worker.resources().values()));
+    assertThat(dashboard.warnings()).containsExactlyElementsOf(read.warnings());
+    assertThat(read.sizes()).isEqualTo(site.sizes());
+    assertThat(read).usingRecursiveComparison().isEqualTo(site);
     assertThat(read.pages().sequencedKeySet())
-        .containsExactlyElementsOf(SITE.pages().sequencedKeySet());
-    assertThat(read.assets().keySet()).containsExactlyElementsOf(SITE.assets().keySet());
+        .containsExactlyElementsOf(site.pages().sequencedKeySet());
+    assertThat(read.assets().keySet()).containsExactlyElementsOf(site.assets().keySet());
   }
 
   @Test
   @DisplayName("a file cut short at any point is refused")
   void rejectsAnIncompleteFile() throws IOException {
     var file = directory.resolve("site.bin");
-    SiteArchive.write(file, SITE);
+    SiteArchive.write(file, site);
     var whole = Files.readAllBytes(file);
 
     for (var length = 0; length < whole.length; length += 1 + whole.length / 100) {

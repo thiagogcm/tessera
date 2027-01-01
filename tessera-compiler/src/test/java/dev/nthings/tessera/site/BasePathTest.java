@@ -105,8 +105,8 @@ class BasePathTest {
             main(
                 p("Guide"),
                 rawHtml(
-                    "<a href='/#local'>Plot</a><a href=&#47;guide/?by=o&#39;neil&copy=2>Guide</a>"
-                        + "<a href='/&#x2f;cdn.example/?a=1&b=2'>CDN</a><img alt=\"\" src=/small.png"
+                    "<a href='/#local'>Plot</a><a href=&#47;guide/?by=o&#39;neil&copy=2>Guide</a><a"
+                        + " href='/&#x2f;cdn.example/?a=1&b=2'>CDN</a><img alt=\"\" src=/small.png"
                         + " srcset=\"/small.png 1x, /large.png 2x\">")),
             wasmMount(
                 "chart",
@@ -209,7 +209,7 @@ class BasePathTest {
   void publishesStylesheetUrls(String stylesheets) {
     var compiled =
         compile("https://user.example/project", OutputMode.Stylesheets.valueOf(stylesheets));
-    var css = compiled.page("/").css();
+    var css = compiled.css("/");
 
     var urls =
         Pattern.compile("url\\(\"([^\"]*)\"\\)")
@@ -248,7 +248,7 @@ class BasePathTest {
     assertThat(where.getLast().get("not").get("href_matches").list())
         .extracting(Json.Node::string)
         .containsExactly("/project/api/save");
-    var header = site.headers().get("/guide").get("Speculation-Rules");
+    var header = site.page("/guide").headers().get("Speculation-Rules");
     assertPublished(site, header.replace("\"", ""));
   }
 
@@ -284,7 +284,7 @@ class BasePathTest {
     var root = compile("https://root.example/", OutputMode.Stylesheets.SHARED);
 
     assertThat(root.basePath()).isEmpty();
-    assertThat(root.pages().get("/")).doesNotContain("data-base-path", "/project");
+    assertThat(root.page("/").html()).doesNotContain("data-base-path", "/project");
     assertThat(RenderedPage.of(root, "/").element("main > a").attr("href"))
         .isEqualTo("/guide/?tab=2#top");
   }

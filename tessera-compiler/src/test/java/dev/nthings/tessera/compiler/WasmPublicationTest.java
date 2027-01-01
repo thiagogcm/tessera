@@ -173,10 +173,14 @@ class WasmPublicationTest {
                   Documents.script("application/ld+json", "{}"));
         };
     var document = PageDocument.of("Mount", content);
-    var site = Compiler.forSite().compile(SiteDefinition.of(SiteRoute.of("/", document))).headers();
+    var site =
+        Compiler.forSite()
+            .compile(SiteDefinition.of(SiteRoute.of("/", document)))
+            .page("/")
+            .headers();
     var page = Compiler.forPage().withOutputMode(OutputMode.external("/assets")).compile(document);
 
-    assertThat(site.get("/").get("Content-Security-Policy"))
+    assertThat(site.get("Content-Security-Policy"))
         .isEqualTo(page.headers().get("Content-Security-Policy"))
         // The browser hashes the text after it normalizes the line ends.
         .contains(
@@ -247,10 +251,11 @@ class WasmPublicationTest {
                     SiteRoute.of("/plain", PageDocument.of("Plain", main().text("Plain")))));
 
     assertThat(site.assets().keySet()).filteredOn(path -> path.startsWith("/wasm/")).hasSize(3);
-    assertThat(site.headers().keySet()).containsExactly("/", "/share");
-    assertThatThrownBy(() -> site.headers().get("/").clear())
+    assertThat(site.page("/").headers()).containsKey("Speculation-Rules");
+    assertThat(site.page("/share").headers()).containsKey("Speculation-Rules");
+    assertThatThrownBy(() -> site.page("/").headers().clear())
         .isInstanceOf(UnsupportedOperationException.class);
-    var rulesHeader = site.headers().get("/").get("Speculation-Rules");
+    var rulesHeader = site.page("/").headers().get("Speculation-Rules");
     assertThat(rulesHeader).isNotNull();
     assertThat(site.assets()).containsKey(rulesHeader.replace("\"", ""));
     var mounted = RenderedPage.of(site, "/");
@@ -285,7 +290,7 @@ class WasmPublicationTest {
     assertThat(site.headersFile().toLowerCase(Locale.ROOT))
         .containsOnlyOnce("content-security-policy");
     // The page still holds no inline rules, so the header must keep naming their file.
-    assertThat(site.headers().get("/editor")).containsOnlyKeys("Speculation-Rules");
+    assertThat(site.page("/editor").headers()).containsOnlyKeys("Speculation-Rules");
     assertThat(site.warnings()).isEmpty();
   }
 
@@ -294,7 +299,7 @@ class WasmPublicationTest {
   void reportOnlyPolicyKeepsTheGeneratedOne() {
     var site = siteWithPolicy("Content-Security-Policy-Report-Only", "default-src 'none'");
 
-    assertThat(site.headers().get("/editor")).containsKey("Content-Security-Policy");
+    assertThat(site.page("/editor").headers()).containsKey("Content-Security-Policy");
     assertThat(site.warnings()).isEmpty();
   }
 

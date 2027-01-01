@@ -126,7 +126,7 @@ class SitePreviewServerTest {
     assertThat(response.statusCode()).isEqualTo(200);
     assertThat(response.headers().firstValue("Content-Type")).hasValue("text/html; charset=utf-8");
     assertThat(new String(response.body(), StandardCharsets.UTF_8))
-        .isEqualTo(site.pages().get(route));
+        .isEqualTo(site.page(route).html());
   }
 
   @Test
@@ -160,15 +160,20 @@ class SitePreviewServerTest {
     var combined =
         new CompiledSite(
             "",
-            site.pages(),
-            site.stylesheets(),
+            new LinkedHashMap<>(
+                Map.of(
+                    "/guide",
+                    new CompiledSite.Route(
+                        site.page("/guide").html(),
+                        List.of(),
+                        Map.of("Speculation-Rules", "\"/page.json\""),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of()))),
             site.assets(),
-            Map.of("/guide", Map.of("Speculation-Rules", "\"/page.json\"")),
             new LinkedHashMap<>(Map.of("Speculation-Rules", "\"/site.json\"")),
             Map.of(),
-            List.of(),
-            List.of(),
-            List.of(),
             List.of());
     try (var preview = SitePreviewServer.start(combined, 0)) {
       var request = HttpRequest.newBuilder(URI.create(preview.baseUrl() + "/guide/")).build();
@@ -194,7 +199,7 @@ class SitePreviewServerTest {
 
       var home = fetch(origin + "/project/");
       assertThat(home.statusCode()).isEqualTo(200);
-      assertThat(home.body()).isEqualTo(project.pages().get("/"));
+      assertThat(home.body()).isEqualTo(project.page("/").html());
       assertThat(fetch(origin + "/project/assets/logo.png").statusCode()).isEqualTo(200);
       assertThat(location(fetch(origin + "/project"))).isEqualTo("308 /project/");
       assertThat(location(fetch(origin + "/project/guide?a=1")))
@@ -248,7 +253,7 @@ class SitePreviewServerTest {
       assertThat(response.statusCode()).isEqualTo(404);
       assertThat(response.headers().firstValue("Content-Type"))
           .hasValue("text/html; charset=utf-8");
-      assertThat(response.body()).isEqualTo(withPage.pages().get("/404.html"));
+      assertThat(response.body()).isEqualTo(withPage.page("/404.html").html());
     }
   }
 

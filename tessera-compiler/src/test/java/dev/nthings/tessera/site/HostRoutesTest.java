@@ -56,7 +56,8 @@ class HostRoutesTest {
                 SiteDefinition.of(routes)
                     .withAssets(List.of(Asset.text("/assets/robots-note.txt", "Hello"))));
 
-    assertThat(result.stylesheets("/page-4")).isNotEqualTo(result.stylesheets("/page-1"));
+    assertThat(result.page("/page-4").stylesheets())
+        .isNotEqualTo(result.page("/page-1").stylesheets());
     assertThat(result.headersFile().lines().filter(line -> line.startsWith("/assets/styles")))
         .containsExactly("/assets/styles/*");
   }

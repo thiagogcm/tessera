@@ -348,7 +348,7 @@ class SiteLinkValidationTest {
         """;
     var site = site("/", Documents.rawHtml(html));
 
-    assertThat(Compiler.forSite().compile(site).pages().get("/")).contains(html);
+    assertThat(Compiler.forSite().compile(site).page("/").html()).contains(html);
   }
 
   static Stream<Arguments> loadedImages() {

@@ -148,7 +148,7 @@ Share one sheet for sites whose visitors move between many similar pages. If vis
 var compiler = Compiler.forSite()
     .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE));
 var site = compiler.compile(definition);
-for (var url : site.stylesheets("/guide/")) {
+for (var url : site.page("/guide/").stylesheets()) {
   System.out.println(url + " " + site.assets().get(url).byteLength());
 }
 ```
@@ -216,15 +216,16 @@ erDiagram
     SITE_DEFINITION ||--|| COMPILED_SITE : "Compiler.forSite().compile()"
     COMPILED_SITE ||--|{ HTML_PAGE : "pages() in route order"
     COMPILED_SITE ||--|{ PUBLISHED_FILE : "assets(): files, CSS, JS, wasm, search-index.json, sitemap.xml"
-    COMPILED_SITE ||--o{ PAGE_HEADERS : "headers() by route"
+    HTML_PAGE ||--o{ PAGE_HEADERS : "headers()"
 ```
 
 | Result type | Accessors |
 | --- | --- |
 | `CompiledPage` | `html()`, `css()`, `assets()`, `headers()`, `bundles()`, `workers()`, `embedded()`, `warnings()`, `sizes()` |
-| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `redirects()`, `bundles()`, `workers()`, `embedded()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
+| `CompiledSite` | `pages()` in route order, `page(route)`, `css(route)`, `assets()`, `siteHeaders()`, `redirects()`, `siteWarnings()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
+| `CompiledSite.Route` | `html()`, `stylesheets()`, `headers()`, `bundles()`, `workers()`, `embedded()`, `warnings()` |
 
-`site.stylesheets("/guide/")` gives the generated stylesheet URLs in link order. The full map uses the same normalized keys as `site.pages()`. Read the files from `site.assets()` or use `site.page("/guide/").css()` for the combined text. Use `site.pages()` to read HTML without decoding CSS.
+`site.page("/guide/")` looks up the normalized route. Its `stylesheets()` lists the generated paths in link order. Read individual files from `site.assets()` or call `site.css("/guide/")` to decode and join them. Route lookup leaves the stylesheets encoded. `site.warnings()` combines route and site diagnostics in publication order.
 
 ## Measure published bytes
 

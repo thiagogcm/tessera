@@ -117,7 +117,7 @@ class SiteNavigationTest {
                 SiteNavigation.docPager(pages, page.address())));
 
     var compiled = Compiler.forSite().compile(withNavigation);
-    assertThat(Jsoup.parse(compiled.pages().get("/guide")).select("nav a"))
+    assertThat(Jsoup.parse(compiled.page("/guide").html()).select("nav a"))
         .extracting(link -> link.attr("href"))
         .containsExactly("/", "/faq/");
   }

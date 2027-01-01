@@ -1,4 +1,4 @@
-package dev.nthings.tessera.internal.live;
+package dev.nthings.tessera.internal.portable;
 
 import static dev.nthings.tessera.core.Elements.article;
 import static dev.nthings.tessera.core.Elements.div;
@@ -7,21 +7,20 @@ import static dev.nthings.tessera.core.Elements.li;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.ul;
-import static dev.nthings.tessera.internal.live.LiveDom.dom;
-import static dev.nthings.tessera.internal.live.LiveDom.page;
-import static dev.nthings.tessera.internal.live.LiveDom.semantics;
+import static dev.nthings.tessera.internal.portable.LinkedDom.dom;
+import static dev.nthings.tessera.internal.portable.LinkedDom.page;
+import static dev.nthings.tessera.internal.portable.LinkedDom.semantics;
 import static dev.nthings.tessera.support.Snapshots.render;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.ArrayList;
@@ -82,7 +81,7 @@ class KeyedIdentityTest {
   }
 
   @Test
-  @DisplayName("a key repeated among siblings is reported in both backends")
+  @DisplayName("a key repeated among siblings is reported in the document and portable tree")
   void duplicateSiblingKeysAreReported() {
     var repeated = keyedFields(List.of("a", "a"));
 
@@ -99,19 +98,17 @@ class KeyedIdentityTest {
                 div().id(ElementRef.scoped("left")).child(keyed("Left")),
                 div().id(ElementRef.scoped("right")).child(keyed("Right")));
     var late =
-        DocumentElement.of(main())
+        main()
             .children(
-                DocumentElement.of(div().id(ElementRef.scoped("left")))
-                    .child(Documents.late(_ -> keyed("Left"))),
-                DocumentElement.of(div().id(ElementRef.scoped("right")))
-                    .child(Documents.late(_ -> keyed("Right"))));
+                div().id(ElementRef.scoped("left")).child(Documents.late(_ -> keyed("Left"))),
+                div().id(ElementRef.scoped("right")).child(Documents.late(_ -> keyed("Right"))));
 
     for (var document : List.of(dom(render(content)), page(content), page(late))) {
       assertThat(fieldIds(document).values()).hasSize(2).doesNotHaveDuplicates();
     }
   }
 
-  private static IntoElement keyed(String label) {
+  private static Content keyed(String label) {
     return Field.of(label, Forms.input(label.toLowerCase(), InputType.TEXT))
         .hint(label + " hint")
         .key("same");

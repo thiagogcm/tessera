@@ -1,7 +1,7 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Counter;
@@ -15,8 +15,8 @@ import dev.nthings.tessera.internal.css.Tints;
 import java.util.List;
 
 /// Ordered list drawn as numbered steps. The step badges shade toward the accent color as the steps
-/// progress. Create one with [#of(String...)] for plain text steps or [#of(IntoElement...)] for
-/// steps with markup.
+/// progress. Create one with [#of(String...)] for plain text steps or [#of(Content...)] for steps
+/// with markup.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `step-list-<n>`.
 public final class StepList extends BuiltinScope<StepList> {
@@ -38,7 +38,7 @@ public final class StepList extends BuiltinScope<StepList> {
   }
 
   /// Creates a step list of `steps`, each of which may contain markup.
-  public static StepList of(IntoElement... steps) {
+  public static StepList of(Content... steps) {
     return new StepList(Lists.items(steps));
   }
 

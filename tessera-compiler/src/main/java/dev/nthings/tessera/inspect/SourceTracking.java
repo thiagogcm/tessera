@@ -29,7 +29,6 @@ public final class SourceTracking {
           "dev.nthings.tessera.compiler",
           "dev.nthings.tessera.inspect",
           "dev.nthings.tessera.internal.engine",
-          "dev.nthings.tessera.internal.live",
           "dev.nthings.tessera.internal.page",
           "dev.nthings.tessera.internal.resource",
           "dev.nthings.tessera.internal.site",

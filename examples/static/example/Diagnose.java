@@ -1,16 +1,8 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.p;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.ContentTabs;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.diagnostic.ContentOrigin;
-import dev.nthings.tessera.diagnostic.EditorialRule;
-import dev.nthings.tessera.inspect.SourceTracking;
-import dev.nthings.tessera.page.CompilationException;
-import dev.nthings.tessera.page.PageDocument;
+import static dev.nthings.tessera.core.Elements.*;
 
 public class Diagnose {
   private static PageDocument page(ContentTabs tabs) {
@@ -38,7 +30,7 @@ public class Diagnose {
 
     // Only headings imported from this source can skip a level.
     var archive = ContentOrigin.named("Archive");
-    var heading = Elements.at(archive.at("guide.txt", 12, 1), () -> Elements.h3("Upgrade"));
+    var heading = at(archive.at("guide.txt", 12, 1), () -> h3("Upgrade"));
     var guide = PageDocument.of("Guide", Elements.main(h1("Guide"), heading));
     var imported = compiler.withWarning(archive, EditorialRule.HEADING_LEVEL_SKIP).compile(guide);
     imported.warnings().forEach(warning -> System.out.println(warning.format()));

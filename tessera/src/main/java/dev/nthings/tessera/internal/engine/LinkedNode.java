@@ -73,7 +73,25 @@ public sealed interface LinkedNode<M>
   /// Text content, HTML-escaped when emitted. Expansion produces it already linked.
   record Text<M>(String content) implements LinkedNode<M>, ViewNode<M> {}
 
-  /// A backend-owned leaf. The structural passes only need to know if it supplies readable text.
-  /// Expansion produces it already linked.
-  record Special<M>(M payload, boolean readable) implements LinkedNode<M>, ViewNode<M> {}
+  /// A backend-owned leaf. The structural passes only need to know if it supplies readable text,
+  /// and the `rawTags` of any HTML it holds. Expansion produces it already linked.
+  record Special<M>(M payload, boolean readable, List<RawTag> rawTags)
+      implements LinkedNode<M>, ViewNode<M> {
+    public Special {
+      rawTags = List.copyOf(rawTags);
+    }
+
+    /// A leaf that holds no HTML.
+    public Special(M payload, boolean readable) {
+      this(payload, readable, List.of());
+    }
+  }
+
+  /// A start tag in trusted HTML, with its lowercase `name` and decoded `attributes`. Only its ids
+  /// and links take part in validation.
+  record RawTag(String name, Map<String, String> attributes, Location location) {
+    public RawTag {
+      attributes = Collections.unmodifiableMap(attributes);
+    }
+  }
 }

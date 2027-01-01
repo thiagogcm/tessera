@@ -1,6 +1,6 @@
 package dev.nthings.tessera.markdown;
 
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 
 /// A parsed Markdown page: its front matter and its body as document content. Place the body in a
 /// [dev.nthings.tessera.page.PageDocument], usually inside a layout such as
@@ -8,4 +8,4 @@ import dev.nthings.tessera.core.DocumentContent;
 ///
 /// @param frontMatter the page's front matter, or [FrontMatter#NONE]
 /// @param body the converted Markdown
-public record MarkdownPage(FrontMatter frontMatter, DocumentContent body) {}
+public record MarkdownPage(FrontMatter frontMatter, Content body) {}

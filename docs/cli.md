@@ -110,7 +110,7 @@ tessera build --sizes
 tessera --json build --sizes
 ```
 
-Add `--sizes` to see [published bytes](sites.md#measure-published-bytes) from the same build. The text report and JSON `data.sizes` give `htmlBytes`, `externalBytes` and `totalBytes`. The `files` list starts with the largest file and gives each emitted path, byte count and HTML flag. Shared files count once. Entries in `embedded` are already in the HTML total. Each item in `bundles` maps stable resource IDs to file paths for an entry on a page. Its `activationBytes` excludes the bootstrap. Shared paths count once in the publication total.
+Add `--sizes` to see [published bytes](sites.md#measure-published-bytes) from the same build. The text report and JSON `data.sizes` give `htmlBytes`, `externalBytes` and `totalBytes`. The `files` list starts with the largest file and gives each emitted path, byte count and HTML flag. Shared files count once. Entries in `embedded` are already in the HTML total. Each item in `bundles` maps stable resource IDs to file paths for an entry on a page. Its `activationBytes` excludes the bootstrap. Each item in `workers` does the same for the files of a [dedicated worker](documents.md#dedicated-module-workers) and adds up their `bytes`. Shared paths count once in the publication total.
 
 For a standalone page, compare inline and external output with `tessera examples show sizes`.
 
@@ -194,18 +194,50 @@ Here `id` is `data.snapshot.id` from preparation. Save this plan as `search.json
 
 Choose one CSS match per target. A plan takes 1 to 128 steps. Each wait defaults to ten seconds and accepts up to thirty seconds. The whole run has five minutes. A reload keeps the current storage and preferences. A new invocation starts clean.
 
-- `activate` clicks a control. `press` sends a key to the current focus. `select` uses an option value. `drag` takes a source selector and a destination selector in `to`.
-- `waitRequest` consumes one completed local request with the given `resource` or `path` and numeric HTTP `status`, including completions that arrived during the previous action. Choose exactly one target. Use a stable ID from the starting route’s `data.resources` in validation output or an exact path without an origin, query or fragment. Both actions resolve IDs against the pinned snapshot, including builds without `--sizes`.
+- `activate` clicks a control. `press` sends a key to the current focus. `select` uses an option value. `drag` takes a source selector and a destination selector in `to`. Use [separate pointer steps](#change-the-page-during-a-gesture) to act in the middle of a gesture.
+- `{"action":"viewport","width":844,"height":390}` resizes the viewport and keeps the page, its state and the density.
+- `waitRequest` consumes one completed local request with the given `resource` or `path` and numeric HTTP `status`, including completions that arrived during the previous action. Choose exactly one target. Use a stable ID from the starting route’s `data.resources` in validation output or an exact path without an origin, query or fragment. For example, `search.image` names the Wasm file of the `search` bundle and `sum:lib/add.wasm` a file of the worker `sum`. An ID keeps its meaning when an edit changes the hashed path. Both actions resolve IDs against the pinned snapshot, including builds without `--sizes`.
 - `{"action":"failOnce","resource":"search.image","status":503}` intercepts the next matching request once. Leading failures are armed before navigation. Unused failures fail the journey. Requests to other origins are blocked by the route handler. Service workers are disabled.
 - `waitVisible` checks that the browser renders a visible box. It can be below the fold. Use `waitState` with `inViewport` for positive visible area after clipping, `focusVisible` for keyboard focus indication, `scrolled` for a nonzero offset on the target or `open` for popovers, dialogs and details. State values are strings such as `"true"` and `"false"`.
 - `{"action":"waitAccessible","selector":"header button","role":"button","name":"Switch to dark theme"}` checks the computed role and exact accessible name locally. A successful step reports only `accessible: true`.
 - `{"action":"waitDecoded","selector":"article img"}` awaits the image’s `decode()` promise and records success and density-corrected natural dimensions in CSS pixels. Reveal a lazy image first. Run a separate plan at each density.
 - `measure` reads the target without scrolling. `bounds` and `intersectsViewport` describe the original box. `intersection` gives the rectangle remaining after browser clipping. `clipped` indicates that a clip reduced the portion inside the viewport. `inViewport` requires a positive remaining area with visible CSS visibility. These are geometry checks. An overlay can still obscure a target.
 - `scroll` gives horizontal and vertical offsets and overflow in CSS pixels for the page, target and overflow ancestors, innermost first. `reveal` explicitly scrolls an element into view when needed. Reveal a row inside a scrolling panel to move the panel. Measure again for the new position.
-- `data.steps` records the actual focus and current preferences. Each measurement includes control state and the available Java origin. `data` itself names the publication, browser and version, viewport and density of every step. `data.network` lists local requests in start order. `resources` contains the IDs for that path on the starting route, possibly several for shared files. `startedStep` and `completedStep` record the steps when Playwright observed the events. Zero denotes initial navigation. A pending request has a null completion. These observations do not establish which action caused a request.
+- `data.steps` records the actual focus, viewport and current preferences. Each measurement includes control state and the available Java origin. `data` itself names the publication, browser and version, starting viewport and density. `data.network` lists local requests in start order. `resources` contains the IDs for that path on the starting route, possibly several for shared files. `startedStep` and `completedStep` record the steps when Playwright observed the events. Zero denotes initial navigation. A pending request has a null completion. These observations do not establish which action caused a request.
 - `publishedBytes` gives the asset length in the snapshot. `encodedBodyBytes` measures the encoded response body Playwright observed, excluding headers. Null means unavailable, including pending, failed and simulated transfers. Routing disables browser caching. A simulated response retains its configured status even when the browser reports a failed transfer. A zero status indicates no response.
 - Results omit field contents, text, request bodies and resource URLs. Use test data. `--screenshots NEW_DIRECTORY` records unredacted viewport PNGs at measurement steps. Keep the plan and screenshot directory private.
 - On failure inspect the step in `error.message`, completed steps and network evidence. `error.next` suggests validation with the same file, engine, publication and target. Correct the plan, review the validation output and pass `--run` deliberately to repeat the actions.
+
+### Change the page during a gesture
+
+Press, move and release a pointer in separate steps to check the page in between. For example, turn a phone while a finger holds a brush, then let the system take the gesture over:
+
+```json
+{
+  "width": 390, "height": 844,
+  "steps": [
+    {"action": "pointerDown", "selector": "#from", "pointer": "touch"},
+    {"action": "pointerMove", "selector": "#to"},
+    {"action": "waitText", "selector": "output", "text": "Preview"},
+    {"action": "viewport", "width": 844, "height": 390},
+    {"action": "pointerCancel"},
+    {"action": "waitText", "selector": "output", "text": "No selection"}
+  ]
+}
+```
+
+| Action | Effect |
+| --- | --- |
+| `pointerDown` | Scrolls to the target and presses the middle of its visible part with a `mouse` or a `touch` |
+| `pointerMove` | Moves in a straight line to the middle of the visible part of another target, without scrolling |
+| `pointerUp` | Releases the pointer |
+| `pointerCancel` | Ends a touch with `pointercancel`, as when the system takes it over |
+
+- The page receives trusted events with one pointer ID from press to release, so pointer capture works as it does for a visitor.
+- A mouse works in both engines. A touch needs `--engine chromium`. Validation refuses it for Firefox, where Playwright can only tap.
+- A touch can also scroll the page. The browser then sends `pointercancel` itself, unless `touchAction` reserves that direction for the application.
+- `activate`, `drag`, `reload` and a second `pointerDown` are refused until the pointer is released or cancelled. Keys, waits and measurements work during a gesture.
+- These steps emulate input and viewport size in a desktop browser. Check frame pacing and system gestures on a physical device.
 
 ### Check what an interaction preserves
 
@@ -246,16 +278,13 @@ To inspect another site, depend on the same version of `tessera-compiler` as the
 ```java
 package sample;
 
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.compiler.SiteProject;
-import dev.nthings.tessera.site.SiteRoute;
+import module dev.nthings.tessera.compiler;
+
+import static dev.nthings.tessera.core.Elements.*;
 
 public final class Docs implements SiteProject {
   public SiteDefinition definition() {
-    var home = PageDocument.of("Docs", Elements.main(Elements.h1("Docs")));
-    return SiteDefinition.of(SiteRoute.of("/", home));
+    return SiteDefinition.of(SiteRoute.of("/", "Docs", main(h1("Docs"))));
   }
 }
 ```

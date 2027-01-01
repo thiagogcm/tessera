@@ -6,10 +6,10 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ClosedBy;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.TextWrap;
@@ -58,7 +58,7 @@ abstract class DialogView<D extends DialogView<D>> extends CustomizableScope<D> 
   }
 
   /// Adds content to the body, in order.
-  public D body(IntoElement... content) {
+  public D body(Content... content) {
     for (var child : content) {
       body.add(child.intoElement());
     }

@@ -13,14 +13,16 @@ import java.util.Objects;
 /// refers to. `css` is always present. `assets` holds the stylesheet, scripts and Wasm bundles of
 /// external output, and is empty for inline output, whose HTML holds them. Publish every asset at
 /// its path and apply `headers` to the HTML response. `bundles` names the browser applications the
-/// page mounts, and `embedded` the payloads its HTML holds; [#sizes()] measures both with the
-/// files. `warnings` holds editorial diagnostics for this page, in reporting order.
+/// page mounts, `workers` the published workers it declares, and `embedded` the payloads its HTML
+/// holds; [#sizes()] measures them with the files. `warnings` holds editorial diagnostics for this
+/// page, in reporting order.
 public record CompiledPage(
     String html,
     String css,
     List<Asset> assets,
     Map<String, String> headers,
     List<PublishedBundle> bundles,
+    List<PublishedWorker> workers,
     List<EmbeddedResource> embedded,
     List<Diagnostic> warnings) {
 
@@ -29,6 +31,7 @@ public record CompiledPage(
     Objects.requireNonNull(css);
     assets = List.copyOf(assets);
     bundles = List.copyOf(bundles);
+    workers = List.copyOf(workers);
     embedded = List.copyOf(embedded);
     warnings = List.copyOf(warnings);
     if (headers.size() <= 1) {
@@ -47,7 +50,7 @@ public record CompiledPage(
     var files = new ArrayList<PublicationSizes.File>();
     files.add(PublicationSizes.File.page(null, html));
     assets.forEach(asset -> files.add(PublicationSizes.File.asset(asset)));
-    return PublicationSizes.of(files, embedded, bundles);
+    return PublicationSizes.of(files, embedded, bundles, workers);
   }
 
   @Override

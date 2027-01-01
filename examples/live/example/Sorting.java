@@ -1,13 +1,9 @@
 package example;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveTable;
-import dev.nthings.tessera.components.TableColumn;
-import dev.nthings.tessera.components.TableColumns;
-import dev.nthings.tessera.components.TableGrid;
-import dev.nthings.tessera.components.TableOrder;
-import dev.nthings.tessera.css.CssLength;
-import java.util.List;
+import module java.base;
+import module dev.nthings.tessera.browser;
+
+import static dev.nthings.tessera.css.CssLength.*;
 
 public class Sorting {
   record Reading(String service, int millis) {}
@@ -27,7 +23,7 @@ public class Sorting {
 
   private LiveTable view() {
     var table = columns.table("readings", "Request latency", readings, order)
-        .stackBelow(CssLength.rem(30));
+        .stackBelow(rem(30));
     return LiveTable.of(table, next -> order = next);
   }
 
@@ -36,6 +32,6 @@ public class Sorting {
   }
 
   public static void main(String[] args) {
-    new Sorting().view().intoLiveTree();
+    new Sorting().view().intoElement();
   }
 }

@@ -1,8 +1,10 @@
 package dev.nthings.tessera.site;
 
 import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.el;
+import static dev.nthings.tessera.core.Elements.form;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
@@ -17,9 +19,9 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Card;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Background;
 import dev.nthings.tessera.css.CssColor;
@@ -33,6 +35,7 @@ import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.document.DocumentComponent;
+import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
@@ -114,7 +117,7 @@ class SiteLinkValidationTest {
 
   /// A docs site whose route at `source` also holds `link`: `/guide` has an `install` anchor and
   /// `/guides/café` a `café+intro` anchor, and one PDF is registered.
-  private static SiteDefinition site(String source, IntoElement link) {
+  private static SiteDefinition site(String source, Content link) {
     var routes = new ArrayList<SiteRoute>();
     for (var path : PATHS) {
       var body = main();
@@ -219,18 +222,43 @@ class SiteLinkValidationTest {
             "/guide",
             img("/assets/logo.svg", "Logo").dimensions(1, 1),
             "missing-route-or-asset",
-            "img"));
+            "img"),
+        argumentSet(
+            "a form sent to an undeclared endpoint",
+            "/",
+            form().attr("action", "/api/search").child(button("Search")),
+            "missing-route-or-asset",
+            "form"),
+        argumentSet(
+            "a button that sends its form elsewhere",
+            "/",
+            form().child(button("Save draft").attr("formaction", "/drafts")),
+            "missing-route-or-asset",
+            "button"));
   }
 
   @ParameterizedTest
   @MethodSource("brokenLinks")
   @DisplayName("a link that resolves to nothing is reported at its route and element")
-  void reportsBrokenLinks(String source, IntoElement link, String rule, String tag) {
+  void reportsBrokenLinks(String source, Content link, String rule, String tag) {
     var site = site(source, link);
 
     assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))
         .extracting(Found::rule, Found::route, Found::tag)
         .containsExactly(tuple(rule, source, tag));
+  }
+
+  @Test
+  @DisplayName("a form can go to a page, a declared endpoint or another origin")
+  void acceptsFormTargets() {
+    var forms =
+        div(
+            form().attr("action", "/guide").child(button("Search")),
+            form().attr("action", "/api/search?scope=docs").child(button("Search")),
+            form().attr("action", "https://forms.example.org/send").child(button("Send")));
+    var site = site("/", forms).withDynamicRoutes("/api/search");
+
+    assertThatNoException().isThrownBy(() -> Compiler.forSite().compile(site));
   }
 
   @Test
@@ -262,6 +290,67 @@ class SiteLinkValidationTest {
             tuple("missing-route-or-asset", "/"), tuple("missing-route-fragment", "/docs"));
   }
 
+  @Test
+  @DisplayName("ids and named anchors in raw HTML are targets on their page and on others")
+  void acceptsRawTargets() {
+    var legacy =
+        Documents.rawHtml(
+            "<A NAME='setup'></A><h2 id=q&amp;a>Q&amp;A</h2><svg><g id=\"key\"/></svg>"
+                + "<h2 id=\"café-€5\">Café</h2><a href=\"#caf&eacute;-&#128;5\">Coffee</a>"
+                + "<a href='?a=1&copy=2&gta=3#caf&eacute-&#x20AC;5'>Coffee, sorted</a>");
+    var site =
+        SiteDefinition.of(
+            SiteRoute.of(
+                "/",
+                PageDocument.of(
+                    "Home", main().children(a("#setup").text("Setup"), legacy, a("#key", "Key")))),
+            SiteRoute.of(
+                "/docs",
+                PageDocument.of("Docs", main(a("/#setup", "Setup"), a("/#q%26a", "Questions")))));
+
+    assertThatNoException().isThrownBy(() -> Compiler.forSite().compile(site));
+  }
+
+  static Stream<Arguments> rawLinks() {
+    return Stream.of(
+        argumentSet("a missing route", "<p><a class=x href='/gone'>Read</a>", "a"),
+        argumentSet(
+            "an unquoted image after a tag that never closes", "<br><img src=/gone.png>", "img"),
+        argumentSet(
+            "one image of a source set",
+            "<img alt=\"\" srcset=\"/assets/manual%20v1.pdf 1x, /gone.png 2x\">",
+            "img"),
+        argumentSet("a form target", "<form\n  method=get action=\"/gone\"></form>", "form"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("rawLinks")
+  @DisplayName("a broken link in raw HTML is reported at its element")
+  void reportsBrokenRawLinks(String html, String tag) {
+    var site = site("/", Documents.rawHtml(html));
+
+    assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))
+        .extracting(Found::rule, Found::route, Found::tag)
+        .containsExactly(tuple("missing-route-or-asset", "/", tag));
+  }
+
+  @Test
+  @DisplayName("raw HTML keeps loose external URLs, scripts and markup that is not on the page")
+  void ignoresWhatRawHtmlDoesNotLinkOnTheSite() {
+    var html =
+        """
+        <!-- <a href="/gone"> > -->
+        <script>document.write('<a href="/gone">')</script>
+        <template><template><i id="a"></i></template><img src="/gone.png"></template>
+        <textarea><a href="/gone"></textarea>
+        <a href="https://fonts.example.org/css?family=A|B">Fonts</a>
+        <a href="javascript:history.back()">Back</a> 1 < 2
+        """;
+    var site = site("/", Documents.rawHtml(html));
+
+    assertThat(Compiler.forSite().compile(site).page("/").html()).contains(html);
+  }
+
   static Stream<Arguments> loadedImages() {
     return Stream.of(
         argumentSet("an asset with an encoded space", "/assets/manual%20v1.pdf?v=2#page"),
@@ -291,6 +380,10 @@ class SiteLinkValidationTest {
     return Stream.of(
         argumentSet("a background", div().backgroundImage(missing), "div"),
         argumentSet(
+            "the dark side of a background",
+            div().backgroundImage(CssImage.lightDark(CssImage.none(), missing)),
+            "div"),
+        argumentSet(
             "a layer among others",
             section(div().background(Background.over(CssColor.white(), layer.cover(), layer))),
             "div"),
@@ -311,7 +404,7 @@ class SiteLinkValidationTest {
   @ParameterizedTest
   @MethodSource("brokenStyleImages")
   @DisplayName("an unregistered style image is reported once, at the element it styles")
-  void reportsBrokenStyleImages(IntoElement styled, String tag) {
+  void reportsBrokenStyleImages(Content styled, String tag) {
     var site = site("/guide", styled);
 
     assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))

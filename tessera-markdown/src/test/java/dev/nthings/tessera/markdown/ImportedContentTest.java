@@ -14,7 +14,6 @@ import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.Diagnostic;
-import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
@@ -69,7 +68,7 @@ class ImportedContentTest {
     var page =
         PageDocument.of(
             "Migration",
-            Documents.fragment(
+            Elements.fragment(
                 IMPORT.parse("guide.md", "# Old\n\n### Deploy").body(),
                 current.parse("guide.md", "# Revised\n\n### Migrate").body(),
                 h1("First party"),

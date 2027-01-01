@@ -1,10 +1,6 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.css.Theme;
-import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.live.ViewRenderer;
-import dev.nthings.tessera.internal.live.ViewSnapshot;
-import dev.nthings.tessera.internal.mount.LiveBehavior;
 import dev.nthings.tessera.internal.mount.MountedRoot;
 
 /// Experimental native DOM mount for shared Java components.
@@ -32,18 +28,10 @@ public final class BrowserRoot implements AutoCloseable {
   private final BrowserServices services;
 
   private BrowserRoot(String hostId, LiveComponent view, Theme theme) {
-    root = new MountedRoot(hostId, theme, committed -> render(hostId, view, committed));
+    root =
+        new MountedRoot(
+            hostId, theme, committed -> new LivePass(hostId, committed, () -> this).render(view));
     services = new BrowserServices(root.lifetime());
-  }
-
-  private ViewSnapshot<LiveBehavior> render(
-      String hostId, LiveComponent view, StyleSheet committed) {
-    return ViewRenderer.<LiveContext, LiveBehavior>render(
-        context -> LiveTree.capture(view.expand(context)),
-        hostId,
-        committed,
-        base -> new RootContext(base, this),
-        LiveBehavior::validate);
   }
 
   /// Mounts with [Theme#defaults()].
@@ -54,8 +42,7 @@ public final class BrowserRoot implements AutoCloseable {
   }
 
   /// Mounts with the token values of `theme`. The view receives a [LiveContext] whose
-  /// [LiveContext#root()] is this root, and returns live content; wrap portable content with
-  /// [LiveContent#of].
+  /// [LiveContext#root()] is this root.
   ///
   /// The first render runs synchronously. A rejected first render releases the host, preserves its
   /// fallback and throws. A later rejection preserves the working root and its last commit.
@@ -75,13 +62,10 @@ public final class BrowserRoot implements AutoCloseable {
     return root;
   }
 
-  /// Wraps `change` so that running it applies the change and invalidates this root. The root is
-  /// invalidated even when `change` throws, so whatever it changed before failing still renders.
-  ///
-  /// After [#close()] the wrapper does nothing. Asynchronous work wraps its completion when it
-  /// starts, so a late result cannot mutate a disposed root.
-  public Runnable update(Runnable change) {
-    return root.update(change);
+  /// Applies the change immediately and requests a render, even if the change throws. After
+  /// [#close()] the change is ignored.
+  public void update(Runnable change) {
+    root.update(change);
   }
 
   /// Browser services bound to this root. Their cleanups run when the root closes, after its

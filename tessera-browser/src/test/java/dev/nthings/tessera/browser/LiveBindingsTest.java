@@ -2,22 +2,27 @@ package dev.nthings.tessera.browser;
 
 import static dev.nthings.tessera.core.Elements.div;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.browser.event.ControlEvent;
+import dev.nthings.tessera.browser.event.ControlState;
+import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Select;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.engine.LinkedNode;
-import dev.nthings.tessera.internal.live.ViewException;
-import dev.nthings.tessera.internal.live.ViewRenderer;
-import dev.nthings.tessera.internal.live.ViewSnapshot;
 import dev.nthings.tessera.internal.mount.LiveBehavior;
+import dev.nthings.tessera.internal.mount.ViewException;
+import dev.nthings.tessera.internal.mount.ViewSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -31,17 +36,18 @@ import org.junit.jupiter.params.provider.MethodSource;
 class LiveBindingsTest {
 
   /// Renders `content` as a mounted view with page-level ids, outside a browser.
-  private static ViewSnapshot<LiveBehavior> render(LiveContent content) {
-    return ViewRenderer.<LiveContext, LiveBehavior>render(
-        _ -> LiveTree.capture(content),
-        "",
-        new StyleSheet(),
-        base -> new RootContext(base, null),
-        LiveBehavior::validate);
+  private static ViewSnapshot render(Content content) {
+    return new LivePass(
+            "",
+            new StyleSheet(),
+            () -> {
+              throw new AssertionError("Expansion attempted to access the DOM");
+            })
+        .render(_ -> content);
   }
 
   /// The rules a render of `content` reports; fails if it renders.
-  private static List<String> rules(LiveContent content) {
+  private static List<String> rules(Content content) {
     try {
       render(content);
     } catch (ViewException failure) {
@@ -50,8 +56,8 @@ class LiveBindingsTest {
     throw new AssertionError("Expected reported diagnostics but the render succeeded");
   }
 
-  private static LiveElement labelled(LiveElement control) {
-    return LiveElement.of(Elements.label()).text("Field").child(control);
+  private static Content labelled(Content control) {
+    return Elements.label().text("Field").child(control);
   }
 
   @Test
@@ -88,9 +94,50 @@ class LiveBindingsTest {
     assertThat(fresh.getFirst().liveProperties()).containsValue("0.8");
   }
 
+  @Test
+  void reportsUnsupportedContentAtItsOwningComponent() {
+    BackendContent document = () -> "Page script";
+    var notice = Card.of("Notice").scopeId("notice").body(document);
+    var failed = assertThrows(ViewException.class, () -> render(notice));
+    assertThat(failed.diagnostics())
+        .singleElement()
+        .satisfies(problem -> {
+          assertThat(problem.rule()).isEqualTo("document-only-content");
+          assertThat(problem.location().components()).containsExactly("card[notice]");
+        });
+  }
+
   static Stream<Arguments> incompatibleHosts() {
     return Stream.of(
+        argumentSet(
+            "multiple selection observer alongside a value binding",
+            LiveElement.of(
+                    Elements.input(InputType.TEXT).ariaLabel("Title").bindValue("A", _ -> {}))
+                .onSelectedValuesChange(_ -> {}),
+            "control-selection"),
+        argumentSet(
+            "competing value bindings",
+            LiveElement.of(
+                    Elements.input(InputType.TEXT).ariaLabel("Title").bindValue("A", _ -> {}))
+                .bindValue("B"),
+            "control-value"),
+        argumentSet(
+            "competing checked bindings",
+            LiveElement.of(
+                    Elements.input(InputType.CHECKBOX)
+                        .ariaLabel("Enabled")
+                        .bindChecked(true, _ -> {}))
+                .bindChecked(false),
+            "control-checked"),
         argumentSet("value on a div", LiveElement.of(div()).bindValue("text"), "control-value"),
+        argumentSet(
+            "an element's own value on a checkbox",
+            Elements.input(InputType.CHECKBOX).bindValue("on", _ -> {}),
+            "control-value"),
+        argumentSet(
+            "an element's own checked state on a text input",
+            Elements.input(InputType.TEXT).bindChecked(true, _ -> {}),
+            "control-checked"),
         argumentSet(
             "value on a file input",
             LiveElement.of(Elements.input(InputType.FILE)).bindValue("path"),
@@ -128,14 +175,16 @@ class LiveBindingsTest {
   @ParameterizedTest
   @MethodSource("incompatibleHosts")
   @DisplayName("controlled properties on an incompatible native host are reported")
-  void controlledPropertiesRejectIncompatibleHosts(LiveElement control, String rule) {
+  void controlledPropertiesRejectIncompatibleHosts(Content control, String rule) {
     assertThat(rules(labelled(control))).containsExactly(rule);
   }
 
-  static Stream<LiveElement> compatibleHosts() {
+  static Stream<Content> compatibleHosts() {
     return Stream.of(
         LiveElement.of(Elements.input(InputType.TEXT)).bindValue("").onValueChange(_ -> {}),
         LiveElement.of(Elements.textarea()).bindValue("Notes"),
+        Elements.textarea().bindValue("Notes", _ -> {}),
+        Elements.input(InputType.RADIO).bindChecked(true, _ -> {}),
         LiveElement.of(Elements.input(InputType.CHECKBOX)).bindChecked(false),
         LiveElement.of(Elements.input(InputType.RADIO)).bindChecked(true).onCheckedChange(_ -> {}),
         LiveElement.of(Elements.select()).bindValue("a"),
@@ -145,43 +194,71 @@ class LiveBindingsTest {
   @ParameterizedTest
   @MethodSource("compatibleHosts")
   @DisplayName("controlled properties on a compatible native host render")
-  void controlledPropertiesRenderOnCompatibleHosts(LiveElement control) {
+  void controlledPropertiesRenderOnCompatibleHosts(Content control) {
     render(labelled(control));
   }
 
   @Test
-  @DisplayName("composed live content keeps its handlers inside portable components")
+  @DisplayName("elements keep their handlers inside portable components")
   void composesLiveContent() {
-    var clicked = LiveElement.of(Button.of("Cancel")).onClick(() -> {});
+    var cancel = Button.of("Cancel").onClick(() -> {});
+    var note =
+        LiveElement.of(Elements.textarea().ariaLabel("Note").bindValue("Late", _ -> {}))
+            .on(Events.KEYDOWN, _ -> {});
     var content =
-        Live.compose(at ->
-            Card.of("Order")
-                .scopeId("order")
-                .body(
-                    at.place(
-                        Live.compose(
-                            inner -> div().children(inner.place(clicked), Elements.p("Open"))))));
+        Card.of("Order").scopeId("order").body(div().children(cancel, Elements.p("Open"), note));
 
-    var clickable =
-        tags(content).filter(tag -> !LiveBehavior.bindings(tag).events().isEmpty()).toList();
-    assertThat(clickable).hasSize(1);
-    assertThat(clickable.getFirst().tag().tagName()).isEqualTo("button");
-  }
-
-  private static Stream<LinkedNode.Tag<LiveBehavior>> tags(LiveContent content) {
-    return render(content).roots().stream().flatMap(LinkedNode::tags);
+    assertThat(tags(content).filter(tag -> !LiveBehavior.bindings(tag).events().isEmpty()))
+        .extracting(
+            tag -> tag.tag().tagName(),
+            tag -> LiveBehavior.bindings(tag).events().size(),
+            tag -> LiveBehavior.bindings(tag).controls().value())
+        .containsExactly(tuple("button", 1, null), tuple("textarea", 2, "Late"));
   }
 
   @Test
-  @DisplayName("a place used in a later composition is reported")
-  void reportsForeignPlacement() {
-    var leaked = new ArrayList<IntoElement>();
-    Live.compose(at -> {
-      leaked.add(at.place(LiveContent.of(div())));
-      return div();
-    });
+  @DisplayName("an edit reaches the element's own handler and then the one around it")
+  void bothHandlersReceiveAnEdit() {
+    var received = new ArrayList<String>();
+    var note =
+        LiveElement.of(
+                Elements.textarea()
+                    .ariaLabel("Note")
+                    .bindValue("", text -> received.add("bound " + text)))
+            .on(Events.INPUT, event -> received.add("around " + event.control().value()));
+    var input =
+        tags(note).flatMap(tag -> LiveBehavior.bindings(tag).events().values().stream()).toList();
 
-    assertThat(rules(Live.compose(_ -> div().child(leaked.getFirst()))))
-        .containsExactly("foreign-placement");
+    assertThat(input).hasSize(1);
+    input.getFirst().handler().accept(new Edit(new ControlState("ab", false, List.of(), true)));
+    assertThat(received).containsExactly("around ab");
+    input.getFirst().handler().accept(new Edit(new ControlState("ac", false, List.of(), false)));
+    assertThat(received).containsExactly("around ab", "bound ac", "around ac");
+  }
+
+  /// An `input` event of a control in the state `control`.
+  private record Edit(ControlState control) implements ControlEvent {
+    @Override
+    public String type() {
+      return "input";
+    }
+
+    @Override
+    public void preventDefault() {}
+
+    @Override
+    public boolean defaultPrevented() {
+      return false;
+    }
+
+    @Override
+    public void stopPropagation() {}
+
+    @Override
+    public void stopImmediatePropagation() {}
+  }
+
+  private static Stream<LinkedNode.Tag<LiveBehavior>> tags(Content content) {
+    return render(content).roots().stream().flatMap(LinkedNode::tags);
   }
 }

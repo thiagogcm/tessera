@@ -4,8 +4,8 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.components.Icon;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
@@ -137,7 +137,7 @@ public record PlotFrame(
 
   /// Overlays share the surface's containing block. Style the returned grid to set the axes' font
   /// and color. The widest vertical label determines the first column.
-  public TagElement layout(IntoElement surface, IntoElement... overlays) {
+  public TagElement layout(Content surface, Content... overlays) {
     var panel = div(surface, overlays).relative().minInlineSize(zero()).gridColumn(PLOT);
     var grid = div().grid().minInlineSize(zero()).rowGap(em(.75));
     if (!vertical.isEmpty()) {

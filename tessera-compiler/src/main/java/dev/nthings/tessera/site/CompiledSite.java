@@ -3,10 +3,10 @@ package dev.nthings.tessera.site;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.PageAddress;
-import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.EmbeddedResource;
 import dev.nthings.tessera.page.PublicationSizes;
 import dev.nthings.tessera.page.PublishedBundle;
+import dev.nthings.tessera.page.PublishedWorker;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -15,23 +15,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.SequencedMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// Immutable output of [Compiler][dev.nthings.tessera.compiler.Compiler#compile(SiteDefinition)].
 ///
-/// - `basePath`: the path the site is published under, such as `/project`, or `""` at the root of
-///   its origin. The other components name routes and files from the site root, without it.
-/// - `pages`: each route path mapped to its HTML document, in route declaration order.
-/// - `stylesheets`: the generated CSS files of each route in link order. Look them up in `assets`.
-/// - `assets`: each published path mapped to its file: registered assets, stylesheets and page
-///   scripts, published browser bundles, `search-index.json`, and `sitemap.xml` when the site has a
-///   base URL.
-/// - `headers`: deployment response headers keyed by route. Apply them to each HTML response.
-/// - `siteHeaders`: the [SiteDefinition#headers()] every response gets.
-/// - `redirects`: the declared redirects, each source path mapped to its target.
-/// - `bundles`: Web Image resources and triggers in page and mount order.
-/// - `embedded`: the payloads that the pages hold in their HTML, in page order.
-/// - `warnings`: the editorial diagnostics in route declaration order.
+/// `basePath` is the prefix under which the site is published, such as `/project` or the empty
+/// string at the origin root. Pages are keyed by normalized route path without this prefix, in
+/// declaration order. Each route owns its response headers and ordered references to shared assets.
+/// Site headers apply to every response. Redirects map source paths to targets.
 ///
 /// The `/_headers` asset holds every rule in the format Cloudflare Pages and Netlify read: the site
 /// headers for `/*`, `Cache-Control: public, max-age=31536000, immutable` for the content-hashed
@@ -42,15 +34,32 @@ import org.jspecify.annotations.Nullable;
 /// together.
 public record CompiledSite(
     String basePath,
-    SequencedMap<String, String> pages,
-    SequencedMap<String, List<String>> stylesheets,
+    SequencedMap<String, Route> pages,
     SequencedMap<String, Asset> assets,
-    Map<String, Map<String, String>> headers,
     SequencedMap<String, String> siteHeaders,
     Map<String, String> redirects,
-    List<PublishedBundle> bundles,
-    List<EmbeddedResource> embedded,
-    List<Diagnostic> warnings) {
+    List<Diagnostic> siteWarnings) {
+
+  /// One document, with its stylesheet paths in link order and its resources in publication order.
+  public record Route(
+      String html,
+      List<String> stylesheets,
+      Map<String, String> headers,
+      List<PublishedBundle> bundles,
+      List<PublishedWorker> workers,
+      List<EmbeddedResource> embedded,
+      List<Diagnostic> warnings) {
+    public Route {
+      Objects.requireNonNull(html);
+      stylesheets = List.copyOf(stylesheets);
+      headers = copy(headers);
+      bundles = List.copyOf(bundles);
+      workers = List.copyOf(workers);
+      embedded = List.copyOf(embedded);
+      warnings = List.copyOf(warnings);
+    }
+  }
+
   public static final String SITEMAP_PATH = "/sitemap.xml";
   public static final String SEARCH_INDEX_PATH = "/search-index.json";
   public static final String HEADERS_PATH = "/_headers";
@@ -63,25 +72,17 @@ public record CompiledSite(
   public CompiledSite {
     pages = copy(pages);
     assets = copy(assets);
-    var links = new LinkedHashMap<String, List<String>>();
-    for (var path : pages.keySet()) {
-      var urls = List.copyOf(Objects.requireNonNull(stylesheets.get(path), path));
-      for (var url : urls) {
+    for (var entry : pages.entrySet()) {
+      for (var url : entry.getValue().stylesheets()) {
         if (!assets.containsKey(url)) {
-          throw new IllegalArgumentException("No stylesheet asset for " + url + " on " + path);
+          throw new IllegalArgumentException(
+              "No stylesheet asset for " + url + " on " + entry.getKey());
         }
       }
-      links.put(path, urls);
     }
-    stylesheets = Collections.unmodifiableSequencedMap(links);
-    var routeHeaders = new LinkedHashMap<String, Map<String, String>>();
-    headers.forEach((route, values) -> routeHeaders.put(route, copy(values)));
-    headers = Collections.unmodifiableMap(routeHeaders);
     siteHeaders = copy(siteHeaders);
     redirects = copy(redirects);
-    bundles = List.copyOf(bundles);
-    embedded = List.copyOf(embedded);
-    warnings = List.copyOf(warnings);
+    siteWarnings = List.copyOf(siteWarnings);
   }
 
   private static <V> SequencedMap<String, V> copy(Map<String, V> map) {
@@ -99,58 +100,42 @@ public record CompiledSite(
         + "]";
   }
 
-  /// Generated stylesheet paths for the route, in the same order as its HTML links.
-  public List<String> stylesheets(String route) {
-    return forRoute(stylesheets, PageAddress.of(route).routePath());
-  }
-
-  private static <V> V forRoute(Map<String, V> entries, String path) {
-    var value = entries.get(path);
-    if (value == null) {
+  /// Looks up a route without reading its assets.
+  public Route page(String route) {
+    var path = PageAddress.of(route).routePath();
+    var page = pages.get(path);
+    if (page == null) {
       throw new IllegalArgumentException("No page at route: " + path);
     }
-    return value;
+    return page;
   }
 
-  /// Editorial diagnostics for one route in document order. Does not decode the route's styles.
-  public List<Diagnostic> warnings(String route) {
-    var path = PageAddress.of(route).routePath();
-    forRoute(pages, path);
-    return warningsFor(path);
+  /// Decodes and joins this route's stylesheets in link order.
+  public String css(String route) {
+    return page(route).stylesheets().stream()
+        .map(url -> Objects.requireNonNull(assets.get(url)).textContent())
+        .collect(Collectors.joining("\n"));
   }
 
-  private List<Diagnostic> warningsFor(String path) {
-    return warnings.isEmpty()
-        ? List.of()
-        : warnings.stream().filter(d -> path.equals(d.location().route())).toList();
-  }
-
-  /// The HTML, combined CSS in link order and response headers for a single route. Shared assets
-  /// belong to this site. Use `pages()` to read just the HTML.
-  public CompiledPage page(String route) {
-    var path = PageAddress.of(route).routePath();
-    var html = forRoute(pages, path);
-    var css =
-        forRoute(stylesheets, path).stream()
-            .map(url -> Objects.requireNonNull(assets.get(url), url).textContent())
-            .collect(Collectors.joining("\n"));
-    var file = outputPath(path);
-    return new CompiledPage(
-        html,
-        css,
-        List.of(),
-        headers.getOrDefault(path, Map.of()),
-        bundles.stream().filter(bundle -> file.equals(bundle.page())).toList(),
-        embedded.stream().filter(payload -> file.equals(payload.page())).toList(),
-        warningsFor(path));
+  /// Editorial diagnostics in route declaration order, followed by site-wide diagnostics.
+  public List<Diagnostic> warnings() {
+    return Stream.concat(
+            pages.values().stream().flatMap(page -> page.warnings().stream()),
+            siteWarnings.stream())
+        .toList();
   }
 
   /// The bytes of every published file, including shared assets and deployment metadata.
   public PublicationSizes sizes() {
     var files = new ArrayList<PublicationSizes.File>();
-    pages.forEach((route, html) -> files.add(PublicationSizes.File.page(outputPath(route), html)));
+    pages.forEach(
+        (route, page) -> files.add(PublicationSizes.File.page(outputPath(route), page.html())));
     assets.values().forEach(asset -> files.add(PublicationSizes.File.asset(asset)));
-    return PublicationSizes.of(files, embedded, bundles);
+    return PublicationSizes.of(
+        files,
+        pages.values().stream().flatMap(page -> page.embedded().stream()).toList(),
+        pages.values().stream().flatMap(page -> page.bundles().stream()).toList(),
+        pages.values().stream().flatMap(page -> page.workers().stream()).toList());
   }
 
   private static String outputPath(String route) {

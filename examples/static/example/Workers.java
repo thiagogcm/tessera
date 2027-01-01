@@ -1,16 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.p;
+import module java.base;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.PageScript;
-import dev.nthings.tessera.document.ScriptModule;
-import dev.nthings.tessera.page.PageDocument;
-import java.util.List;
+import static dev.nthings.tessera.core.Elements.*;
 
 public class Workers {
   // For an existing build use ScriptModule.directory("sum", directory, "job.js").

@@ -4,7 +4,7 @@ import static dev.nthings.tessera.core.Elements.li;
 import static dev.nthings.tessera.core.Elements.ol;
 import static dev.nthings.tessera.core.Elements.ul;
 
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Tokens;
 import java.util.Arrays;
@@ -22,7 +22,7 @@ public final class Lists {
   }
 
   /// A `<ul>` of `items`, each of which may contain markup.
-  public static TagElement bullets(IntoElement... items) {
+  public static TagElement bullets(Content... items) {
     return spaced(ul(), items(items));
   }
 
@@ -32,7 +32,7 @@ public final class Lists {
   }
 
   /// An `<ol>` of `items`, each of which may contain markup, with tabular numbers.
-  public static TagElement numbered(IntoElement... items) {
+  public static TagElement numbered(Content... items) {
     return spaced(ol(), items(items)).tabularNums();
   }
 
@@ -40,7 +40,7 @@ public final class Lists {
     return Arrays.stream(texts).map(text -> li().text(text)).toList();
   }
 
-  static List<TagElement> items(IntoElement... contents) {
+  static List<TagElement> items(Content... contents) {
     return Arrays.stream(contents).map(content -> li().child(content)).toList();
   }
 

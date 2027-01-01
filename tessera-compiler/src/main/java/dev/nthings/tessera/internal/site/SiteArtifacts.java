@@ -4,6 +4,7 @@ import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.resource.Json;
+import dev.nthings.tessera.site.CompiledSite;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,15 +32,15 @@ final class SiteArtifacts {
   }
 
   /// The `_headers` rules: `siteHeaders` for `/*`, a year-long immutable cache for each of
-  /// `hashedFiles`, and each page's own `pageHeaders`, keyed by route path. A directory holding
-  /// only hashed files gets one `dir/*` rule, keeping the file under host rule limits; a hashed
-  /// file beside other published files gets its own rule. `publishedFiles` lists every published
-  /// URL path, pages included.
+  /// `hashedFiles`, and each page's own `headers`, keyed by route path. A directory holding only
+  /// hashed files gets one `dir/*` rule, keeping the file under host rule limits; a hashed file
+  /// beside other published files gets its own rule. `publishedFiles` lists every published URL
+  /// path, pages included.
   static String generateHeadersFile(
       Map<String, String> siteHeaders,
       Set<String> hashedFiles,
       Set<String> publishedFiles,
-      Map<String, Map<String, String>> pageHeaders) {
+      Map<String, CompiledSite.Route> pages) {
     var sb = new StringBuilder(512);
     if (!siteHeaders.isEmpty()) {
       rule(sb, "/*", siteHeaders);
@@ -61,9 +62,17 @@ final class SiteArtifacts {
               .map(directory -> directory + "/*")
               .orElse(file));
     }
+    // Cloudflare Pages drops the rules past its limit, and a page needs its policy more than a
+    // file needs its cache.
+    pages.forEach((route, page) -> {
+      if (!page.headers().isEmpty()) {
+        rule(
+            sb,
+            Objects.requireNonNull(PageAddress.of(route).documentUri().getPath()),
+            page.headers());
+      }
+    });
     cached.forEach(path -> rule(sb, path, Map.of("Cache-Control", IMMUTABLE)));
-    pageHeaders.forEach((route, headers) ->
-        rule(sb, Objects.requireNonNull(PageAddress.of(route).documentUri().getPath()), headers));
     return sb.toString();
   }
 
@@ -103,7 +112,7 @@ final class SiteArtifacts {
     var entry = new StringJoiner(",\n    ", "  {\n    ", "\n  }");
     entry.add("\"path\": " + Json.string(page.path()));
     entry.add("\"title\": " + Json.string(search.title()));
-    entry.add("\"url\": " + Json.string(basePath.url(route.documentUri().toASCIIString())));
+    entry.add("\"url\": " + Json.string(basePath.url(route.path())));
     entry.add("\"text\": " + Json.string(text.introduction()));
     entry.add("\"keywords\": " + array(search.keywords(), Json::string));
     var category = search.category();

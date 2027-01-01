@@ -1,16 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.css.CssLength.px;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.css.Container;
-import dev.nthings.tessera.css.ImageFocus;
-import dev.nthings.tessera.page.PageDocument;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
 
 public class Crop {
   public static void main(String[] args) {

@@ -2,21 +2,20 @@
 
 Build portable UI from typed element factories, reusable components, and styled scopes. Everything in this guide belongs to `dev.nthings.tessera.core`, `dev.nthings.tessera.components`, and `dev.nthings.tessera.css` and renders identically in static pages and [browser roots](browser-rendering.md).
 
-For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `tessera api <query>` to look up public types, methods, and component parts.
+The snippets assume the [short imports](getting-started.md#import-the-api). For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `tessera api <query>` to look up public types, methods, and component parts.
 
 ## Compose elements
 
 `Elements` provides typed factories such as `div(...)`, `h1(...)`, `p(...)`, `blockquote(...)`, `a(href, text)`, and `input(InputType)`. Zero-arg factories return mutable `TagElement` builders for chaining attributes and styles; container and text overloads build common markup concisely, and text is always HTML-escaped.
 
 ```java
-var content =
-    Elements.main(Elements.h1("Build status"), Elements.p("All checks passed."));
+var content = main(h1("Build status"), p("All checks passed."));
 ```
 
-Element builders, portable components, and scopes all implement `IntoElement`, so you can pass them directly to any parent. Use `Elements.fragment(...)` to group siblings without emitting a wrapper tag:
+Use `fragment(...)` to group siblings without emitting a wrapper tag:
 
 ```java
-Elements.ul(Elements.fragment(Elements.li("One"), Elements.li("Two")));
+ul(fragment(li("One"), li("Two")));
 ```
 
 Special tags and namespaces follow strict validation rules:
@@ -25,27 +24,70 @@ Special tags and namespaces follow strict validation rules:
 - **Custom elements**: Use `Elements.custom("my-widget")`. Names must begin with a lowercase ASCII letter, include a hyphen, and use only lowercase ASCII letters, digits, `.`, `_`, and `-`. Check additional reserved names against the HTML specification. Contribute its ES module from a document component as described in [Documents](documents.md#contribute-a-page-script).
 - **Generic attributes**: Attribute names allow only ASCII letters, digits, `-`, `_`, `.`, and `:`.
 - **Inline SVG**: Use `Icon.svg(width, height)` with `Elements.el(SvgTag.PATH)` children to build structured SVG nodes that work in both static HTML and DOM reconciliation. Place SVG shapes inside an `svg` root and keep HTML tags outside SVG; mismatches report `svg-namespace`. `SvgTag` covers `g`, shapes, `text`, `tspan` and `textPath`, `title` and `desc`, `defs`, `symbol` and `use`, gradients and `stop`, `clipPath`, `mask`, `pattern`, `marker`, and `filter` with common filter primitives.
+- **Formulas**: Build MathML from `Elements.el(MathTag.MATH)`, as in [Write a formula](#write-a-formula).
 - **Line icons**: `Icon.stroked(size, shapes...)` builds a Lucide-style icon on a 24-unit grid, stroked in `currentColor` and hidden from assistive technology, from `Icon.path`, `circle`, `ellipse`, `line`, `rect`, `polyline`, and `polygon`. Pass a Lucide icon's shapes to define your own set. Name an icon that carries meaning with `.ariaHidden(false).role(Role.IMG).ariaLabel(...)`.
 - **Script safety**: Portable builders have no `<script>` factory, reject inline event handlers (`on*`) and `srcdoc` attributes in any letter case, and report `javascript:` URLs as `script-url`.
 
+### Write a formula
+
+`MathTag` has the elements of MathML Core, which both browsers render without a script:
+
+```java
+import static dev.nthings.tessera.core.MathTag.*;
+
+var energy = div(el(MATH).attr("display", "block").children(
+    el(MI).text("E"), el(MO).text("="), el(MI).text("m"),
+    el(MSUP).children(el(MI).text("c"), el(MN).text("2"))));
+```
+
+| Need | Use |
+| --- | --- |
+| A formula within a sentence | `MATH` without `display` |
+| A formula on a line of its own | `display="block"`, in a `div` or `p` of its own. In `Prose` and `DocLayout`, that element scrolls when the formula is wider than the text |
+| A formula that Firefox must not break across lines | One `MROW` as the only child of `MATH` |
+| A name, a number, an operator or words | `MI`, `MN`, `MO` or `MTEXT`. Only these and `MS` may contain HTML, such as a link |
+| Several elements as one part, such as a numerator | `MROW` |
+| The TeX source beside the formula | `SEMANTICS` with the formula and an `ANNOTATION`. Browsers do not show it and site search skips it |
+
+Elements outside their place report `math-namespace`. Brackets and roots grow with their content only in a font with a mathematics table, such as Cambria Math or STIX Two Math. Publish one and set it on the formula with `fontFamily` if your readers' systems may lack it.
+
+### Place any content in any parent
+
+Elements, components, scopes, [document content](documents.md) and [live content](browser-rendering.md) are all `Content`. Pass any of them to any element or component, without an adapter:
+
+```java
+Callout.of(Callout.Kind.NOTE, Footnote.of("Tested on Linux.").reference());
+Card.of("Order").actions(Button.of("Cancel").onClick(this::cancel));
+```
+
+Where content can run is checked when the page or browser root is built:
+
+| Content | Static page | Browser root |
+| --- | --- | --- |
+| Elements, `Component`, `Scope`, and the built-in components of this guide | Yes | Yes |
+| `Documents`, `DocumentComponent`, `DocumentScope`, and `document.components` | Yes | Reports [`document-only-content`](rules.md#document-only-content) |
+| Elements with `onClick`, `bindValue` or `bindChecked`, `LiveElement`, `LiveComponent`, `LiveScope`, `Live.effect`, and live adapters | Only as the [initial state of a view](browser-rendering.md#show-the-view-before-it-starts). Anywhere else, reports [`live-outside-root`](rules.md#live-outside-root) | Yes |
+
+A value passed to a parent is read when the page or root is built, so later edits to an element still show. Use `copy()` to keep a version apart from later edits, as in the [capture example](../examples/static/example/Capture.java).
+
 ## Choose a component contract
 
-Content in Tessera belongs to three compile-time placement families: portable, document, and live. Portable builders accept only `IntoElement`, which guarantees that portable components remain valid in both backends.
+A contract decides which context a component receives and where the component can run. Whatever the contract, its [content goes into any parent](#place-any-content-in-any-parent).
 
 | Contract | Package | Context | Expansion result | Purpose |
 | --- | --- | --- | --- | --- |
-| `Component` | `core` | `ViewContext` | Any `IntoElement` | Portable composition in the caller's identity scope |
+| `Component` | `core` | `ViewContext` | Any `Content` | Portable composition in the caller's identity scope |
 | `Scope` | `core` | `ViewContext` | One `TagElement` host | Portable component with its own CSS scope and identity namespace |
 | `ScopedComponent<C>` | `components` | `ViewContext` | One `TagElement` host | Fluent portable builder with typed defaults and caller overrides |
-| `DocumentComponent` | `document` | `DocumentContext` | `DocumentContent` | Static document assembly; see [Documents](documents.md) |
-| `DocumentScope` | `document` | `DocumentContext` | One `DocumentElement` host | Scoped component holding document content |
-| `LiveComponent` | `browser` | `LiveContext` | `LiveContent` | Browser view with live handlers, bindings, or effects; see [Browser rendering](browser-rendering.md) |
-| `LiveScope` | `browser` | `LiveContext` | One `LiveElement` host | Scoped browser component holding live content |
+| `DocumentComponent` | `document` | `DocumentContext` | Any `Content` | Static document assembly; see [Documents](documents.md) |
+| `DocumentScope` | `document` | `DocumentContext` | One `TagElement` host | Scoped component for static document assembly |
+| `LiveComponent` | `browser` | `LiveContext` | Any `Content` | Browser view with live handlers, bindings, or effects; see [Browser rendering](browser-rendering.md) |
+| `LiveScope` | `browser` | `LiveContext` | One `LiveElement` host | Scoped browser component with a live host |
 
 A `Component` can be a concise lambda:
 
 ```java
-Component notice = context -> Elements.p().text("Build completed");
+Component notice = context -> p().text("Build completed");
 ```
 
 A `Scope` can be a Java record. This example also appears in [Guide.java](../examples/static/example/Guide.java):
@@ -69,7 +111,7 @@ public record MetricCard(String id, String title, String value) implements Scope
 
   @Override
   public TagElement expand(ViewContext context) {
-    return Elements.div().children(Elements.h2().text(title), Elements.p().text(value));
+    return div().children(h2().text(title), p().text(value));
   }
 }
 ```
@@ -98,7 +140,7 @@ Built-in portable components are final classes with static factories for require
 | Data and cards | `DataTable`, `TableColumn`, `TableColumns`, `TableOrder`, `TableGrid`, `Card`, `CardGrid` |
 | Layout and disclosure | `Grid`, `Image`, [`Picture`](sites.md#change-composition-with-the-viewport), `Lists`, `DescriptionList`, `StepList`, `Accordion`, `ContentTabs`, `Carousel` |
 
-Document-only components (`CodeControls`, `DocLayout`, `DocumentSection`, `Footnote`, `Footnotes`, `HeroImage`, `SocialMeta`, `TableOfContents`) live in `dev.nthings.tessera.document.components` and are covered in [Documents](documents.md).
+Document-only components (`CodeControls`, `DocLayout`, `Footnote`, `Footnotes`, `HeroImage`, `SocialMeta`, `TableOfContents`) live in `dev.nthings.tessera.document.components` and are covered in [Documents](documents.md).
 
 `CodeBlock.language(name)` labels the block and colors its syntax for Java, JavaScript, TypeScript, JSON, CSS, HTML and XML, shell, YAML, Python, and SQL. The lexer runs at compile time, so the page ships colored `<span>` elements and no script; other languages stay plain. `plain()` leaves out the line numbers and the language label for a short sample, and `wrapped()` breaks long lines instead of scrolling them.
 
@@ -125,6 +167,24 @@ Across built-in components, shared conventions apply:
 - Bundled icons are structured SVG; pass portable icons such as `Icon.stroked(...)` to slots like `Badge.icon(...)`.
 - Components that own a tag, such as `Image`, expose it through `element(...)` for custom styles, ARIA, or references.
 
+### Translate built-in texts
+
+Components that add text of their own use English. Replace it where the page is in another language:
+
+| Component | Methods |
+| --- | --- |
+| `Callout` | `title(...)` |
+| `Breadcrumbs`, `DocPager` | `label(...)`, and `linkContent(...)` for the hints of the pager |
+| `Heading` | `permalink(name)` |
+| `Carousel` | `controlLabels(previous, next, slide)`, before `previousButton()` and `nextButton()` |
+| `SearchPalette` | `label`, `inputLabel`, `resultsLabel`, `closeLabel`, `placeholder`, `triggerLabel`, `emptyContent`, `footerContent` |
+| `CopyButton` | `label`, `copiedLabel`, `failedLabel` |
+| `ColorSchemeSelect` | `labels(system, light, dark)` |
+| `CodeControls` | `copyButton(copy -> copy.label(...))`, `wrapButton(label)` |
+| `Footnotes` | `title(...)`, `referenceLabels(...)`, `backlinkLabels(...)` |
+
+Markdown has [settings for the texts it adds](markdown.md#typography-and-added-texts).
+
 ### Customize a scoped component
 
 Call `scopeStyles` on a scoped built-in to adjust one instance. Use a `ComponentStyle.Block<C>` to share one treatment across instances of component `C`. For example, a compact tab set can show icons and place a command directly below its tab list.
@@ -132,20 +192,20 @@ Call `scopeStyles` on a scoped built-in to adjust one instance. Use a `Component
 ```java
 ComponentStyle.Block<ContentTabs> compact = scope ->
     scope.root(s -> s.border(Border.none()))
-        .part(ContentTabs.TAB_LIST, s -> s.p(CssLength.px(4)))
-        .part(ContentTabs.TAB, s -> s.gap(CssLength.px(6)))
+        .part(ContentTabs.TAB_LIST, s -> s.p(px(4)))
+        .part(ContentTabs.TAB, s -> s.gap(px(6)))
         .part(ContentTabs.SELECTED_TAB, s -> s.fontWeight(700))
-        .part(ContentTabs.PANEL, s -> s.p(CssLength.zero()));
+        .part(ContentTabs.PANEL, s -> s.p(zero()));
 
 var command = CodeBlock.of("tool init").plain()
     .scopeStyles(scope -> scope
-        .root(s -> s.my(CssLength.zero()))
-        .part(CodeBlock.LINE, s -> s.px(CssLength.px(12))));
+        .root(s -> s.my(zero()))
+        .part(CodeBlock.LINE, s -> s.px(px(12))));
 
 var tools = ContentTabs.of("Tools")
     .scopeStyles(compact)
     .tab("init", "Initialize", Icon.stroked(16, Icon.path("M5 12h14M12 5v14")), command)
-    .tab("help", "Help", Elements.p("Choose a project directory."));
+    .tab("help", "Help", p("Choose a project directory."));
 ```
 
 Each callback runs after the built-in rules, in registration order. Matching selectors extend the same rule and later declarations replace earlier values for the same property. The usual cascade still applies to different selectors. Element utilities have priority over scoped rules. Scopes stop at nested components, so the code block above controls its own line padding. Identical finished scopes share one CSS block.
@@ -193,8 +253,8 @@ var tabs = StyleRecipe.component(ContentTabs.class, Treatment.LINE, Size.MD,
 
 var mailbox = ContentTabs.of("Mailbox")
     .scopeStyles(tabs.resolve(Treatment.PILL, Size.SM))
-    .tab("sent", "Sent", Elements.p("Sent messages"))
-    .tab("trash", "Trash", Elements.p("Deleted messages"));
+    .tab("sent", "Sent", p("Sent messages"))
+    .tab("trash", "Trash", p("Deleted messages"));
 ```
 
 The base runs first, followed by the selected variant, size and exact combination. An omitted rule adds nothing. Repeated registrations for the same choice compose in call order. Normal cascade and selector specificity still apply. Each registration returns a new recipe. Keep the returned value when extending a shared one.
@@ -242,7 +302,7 @@ public final class Status extends ScopedComponent<Status> {
   @Override public Status self() { return this; }
 
   @Override protected TagElement buildHost(ViewContext context) {
-    return Elements.div(Elements.span("Ready"));
+    return div(span("Ready"));
   }
 
   @Override protected void defaultStyles(ComponentStyle<Status> styles) {
@@ -298,9 +358,9 @@ ComponentStyle.Block<ContentTabs> row = s -> s
 var inbox = ContentTabs.of("Mailbox")
     .unstyled()
     .scopeStyles(row.andThen(compact))
-    .tabLabel(tab -> Elements.span(tab.label()).attr("data-mailbox", tab.key()))
-    .tab("sent", "Sent", Elements.p("Sent messages"))
-    .disabledTab("trash", "Trash", Elements.p("Deleted messages"));
+    .tabLabel(tab -> span(tab.label()).attr("data-mailbox", tab.key()))
+    .tab("sent", "Sent", p("Sent messages"))
+    .disabledTab("trash", "Trash", p("Deleted messages"));
 ```
 
 A `Slot<T>` returns fresh portable content on each render. You can also use slots with the default theme. The component keeps the enclosing control, its references and its behavior. Keep interactive elements outside a button or link; the compiler reports [`nested-interactive`](diagnostics.md#accessibility-rules) otherwise. Include the original label in the visible wording when the host uses it as its accessible name.
@@ -341,16 +401,16 @@ The compiler reports conflicting policies on a page. The built-in script synchro
 ```java
 var palette = SearchPalette.of()
     .triggerLabel("Find articles")
-    .triggerContent(label -> Elements.span(label))
-    .resultContent(result -> Elements.span(result.item().title()))
-    .emptyContent(message -> Elements.span("No matching articles"))
-    .footerContent(Elements.span("Use the arrow keys to navigate"))
+    .triggerContent(label -> span(label))
+    .resultContent(result -> span(result.item().title()))
+    .emptyContent(message -> span("No matching articles"))
+    .footerContent(span("Use the arrow keys to navigate"))
     .item("Guides", SearchPalette.Item.of("/coffee/", "Coffee").withDescription("Espresso"));
 ```
 
 Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link keeps its title, description and badge as its accessible name, as in the default layout. Searchable text is public in the generated page.
 
-`resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Use `SearchPalette.RESULT` for both kinds, `AUTHORED_RESULT` for the links you supply and `INDEXED_RESULT` for fetched links. Apply shared styles first, then the more specific refinements. Filtering always uses the authored group, title, description and badge. If a delayed index replaces a focused fallback link, focus returns to the search box. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
+`resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Use `SearchPalette.RESULT` for both kinds, `AUTHORED_RESULT` for the links you supply and `INDEXED_RESULT` for fetched links. Apply shared styles first, then the more specific refinements. Filtering always uses the authored group, title, description and badge. If a delayed index replaces a focused fallback link, focus returns to the search box. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout, and `MATCH` for the matched text in the description of a fetched link. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
 
 ## Style a field and its select
 
@@ -379,10 +439,10 @@ var updates = Forms.switchInput("updates").initialChecked(true);
 var region =
     Select.of("region").initialValue("br").option("br", "Brazil").option("ca", "Canada");
 var languages =
-    Elements.select()
+    select()
         .boolAttr("multiple")
         .initialSelectedValues("en", "pt")
-        .children(Elements.option("en", "English"), Elements.option("pt", "Portuguese"));
+        .children(option("en", "English"), option("pt", "Portuguese"));
 ```
 
 Select defaults match option `value` attributes, or collapsed option text when no `value` attribute is present:
@@ -402,7 +462,7 @@ var confirm = Modal.of("Confirm");
 var open = Button.of("Review").command(confirm.dialogRef(), BuiltinCommand.SHOW_MODAL);
 var save = Button.of("Save").submit().variant(Variant.OUTLINE);
 var close =
-    Button.icon("Close", Elements.span().text("x"))
+    Button.icon("Close", span().text("x"))
         .command(confirm.dialogRef(), BuiltinCommand.CLOSE);
 ```
 
@@ -419,11 +479,13 @@ var close =
 
 `ContentTabs.of(label).tab(key, label, content)` incorporates each tab key into tab and panel IDs. Blank keys throw `IllegalArgumentException`, and duplicate keys report `duplicate-tab`. On static pages, its bundled module manages selection and keyboard focus; in browser roots, wrap it with [`LiveTabs`](browser-rendering.md#adapt-portable-widgets).
 
+The text of a closed tab stays within reach. Find in page, a link to an element in the panel, and a [text fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment/Text_fragments) each select the tab that holds their target, and the [search index](sites.md#add-navigation-and-search) includes its prose. The panel of a disabled tab stays out of all four.
+
 For a decorative icon before the visible label, use `tab(key, label, icon, content)` or `disabledTab(key, label, icon, content)`. The icon must be non-interactive. The text label names both the tab and its panel.
 
-Buttons are portable and carry no Java event handlers. Wrap a configured button directly in `LiveElement.of(button)` or `DocumentElement.of(button)`. For example, disable a trigger before wrapping it. Calling `disabled()` later only affects future conversions.
+Call `onClick(action)` on a `Button` or any element to run Java code in a browser root. See [Mount a view](browser-rendering.md#mount-a-view) for this and the other handlers.
 
-`TagElement`, `Button`, `Image` and `Picture` all implement `TagHost`. Each call to `toTagElement()` produces an independently editable tag with the current settings. Both wrappers call it once. The [capture example](../examples/static/example/Capture.java) shows which edits carry through to a wrapper.
+`TagElement`, `Button`, `Image` and `Picture` all implement `TagHost`. Each call to `toTagElement()` produces an independently editable tag with the current settings. `LiveElement.of` calls it once, so configure a button before you wrap it.
 
 ## Link elements with identity references
 
@@ -431,9 +493,9 @@ Create an `ElementRef`, bind it to a target element with `id(ref)`, and pass the
 
 ```java
 var target = ElementRef.scoped("help");
-var trigger = Elements.button().command(target, BuiltinCommand.SHOW_MODAL).text("Help");
-var dialog = Elements.dialog().id(target).ariaLabel("Help").text("Contact support");
-var body = Elements.main().children(trigger, dialog);
+var trigger = button().command(target, BuiltinCommand.SHOW_MODAL).text("Help");
+var dialog = dialog().id(target).ariaLabel("Help").text("Contact support");
+var body = main().children(trigger, dialog);
 ```
 
 | Factory | Resulting DOM ID |
@@ -452,13 +514,13 @@ Use `id(ElementRef)` on elements and scope-free components such as `Button`. Sco
 Assign stable keys with `key(String)` to list items that can be inserted, removed, or reordered when they bind IDs, hold references, or preserve browser DOM state:
 
 ```java
-var list = Elements.ul().id(ElementRef.scoped("posts"));
+var list = ul().id(ElementRef.scoped("posts"));
 for (var post : posts) {
   var title = ElementRef.scoped("title");
   list.child(
-      Elements.li()
+      li()
           .ariaLabelledBy(title)
-          .children(Elements.h2().id(title).text(post.title()), Elements.a(post.url()).text("Read"))
+          .children(h2().id(title).text(post.title()), a(post.url()).text("Read"))
           .key(post.slug()));
 }
 ```
@@ -475,7 +537,7 @@ Keying rules apply consistently in static and live output:
 Use `role(Role)` and typed `aria*` methods to express semantics. Generic `attr`, `boolAttr`, and `removeAttr` reject `id`, `role`, and `aria-*` so all accessibility attributes stay checked.
 
 ```java
-Elements.a("/guide/").ariaCurrent(AriaCurrent.PAGE).text("Guide");
+a("/guide/").ariaCurrent(AriaCurrent.PAGE).text("Guide");
 ```
 
 Give repeated landmarks distinct names with methods like `Breadcrumbs.label(...)` and `DocPager.label(...)`, and align `Card.headingLevel(...)` with the surrounding document outline. See [Diagnostics](diagnostics.md#accessibility-rules) for checked rules and [Browser verification](development.md#browser-verification) for runtime accessibility audits.

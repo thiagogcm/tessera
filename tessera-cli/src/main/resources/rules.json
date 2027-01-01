@@ -45,13 +45,28 @@
     "fix": "Place shapes inside SVG and move HTML outside the SVG namespace."
   },
   {
+    "code": "math-namespace",
+    "when": "A MathML element sits outside `<math>` or directly in an element for text such as `<mi>`, or another element sits in a formula outside those",
+    "fix": "Start the formula with `el(MathTag.MATH)`. Put HTML inside `<mtext>` or outside the formula."
+  },
+  {
+    "code": "invalid-nesting",
+    "when": "An HTML parser would move, split or drop an element because of the elements around it: a block in a `<p>`, a form in a form, a heading in a heading, a list or description item in another, or content outside its place in a table",
+    "fix": "Place the element in a parent that keeps it. For Markdown blocks, use a `<div>` or `<section>` in place of a `<p>`."
+  },
+  {
+    "code": "nesting-depth",
+    "when": "Content is nested more than 512 levels deep, counting elements, components and fragments",
+    "fix": "Check whether the component named by the diagnostic places itself without an end. Flatten content that is deep on purpose."
+  },
+  {
     "code": "script-url",
     "when": "A `javascript:` URL appears in `href`, `xlink:href`, `src`, `srcset`, `imagesrcset`, `action`, `formaction`, `poster`, or `data`, or an `<iframe>` `src` holds a `data:` URL (checked case-insensitively)",
     "fix": "Remove executable URLs and use a trusted resource URL or a live event handler."
   },
   {
     "code": "invalid-url",
-    "when": "A URL in `href`, `src`, `poster`, `srcset` or `imagesrcset`, or on a site a root-relative one in `CssImage.url`, cannot be parsed",
+    "when": "A URL in `href`, `src`, `poster`, `action`, `formaction`, `srcset` or `imagesrcset`, or on a site a root-relative one in `CssImage.url`, cannot be parsed",
     "fix": "Check the URL syntax and percent-encode literal spaces and percent signs."
   },
   {
@@ -70,9 +85,14 @@
     "fix": "Match the command to its required host, such as a dialog for a modal command."
   },
   {
-    "code": "foreign-placement",
-    "when": "A place made by `Live.compose` or `Documents.compose` is used outside the layout of that composition",
-    "fix": "Return the placed content inside the same composition that called `place`."
+    "code": "document-only-content",
+    "when": "A browser root holds content that works only in a static page, such as raw HTML or a table of contents",
+    "fix": "Place it in the page around the browser root, or build it from elements."
+  },
+  {
+    "code": "live-outside-root",
+    "when": "A page holds content that works only in a browser root, such as an element with a handler or an effect",
+    "fix": "Mount the view that holds it with `Documents.wasmMount`, or show its initial state with `Documents.still`."
   },
   {
     "code": "image-alt",
@@ -146,13 +166,13 @@
   },
   {
     "code": "control-value",
-    "when": "A live value binding or change callback uses an incompatible host",
-    "fix": "Bind the value of a supported input, textarea or single select."
+    "when": "The host cannot handle a live value, or two bindings control its value",
+    "fix": "Bind the value once on a supported input, textarea or single select."
   },
   {
     "code": "control-checked",
-    "when": "A checked binding or change callback uses an incompatible host",
-    "fix": "Use `bindChecked` on a checkbox or radio input."
+    "when": "The host cannot handle a checked state, or two bindings control that state",
+    "fix": "Use `bindChecked` once on a checkbox or radio input."
   },
   {
     "code": "control-selection",
@@ -185,6 +205,11 @@
     "fix": "Place `Documents.wasmStart(label)` in the fallback, or choose `LOAD` or `VISIBLE`."
   },
   {
+    "code": "wasm-policy",
+    "when": "The `Content-Security-Policy` in `withHeaders` blocks WebAssembly on a site with a browser bundle",
+    "fix": "Add `'wasm-unsafe-eval'` to `script-src`. This is a warning, so the site is still published."
+  },
+  {
     "code": "script-module-conflict",
     "when": "A page imports two different modules under one name or declares conflicting workers",
     "fix": "Share one module definition or give different sources separate names."
@@ -197,7 +222,7 @@
   {
     "code": "invalid-worker-module",
     "when": "A declared module worker has an unresolved dependency or an unsupported import",
-    "fix": "Follow the chain to the importing file. Use static relative imports and literal asset URLs within the worker directory. Remove cycles and bundle bare dependencies. A worker has no page import map."
+    "fix": "Follow the chain to the importing file. Use static relative imports and literal asset URLs within the worker directory. Remove cycles and bundle bare dependencies. For a loader generated for Node and browsers, write an entry that imports only its browser files. A worker has no page import map."
   },
   {
     "code": "page-script-conflict",
@@ -221,7 +246,7 @@
   },
   {
     "code": "file-path-collision",
-    "when": "Two outputs claim the same URL or file, or a file is also needed as a directory",
+    "when": "Two outputs claim the same URL or file, differ only in letter case, or need a path both as a file and as a directory",
     "fix": "Move one output and check each parent directory for competing file paths."
   },
   {
@@ -231,7 +256,7 @@
   },
   {
     "code": "missing-route-or-asset",
-    "when": "An internal link or root-relative style image has no registered destination",
+    "when": "An internal link, form target or root-relative style image has no registered destination",
     "fix": "Check the resolved path against registered routes, assets and dynamic endpoints. Write it from the site root, without the path of the base URL."
   },
   {
@@ -297,7 +322,7 @@
   {
     "code": "landmark-name-unique",
     "when": "Repeated landmarks of the same kind lack distinct accessible names",
-    "fix": "Give repeated landmarks distinct names using `.ariaLabel(...)` or `.ariaLabelledBy(...)`."
+    "fix": "Give repeated landmarks distinct names using `.ariaLabel(...)` or `.ariaLabelledBy(...)`. Tables are named by their [plain caption](tables.md#caption-a-table)."
   },
   {
     "code": "multiple-main",

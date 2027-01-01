@@ -1,9 +1,9 @@
 package dev.nthings.tessera.compiler;
 
+import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
-import static dev.nthings.tessera.document.Documents.fragment;
 import static dev.nthings.tessera.document.Documents.wasmMount;
 import static dev.nthings.tessera.document.Documents.wasmStart;
 import static dev.nthings.tessera.document.WasmActivation.LOAD;
@@ -205,7 +205,7 @@ class PublicationSizesTest {
     assertThat(publication.sizes().files())
         .filteredOn(file -> "/search/index.bin".equals(file.path()))
         .containsExactly(new File("/search/index.bin", 5, false));
-    assertThat(publication.bundles())
+    assertThat(publication.page("/").bundles())
         .hasSize(2)
         .allSatisfy(bundle -> {
           assertThat(bundle.resources())

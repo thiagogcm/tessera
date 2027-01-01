@@ -1,11 +1,10 @@
 package dev.nthings.tessera.document.components;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.Documents;
 import java.net.URI;
 import java.net.URISyntaxException;
 import org.jspecify.annotations.Nullable;
@@ -74,7 +73,7 @@ public final class SocialMeta extends BuiltinDocumentComponent {
   }
 
   @Override
-  DocumentContent expand(DocumentContext context) {
+  Content expand(DocumentContext context) {
     var pageUrl = context.canonicalUrl().orElse(null);
     property(context, "og:title", title);
     property(context, "og:type", article ? "article" : "website");
@@ -99,7 +98,7 @@ public final class SocialMeta extends BuiltinDocumentComponent {
     if (imageUrl != null) {
       name(context, "twitter:image", imageUrl);
     }
-    return Documents.fragment();
+    return Elements.empty();
   }
 
   private static @Nullable String absolute(String url, DocumentContext context) {

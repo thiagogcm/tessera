@@ -4,7 +4,7 @@ import static dev.nthings.tessera.core.Elements.main;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 class SocialMetaTest {
 
   private static SiteDefinition site(SocialMeta meta) {
-    var body = Documents.fragment(main().text("Post"), meta);
+    var body = Elements.fragment(main().text("Post"), meta);
     return SiteDefinition.of(SiteRoute.of("/blog/hello", PageDocument.of("Hello", body)));
   }
 
@@ -85,7 +85,7 @@ class SocialMetaTest {
                 SiteDefinition.of(
                         SiteRoute.notFound(
                             PageDocument.of(
-                                "Not found", Documents.fragment(main().text("Gone"), meta))))
+                                "Not found", Elements.fragment(main().text("Gone"), meta))))
                     .withBaseUrl(URI.create("https://nthings.dev")));
     var page = RenderedPage.of(compiled, "/404.html").dom();
 

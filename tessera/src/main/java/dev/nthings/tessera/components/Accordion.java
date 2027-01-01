@@ -6,9 +6,9 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.summary;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Animatable;
@@ -81,7 +81,7 @@ public final class Accordion extends CustomizableScope<Accordion> {
   }
 
   /// Adds a closed item titled `title` whose body is `content`.
-  public Accordion item(String title, IntoElement content) {
+  public Accordion item(String title, Content content) {
     return add(title, content, false);
   }
 
@@ -93,16 +93,16 @@ public final class Accordion extends CustomizableScope<Accordion> {
 
   /// Adds an item that is open on load, titled `title`, whose body is `content`. In an
   /// [#exclusive()] accordion, open at most one item.
-  public Accordion openItem(String title, IntoElement content) {
+  public Accordion openItem(String title, Content content) {
     return add(title, content, true);
   }
 
-  private Accordion add(String title, IntoElement content, boolean open) {
+  private Accordion add(String title, Content content, boolean open) {
     items.add(new Item(title, content.intoElement(), open));
     return this;
   }
 
-  private static IntoElement mutedParagraph(String text) {
+  private static Content mutedParagraph(String text) {
     return p().attr("class", "accordion-text").text(text);
   }
 

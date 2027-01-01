@@ -7,13 +7,12 @@ import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.ImageSources;
 import dev.nthings.tessera.components.Picture;
 import dev.nthings.tessera.components.StepList;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.DocLayout;
 import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.document.components.Footnotes;
@@ -41,7 +40,7 @@ final class DocsPage {
         content(demos));
   }
 
-  private static DocumentContent content(List<Demo> demos) {
+  private static Content content(List<Demo> demos) {
     var compact =
         Image.of(Art.DOCS_COMPACT, "Tessera documentation banner")
             .dimensions(480, 320)
@@ -55,15 +54,14 @@ final class DocsPage {
             new ImageSources.Width(Art.DOCS_SMALL, 480),
             new ImageSources.Width(Art.DOCS_BANNER, 1200));
     var hero = HeroImage.of(Picture.of(compact).at(640, 1200, 480, wide));
-    var sections = new ArrayList<DocumentContent>(demos);
+    var sections = new ArrayList<Content>(demos);
     sections.add(Footnotes.of().title("Notes"));
     var outline =
         TableOfContents.of("On this page")
             .scopeStyles(s -> s.part(TableOfContents.CURRENT, link -> link.underline()));
-    return DocumentElement.of(
-        div().styles(Layout.stack(CssLength.rem(2))),
-        hero,
-        DocLayout.of().children(sections).tableOfContents(outline));
+    return div()
+        .styles(Layout.stack(CssLength.rem(2)))
+        .children(hero, DocLayout.of().children(sections).tableOfContents(outline));
   }
 
   private static Demo heroImage() {
@@ -117,19 +115,19 @@ final class DocsPage {
         .example(footnoteExample())
         .code(
             "var engine = Footnote.of(\"latest Chromium and Firefox.\").id(\"engine\");",
-            "DocumentElement.of(p(\"Tessera targets the latest Chromium and Firefox\"))",
+            "p(\"Tessera targets the latest Chromium and Firefox\")",
             "    .child(engine.reference()).text(\". Examples follow it too\")",
             "    .child(engine.reference());",
             "Footnotes.of().title(\"Notes\"); // optional: placement of the list");
   }
 
-  private static DocumentContent footnoteExample() {
+  private static Content footnoteExample() {
     var engine = Footnote.of("latest Chromium and Firefox; no polyfills are shipped.").id("engine");
     var zeroJs =
         Footnote.of(
                 "Search includes its JavaScript module; speculation rules are declarative JSON.")
             .id("zero-js");
-    return DocumentElement.of(p().textWrap(TextWrap.PRETTY))
+    return p().textWrap(TextWrap.PRETTY)
         .text("Tessera targets the latest Chromium and Firefox")
         .child(engine.reference())
         .text(" and provides script-free native controls")

@@ -3,7 +3,7 @@ package dev.nthings.tessera.visualization;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
@@ -62,7 +62,7 @@ public final class SeriesChart<T> {
   }
 
   /// Add an ordinary SVG layer, for instance a threshold, a shaded band or definitions.
-  public SeriesChart<T> layer(IntoElement layer) {
+  public SeriesChart<T> layer(Content layer) {
     surface.child(layer);
     return this;
   }
@@ -141,12 +141,12 @@ public final class SeriesChart<T> {
   /// Overlay an HTML marker for each measurement. The callback receives a fresh SVG host, so adding
   /// a guide or binding a cursor to it leaves the prepared surface untouched.
   public TagElement layout(
-      Optional<? extends Sample<?>> active, Function<TagElement, IntoElement> bind) {
+      Optional<? extends Sample<?>> active, Function<TagElement, Content> bind) {
     var svg = bind.apply(surface.copy());
     if (active.isEmpty()) {
       return frame.layout(svg);
     }
-    var markers = new ArrayList<IntoElement>(traces.size());
+    var markers = new ArrayList<Content>(traces.size());
     for (var layer : traces) {
       var appearance = layer.trace();
       layer
@@ -162,6 +162,6 @@ public final class SeriesChart<T> {
                       .bg(appearance.color())
                       .border(Border.solid(px(2), CssColor.currentColor()))));
     }
-    return frame.layout(svg, markers.toArray(IntoElement[]::new));
+    return frame.layout(svg, markers.toArray(Content[]::new));
   }
 }

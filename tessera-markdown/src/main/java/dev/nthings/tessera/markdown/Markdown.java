@@ -1,8 +1,9 @@
 package dev.nthings.tessera.markdown;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.CodeBlock;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -46,7 +47,7 @@ import org.jspecify.annotations.Nullable;
 /// | Footnote | [dev.nthings.tessera.document.components.Footnote] |
 /// | Image | [dev.nthings.tessera.components.Image] |
 /// | Table | Native `<table>` markup with column alignment |
-/// | Raw HTML | [dev.nthings.tessera.document.Documents#rawHtml(String)], emitted as written |
+/// | Raw HTML | [dev.nthings.tessera.document.Documents#rawHtml(String)], without escaping |
 ///
 /// Links keep their `href`, so site link validation checks them; [#withUrlResolver(UnaryOperator)]
 /// can rewrite them first, for example from `guide.md` to `/guide/`. Raw HTML is trusted: parse
@@ -65,10 +66,14 @@ public final class Markdown {
 
   /// The options of one [Markdown], assigned only before the value that holds them exists.
   static final class Settings {
-    Map<String, Function<Fence, ? extends DocumentContent>> fences = Map.of();
-    Function<Fence, ? extends DocumentContent> code = Markdown::codeBlock;
+    Map<String, Function<Fence, ? extends Content>> fences = Map.of();
+    Function<Fence, ? extends Content> code = Markdown::codeBlock;
     UnaryOperator<String> urlResolver = UnaryOperator.identity();
-    boolean permalinks;
+    @Nullable UnaryOperator<String> permalinks;
+    @Nullable Function<Callout.Kind, String> alertTitles;
+    String doneLabel = "Done";
+    String notDoneLabel = "Not done";
+    String headingIdPrefix = "";
     boolean smartPunctuation;
     @Nullable ContentOrigin origin;
 
@@ -79,6 +84,10 @@ public final class Markdown {
       this.code = other.code;
       this.urlResolver = other.urlResolver;
       this.permalinks = other.permalinks;
+      this.alertTitles = other.alertTitles;
+      this.doneLabel = other.doneLabel;
+      this.notDoneLabel = other.notDoneLabel;
+      this.headingIdPrefix = other.headingIdPrefix;
       this.smartPunctuation = other.smartPunctuation;
       this.origin = other.origin;
     }
@@ -105,12 +114,21 @@ public final class Markdown {
     return new Markdown(new Settings());
   }
 
+  /// Content written as Markdown inside Java code, such as `md("Redux **works** with any UI")`. A
+  /// paragraph becomes a `<p>`, so place the result in a parent that accepts one, such as
+  /// `div(...)`. Diagnostics name it by its first words.
+  public static Content md(String source) {
+    var start = source.strip().lines().findFirst().orElse("");
+    var words = start.length() > 40 ? start.substring(0, 40) + "..." : start;
+    return of().parse("md(\"" + words + "\")", source).body();
+  }
+
   /// Returns a copy that renders fenced code blocks of `language`, such as `mermaid`, with
   /// `renderer` instead of a [dev.nthings.tessera.components.CodeBlock]. The language is matched
   /// against the first word of the info string, ignoring case. A later renderer for the same
   /// language replaces the earlier one. Throws IllegalArgumentException if `language` is blank.
   @CheckReturnValue
-  public Markdown withFence(String language, Function<Fence, ? extends DocumentContent> renderer) {
+  public Markdown withFence(String language, Function<Fence, ? extends Content> renderer) {
     if (language.isBlank()) {
       throw new IllegalArgumentException("Fence language cannot be blank");
     }
@@ -124,7 +142,7 @@ public final class Markdown {
   /// or to add a copy button. An indented block has an empty language. Renderers set with
   /// [#withFence(String, Function)] still come first.
   @CheckReturnValue
-  public Markdown withCode(Function<Fence, ? extends DocumentContent> renderer) {
+  public Markdown withCode(Function<Fence, ? extends Content> renderer) {
     return with(s -> s.code = renderer);
   }
 
@@ -139,7 +157,45 @@ public final class Markdown {
   /// [dev.nthings.tessera.components.Heading#permalink()].
   @CheckReturnValue
   public Markdown withHeadingPermalinks() {
-    return with(s -> s.permalinks = true);
+    return withHeadingPermalinks(title -> "Link to " + title);
+  }
+
+  /// As [#withHeadingPermalinks()], with the accessible name that `name` gives each link from the
+  /// text of its heading.
+  @CheckReturnValue
+  public Markdown withHeadingPermalinks(UnaryOperator<String> name) {
+    return with(s -> s.permalinks = name);
+  }
+
+  /// Returns a copy that titles each alert without a title of its own, such as `> [!NOTE]`, with
+  /// `titles` instead of the English name of its kind.
+  @CheckReturnValue
+  public Markdown withAlertTitles(Function<Callout.Kind, String> titles) {
+    return with(s -> s.alertTitles = titles);
+  }
+
+  /// Returns a copy that names the checkboxes of task lists `done` and `notDone`, for assistive
+  /// technology, instead of `Done` and `Not done`.
+  @CheckReturnValue
+  public Markdown withTaskLabels(String done, String notDone) {
+    return with(s -> {
+      s.doneLabel = done;
+      s.notDoneLabel = notDone;
+    });
+  }
+
+  /// Returns a copy that starts every heading id with `prefix`, such as `guide-`, so several texts
+  /// with the same headings can share a page. A link such as `[Setup](#setup)` to a heading of its
+  /// own text follows it, before [#withUrlResolver(UnaryOperator)] sees the URL. Throws
+  /// IllegalArgumentException if `prefix` holds anything but ASCII letters, digits, `.`, `_` and
+  /// `-`.
+  @CheckReturnValue
+  public Markdown withHeadingIdPrefix(String prefix) {
+    if (!prefix.matches("[A-Za-z0-9._-]*")) {
+      throw new IllegalArgumentException(
+          "A heading id prefix holds only letters, digits, '.', '_' and '-': " + prefix);
+    }
+    return with(s -> s.headingIdPrefix = prefix);
   }
 
   /// Returns a copy that turns straight quotes into curly ones, `--` into an en dash, `---` into an

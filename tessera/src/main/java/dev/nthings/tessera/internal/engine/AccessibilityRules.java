@@ -242,7 +242,7 @@ final class AccessibilityRules {
   /// Whether `tag` has an accessible name from an author label, native label, or content. A
   /// placeholder is no name: it disappears as soon as the field has a value.
   private boolean hasName(Tag<?> tag, @Nullable Role role, Context context) {
-    if (ViewValidation.hasAuthorName(tag)) {
+    if (state.hasAuthorName(tag)) {
       return true;
     }
     var attrs = tag.attributes();

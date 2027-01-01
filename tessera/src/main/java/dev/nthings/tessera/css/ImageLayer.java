@@ -43,7 +43,8 @@ public final class ImageLayer implements CssValue {
   /// IllegalArgumentException for a stack from [CssImage#of(CssImage, CssImage...)], whose images
   /// each need their own layer.
   public static ImageLayer of(CssImage image) {
-    if (SchemePair.light(image) instanceof ImageStack) {
+    if (SchemePair.light(image) instanceof ImageStack
+        || SchemePair.dark(image) instanceof ImageStack) {
       throw new IllegalArgumentException("Give each image of a stack its own layer");
     }
     return new ImageLayer(image, "center", "auto", Repeat.NO_REPEAT, null);

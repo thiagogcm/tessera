@@ -5,7 +5,7 @@ package dev.nthings.tessera.core;
 /// [FragmentElement] or plain `Element`; the other variants are internal. The hierarchy is closed
 /// and holds nothing that only one backend can execute: raw HTML, deferred and late content belong
 /// to the document family, and events and effects to the browser module's live content.
-public sealed interface Element extends IntoElement
+public sealed interface Element extends Content
     permits TagElement, FragmentElement, PortablePlacement {
 
   @Override

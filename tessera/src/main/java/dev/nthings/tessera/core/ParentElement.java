@@ -13,7 +13,7 @@ public interface ParentElement<SELF extends ParentElement<SELF>> {
   SELF self();
 
   /// Adds the next child, lowered at placement.
-  SELF child(IntoElement child);
+  SELF child(Content child);
 
   /// Adds a text child. Its content is escaped on output.
   default SELF text(String text) {
@@ -21,7 +21,7 @@ public interface ParentElement<SELF extends ParentElement<SELF>> {
   }
 
   /// Adds each child in order.
-  default SELF children(IntoElement... children) {
+  default SELF children(Content... children) {
     for (var child : children) {
       child(child);
     }
@@ -29,7 +29,7 @@ public interface ParentElement<SELF extends ParentElement<SELF>> {
   }
 
   /// Adds each child in iteration order.
-  default SELF children(Collection<? extends IntoElement> children) {
+  default SELF children(Collection<? extends Content> children) {
     for (var child : children) {
       child(child);
     }
@@ -37,7 +37,7 @@ public interface ParentElement<SELF extends ParentElement<SELF>> {
   }
 
   /// Adds each child from `stream` in order. The stream is consumed.
-  default SELF children(Stream<? extends IntoElement> stream) {
+  default SELF children(Stream<? extends Content> stream) {
     stream.sequential().forEachOrdered(this::child);
     return self();
   }

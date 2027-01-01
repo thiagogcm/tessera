@@ -5,7 +5,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.support.AccessibleText;
@@ -112,7 +112,7 @@ class NavigationComponentsTest {
   @ParameterizedTest
   @MethodSource("repeatedLandmarks")
   @DisplayName("two navigation landmarks with one name are reported")
-  void reportsRepeatedLandmarkName(IntoElement first, IntoElement second) {
+  void reportsRepeatedLandmarkName(Content first, Content second) {
     assertThat(Diagnostics.of(() -> renderMain(first, second)))
         .singleElement()
         .satisfies(found -> {

@@ -33,7 +33,7 @@ class SlotTest {
     var scope = page.scopeBody(page.element("[data-scope-id=mail]"));
     assertThat(scope)
         .contains(":not(:defined)", "padding", "font-weight:600", "[hidden]")
-        .doesNotContain("background:", "border-radius:", "::before");
+        .doesNotContain("background-color:", "border-radius:", "::before");
     assertThat(page.element("#mail--tab-all"))
         .hasAttribute("aria-label", "All")
         .hasAttribute("aria-controls", "mail--panel-all")

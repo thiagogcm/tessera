@@ -3,9 +3,7 @@ package dev.nthings.tessera.support;
 import static dev.nthings.tessera.core.Elements.main;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
@@ -21,17 +19,13 @@ import org.jsoup.select.Elements;
 public record RenderedPage(CompiledPage compiled, Document dom) {
 
   /// Compiles a page whose body is `body`.
-  public static RenderedPage render(DocumentContent body) {
+  public static RenderedPage render(Content body) {
     return of(PageDocument.of("Test", body));
   }
 
-  public static RenderedPage renderMain(IntoElement... content) {
+  /// Compiles a page whose `<main>` holds `content`.
+  public static RenderedPage renderMain(Content... content) {
     return render(main().children(content));
-  }
-
-  /// Compiles a page whose `<main>` holds document `content`.
-  public static RenderedPage renderDocumentMain(DocumentContent... content) {
-    return render(DocumentElement.of(main()).children(content));
   }
 
   public static RenderedPage of(PageDocument document) {
@@ -41,7 +35,17 @@ public record RenderedPage(CompiledPage compiled, Document dom) {
   /// The page at `route` of `site`, with the route's CSS and response headers. Its assets are
   /// empty: the site publishes them in [CompiledSite#assets()].
   public static RenderedPage of(CompiledSite site, String route) {
-    return of(site.page(route));
+    var page = site.page(route);
+    return of(
+        new CompiledPage(
+            page.html(),
+            site.css(route),
+            List.of(),
+            page.headers(),
+            page.bundles(),
+            page.workers(),
+            page.embedded(),
+            page.warnings()));
   }
 
   public static RenderedPage of(CompiledPage compiled) {

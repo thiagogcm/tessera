@@ -2,7 +2,7 @@ package dev.nthings.tessera.internal.engine;
 
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.internal.authoring.InitialControl;
+import dev.nthings.tessera.internal.authoring.ControlValues;
 import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.LinkedNode.Defaults;
 import dev.nthings.tessera.internal.engine.LinkedNode.Group;
@@ -33,8 +33,8 @@ final class ControlLowerer {
         .replace("&amp;", "&");
   }
 
-  static <M> Tag<M> lower(Tag<M> tag, InitialControl initial, DiagnosticSink reporter) {
-    if (initial == InitialControl.NONE) {
+  static <M> Tag<M> lower(Tag<M> tag, ControlValues initial, DiagnosticSink reporter) {
+    if (initial == ControlValues.NONE) {
       return tag;
     }
     var value = initial.value();
@@ -73,7 +73,8 @@ final class ControlLowerer {
             tag.location(),
             "initial-value",
             "An initial value requires an input other than file, a textarea or a single select",
-            "Move initialValue to a compatible control or use initialSelectedValues for a multiple select.");
+            "Move initialValue to a compatible control or use initialSelectedValues for a multiple"
+                + " select.");
       }
     }
     if (selected != null) {

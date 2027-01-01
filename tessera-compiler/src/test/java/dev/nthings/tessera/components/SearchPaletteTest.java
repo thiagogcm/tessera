@@ -2,7 +2,7 @@ package dev.nthings.tessera.components;
 
 import static dev.nthings.tessera.document.Documents.deferred;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
+import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.support.AccessibleText;
 import dev.nthings.tessera.support.RenderedPage;
@@ -30,7 +30,7 @@ class SearchPaletteTest {
                 SearchPalette.Item.of("/theme", "Toggle Dark Mode")
                     .withDescription("Switch themes")
                     .withBadge("Action"));
-    page = renderDocumentMain(palette.triggerButton(), deferred(palette, 50));
+    page = renderMain(palette.triggerButton(), deferred(palette, 50));
   }
 
   @Test
@@ -91,7 +91,7 @@ class SearchPaletteTest {
   void altKShortcut() {
     var palette = SearchPalette.of().shortcuts(SearchPalette.Shortcut.ALT_K);
     var trigger =
-        renderDocumentMain(palette.triggerButton(), deferred(palette, 50)).element("main > button");
+        renderMain(palette.triggerButton(), deferred(palette, 50)).element("main > button");
 
     assertThat(trigger).hasAttribute("aria-keyshortcuts", "Alt+K");
     assertThat(trigger).hasAttribute("accesskey", "k");
@@ -103,7 +103,7 @@ class SearchPaletteTest {
   void noShortcuts() {
     var palette = SearchPalette.of().shortcuts();
     var trigger =
-        renderDocumentMain(palette.triggerButton(), deferred(palette, 50)).element("main > button");
+        renderMain(palette.triggerButton(), deferred(palette, 50)).element("main > button");
 
     assertThat(trigger.hasAttr("aria-keyshortcuts")).isFalse();
     assertThat(trigger.hasAttr("accesskey")).isFalse();
@@ -114,8 +114,7 @@ class SearchPaletteTest {
   @DisplayName("the icon trigger opens the same dialog and takes the trigger label as its name")
   void iconTrigger() {
     var palette = SearchPalette.of().triggerLabel("Find a page");
-    var trigger =
-        renderDocumentMain(palette.triggerIcon(), deferred(palette, 50)).element("main > button");
+    var trigger = renderMain(palette.triggerIcon(), deferred(palette, 50)).element("main > button");
 
     assertThat(trigger).hasAttribute("command", "show-modal");
     assertThat(AccessibleText.name(trigger)).isEqualTo("Find a page");
@@ -130,8 +129,7 @@ class SearchPaletteTest {
     var alt = SearchPalette.of().shortcuts(SearchPalette.Shortcut.ALT_K);
     var none = SearchPalette.of().shortcuts();
     var triggers =
-        renderDocumentMain(
-                alt.triggerIcon(), none.triggerIcon(), deferred(alt, 10), deferred(none, 20))
+        renderMain(alt.triggerIcon(), none.triggerIcon(), deferred(alt, 10), deferred(none, 20))
             .elements("main > button");
     assertThat(triggers.getFirst())
         .hasAttribute("aria-keyshortcuts", "Alt+K")

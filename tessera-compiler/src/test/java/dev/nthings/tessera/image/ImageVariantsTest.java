@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 import java.util.stream.Stream;
 import java.util.zip.CRC32;
@@ -186,6 +187,36 @@ class ImageVariantsTest {
     assertThat(full.getHeight()).isEqualTo(height);
     assertThat(preview.getHeight()).isEqualTo(40 * height / width);
     assertThat(new Color(preview.getRGB(5, 5)).getRed()).isBetween(red ? 245 : 0, red ? 255 : 10);
+  }
+
+  @Test
+  void keepsOriginalPixelsAtFullWidthWithoutTheirMetadata() throws IOException {
+    var photo = new BufferedImage(160, 80, BufferedImage.TYPE_INT_RGB);
+    var random = new Random(7);
+    for (var i = 0; i < 160 * 80; i++) {
+      photo.setRGB(i % 160, i / 160, random.nextInt(0x1000000));
+    }
+    var jpg = bytes(photo, "jpeg");
+    var note = "Camera of Ada".getBytes(StandardCharsets.US_ASCII);
+    var tagged = ByteBuffer.allocate(jpg.length + 3 * note.length + 8).put(jpg, 0, 2);
+    for (var marker : new int[] {0xFFED, 0xFFFE}) {
+      tagged.putShort((short) marker).putShort((short) (note.length + 2)).put(note);
+    }
+    tagged.put(jpg, 2, jpg.length - 2).put(note);
+    var png = bytes(photo, "png");
+
+    for (var source :
+        List.of(
+            Asset.of("/photo.jpg", tagged.array()),
+            withChunk(png, "tEXt", note),
+            withChunk(png, "eXIf", exif(1, ByteOrder.BIG_ENDIAN)))) {
+      var published = ImageVariants.of(source, "100vw", 80, 640).fallback();
+      assertThat(published.byteLength()).isLessThan(source.byteLength());
+      assertThat(new String(published.content(), StandardCharsets.ISO_8859_1))
+          .doesNotContain("Camera of Ada", "eXIf");
+      assertThat(decode(published).getRGB(0, 0, 160, 80, null, 0, 160))
+          .isEqualTo(decode(source).getRGB(0, 0, 160, 80, null, 0, 160));
+    }
   }
 
   @Test

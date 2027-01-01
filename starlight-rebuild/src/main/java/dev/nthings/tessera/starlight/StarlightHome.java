@@ -11,17 +11,16 @@ import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 
 import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Layout;
-import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.components.HeroImage;
 import java.util.List;
@@ -144,16 +143,15 @@ final class StarlightHome implements DocumentScope {
   }
 
   @Override
-  public DocumentElement expand(DocumentContext context) {
-    return DocumentElement.of(
-            div()
-                .flex()
-                .flexCol()
-                .px(CssLength.rem(1)),
-            hero(), features(), logoWall(), testimonials(), astroFooter());
+  public TagElement expand(DocumentContext context) {
+    return div()
+        .flex()
+        .flexCol()
+        .px(CssLength.rem(1))
+        .children(hero(), features(), logoWall(), testimonials(), astroFooter());
   }
 
-  private static DocumentContent hero() {
+  private static Content hero() {
     var image =
         HeroImage.of(
             Image.of(StarlightAssets.HERO, "")
@@ -183,11 +181,12 @@ final class StarlightHome implements DocumentScope {
                             .attr("class", "hero-github")
                             .child(span("View on GitHub"))
                             .child(StarlightIcons.external())));
-    return DocumentElement.of(div().attr("class", "hero"), copy, image);
+    return div().attr("class", "hero").children(copy, image);
   }
 
-  private static DocumentContent features() {
-    return DocumentElement.of(div().attr("class", "feature-grid"))
+  private static Content features() {
+    return div()
+        .attr("class", "feature-grid")
         .child(
             feature(
                 "open-book",
@@ -214,36 +213,32 @@ final class StarlightHome implements DocumentScope {
                 "Starlight ships as a framework-agnostic, complete docs solution. Extend with React, Vue, Svelte, Solid, and more."));
   }
 
-  private static DocumentContent feature(String icon, String tone, String title, String body) {
-    return DocumentElement.of(
-            Elements.article()
-                .attr("class", "feature-card")
-                .bg(Tokens.SURFACE_CARD)
-                .border(Border.hairline(Tokens.BORDER_SUBTLE)))
+  private static Content feature(String icon, String tone, String title, String body) {
+    return Elements.article()
+        .attr("class", "feature-card")
+        .bg(Tokens.SURFACE_CARD)
+        .border(Border.hairline(Tokens.BORDER_SUBTLE))
         .child(
-            DocumentElement.of(p().attr("class", "feature-title"))
+            p().attr("class", "feature-title")
                 .child(
-                    DocumentElement.of(span().attr("class", "feature-icon " + tone))
+                    span()
+                        .attr("class", "feature-icon " + tone)
                         .child(StarlightAssets.svg("assets/icons/" + icon + ".svg")))
                 .child(span(title)))
         .child(p(body).textColor(Tokens.TEXT_MUTED));
   }
 
-  private static DocumentContent logoWall() {
-    var list = DocumentElement.of(ul().attr("class", "logo-grid").role(Role.LIST));
+  private static Content logoWall() {
+    var list = ul().attr("class", "logo-grid").role(Role.LIST);
     for (var logo : LOGOS) {
       list.child(
-          DocumentElement.of(li().attr("class", "logo-item"))
+          li().attr("class", "logo-item")
               .child(StarlightAssets.svg("assets/logos/" + logo.file()))
               .child(span(logo.name()).visuallyHidden()));
     }
-    return DocumentElement.of(
-            div()
-                .attr("class", "logo-wall")
-                .child(
-                    h2("Trusted by teams, big and small")
-                        .attr("class", "section-title")
-                        .fontWeight(600)))
+    return div()
+        .attr("class", "logo-wall")
+        .child(h2("Trusted by teams, big and small").attr("class", "section-title").fontWeight(600))
         .child(list);
   }
 
@@ -281,11 +276,13 @@ final class StarlightHome implements DocumentScope {
         .child(grid);
   }
 
-  private static DocumentContent astroFooter() {
-    return DocumentElement.of(Elements.article().attr("class", "astro-credit"))
+  private static Content astroFooter() {
+    return Elements.article()
+        .attr("class", "astro-credit")
         .child(Elements.small("Brought to you by").attr("class", "astro-kicker"))
         .child(
-            DocumentElement.of(span().attr("class", "astro-wordmark"))
+            span()
+                .attr("class", "astro-wordmark")
                 .child(span("Astro").visuallyHidden())
                 .child(StarlightAssets.svg("assets/astro-wordmark.svg")))
         .child(

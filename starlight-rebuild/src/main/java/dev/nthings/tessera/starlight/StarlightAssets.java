@@ -1,7 +1,7 @@
 package dev.nthings.tessera.starlight;
 
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.document.Documents;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -37,7 +37,7 @@ final class StarlightAssets {
     return List.copyOf(assets);
   }
 
-  static DocumentContent svg(String resource) {
+  static Content svg(String resource) {
     try {
       return Documents.rawHtml(Files.readString(RESOURCES.resolve(resource)));
     } catch (IOException e) {

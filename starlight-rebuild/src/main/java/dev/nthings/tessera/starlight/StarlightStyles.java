@@ -1,6 +1,7 @@
 package dev.nthings.tessera.starlight;
 
 import dev.nthings.tessera.css.Animatable;
+import dev.nthings.tessera.css.Background;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
@@ -15,6 +16,7 @@ import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.ImageLayer;
 import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
@@ -58,8 +60,12 @@ final class StarlightStyles {
   }
 
   private static void base(ScopeStyle document) {
+    var logo =
+        CssImage.lightDark(
+            CssImage.url(StarlightAssets.LOGO_LIGHT), CssImage.url(StarlightAssets.LOGO_DARK));
     document
-        .root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO).scrollPaddingBlockStart(CssLength.rem(5)))
+        .root(
+            s -> s.scrollbarGutter(ScrollbarGutter.AUTO).scrollPaddingBlockStart(CssLength.rem(5)))
         .select(
             "body",
             s ->
@@ -67,9 +73,7 @@ final class StarlightStyles {
                     .textColor(Tokens.TEXT_MUTED)
                     .lineHeight(1.75)
                     .m(CssLength.zero()))
-        .select(
-            ".page",
-            s -> s.container(PAGE).flex().flexCol().minBlockSize(CssLength.dvh(100)))
+        .select(".page", s -> s.container(PAGE).flex().flexCol().minBlockSize(CssLength.dvh(100)))
         .select(
             ".splash",
             s ->
@@ -102,20 +106,19 @@ final class StarlightStyles {
                     .gap(CssLength.rem(1))
                     .px(CssLength.rem(1.5))
                     .minBlockSize(CssLength.rem(4)))
-        .select(".site-title", s -> s.inlineFlex().itemsCenter().textDecorationNone())
+        .select(
+            ".site-title",
+            s ->
+                s.block()
+                    .inlineSize(CssLength.rem(10.0625))
+                    .aspectRatio(161, 40)
+                    .background(
+                        Background.over(CssColor.transparent(), ImageLayer.of(logo).contain())))
         .select(".theme-select > svg", s -> s.hidden())
-        .select(":root:not([data-color-scheme]) .theme-auto, :root[data-color-scheme=light] .theme-light, :root[data-color-scheme=dark] .theme-dark",
+        .select(
+            ":root:not([data-color-scheme]) .theme-auto, :root[data-color-scheme=light] .theme-light, :root[data-color-scheme=dark] .theme-dark",
             s -> s.block())
         .select(".theme-select select:focus-visible", s -> s.focusRing(Tokens.ACCENT_PRIMARY))
-        .select(".logo-light", s -> s.hidden())
-        .stylesheet("""
-            @media (prefers-color-scheme: light) {
-              :root:not([data-color-scheme]) .logo-dark { display: none }
-              :root:not([data-color-scheme]) .logo-light { display: block }
-            }
-            """)
-        .select(":root[data-color-scheme=\"light\"] .logo-dark", s -> s.hidden())
-        .select(":root[data-color-scheme=\"light\"] .logo-light", s -> s.block())
         .select(
             ".search-trigger",
             s ->
@@ -128,11 +131,7 @@ final class StarlightStyles {
             s -> s.flex().itemsCenter().gap(CssLength.rem(0.75)).ms(CssLength.auto()))
         .select(
             ".social",
-            s ->
-                s.inlineFlex()
-                    .itemsCenter()
-                    .textColor(Tokens.ACCENT_PRIMARY)
-                    .textDecorationNone())
+            s -> s.inlineFlex().itemsCenter().textColor(Tokens.ACCENT_PRIMARY).textDecorationNone())
         .select(
             ".theme-select, .lang-select",
             s ->
@@ -149,9 +148,7 @@ final class StarlightStyles {
                     .textColor(Tokens.TEXT_MUTED)
                     .fontSize(Tokens.FONT_SIZE_SM))
         .select(".menu-button, .compact-search, .mobile-toc", s -> s.hidden())
-        .select(
-            ".docs-frame",
-            s -> s.grid().itemsStart().gridColumns(TrackList.equal(1)))
+        .select(".docs-frame", s -> s.grid().itemsStart().gridColumns(TrackList.equal(1)))
         .select(
             ".sidebar",
             s ->
@@ -162,7 +159,9 @@ final class StarlightStyles {
                     .sticky()
                     .insetBlockStart(CssLength.rem(4))
                     .maxBlockSize(CssLength.dvh(100).minus(CssLength.rem(4))))
-        .select(".sidebar-groups, .sidebar ul", s -> s.listStyleNone().p(CssLength.zero()).m(CssLength.zero()))
+        .select(
+            ".sidebar-groups, .sidebar ul",
+            s -> s.listStyleNone().p(CssLength.zero()).m(CssLength.zero()))
         .select(
             ".sidebar summary",
             s ->
@@ -202,14 +201,25 @@ final class StarlightStyles {
                     .maxBlockSize(CssLength.dvh(100).minus(CssLength.rem(4)))
                     .overflowY(Overflow.AUTO)
                     .fontSize(Tokens.FONT_SIZE_SM))
-        .select(".page-meta", s -> s.flex().justifyBetween().textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM).mt(CssLength.rem(2)))
-        .select(".site-title img", s -> s.inlineSize(CssLength.rem(10.0625)).blockSize(CssLength.auto()))
+        .select(
+            ".page-meta",
+            s ->
+                s.flex()
+                    .justifyBetween()
+                    .textColor(Tokens.TEXT_MUTED)
+                    .fontSize(Tokens.FONT_SIZE_SM)
+                    .mt(CssLength.rem(2)))
         .select(".wide-search", s -> s.inlineSize(CssLength.rem(22)))
         .select(".doc-article", s -> s.minInlineSize(CssLength.zero()).p(CssLength.rem(2.25)))
-        .select(".doc-title", s -> s.pb(CssLength.rem(1.5))
-            .borderBlockEnd(Border.hairline(StarlightTheme.hexLightDark(0xedeef3, 0x353841))))
-        .select(".sl-markdown", s -> s.mt(CssLength.rem(1.5))
-            .token(Tokens.FONT_SIZE_2XL, CssLength.px(35)))
+        .select(
+            ".doc-title",
+            s ->
+                s.pb(CssLength.rem(1.5))
+                    .borderBlockEnd(
+                        Border.hairline(StarlightTheme.hexLightDark(0xedeef3, 0x353841))))
+        .select(
+            ".sl-markdown",
+            s -> s.mt(CssLength.rem(1.5)).token(Tokens.FONT_SIZE_2XL, CssLength.px(35)))
         .select(".sl-markdown section", s -> s.mt(CssLength.rem(3)))
         .select(".sl-markdown h2", s -> s.textColor(Tokens.TEXT_PRIMARY).lineHeight(1.2))
         .select(".sl-markdown section > *", s -> s.minInlineSize(CssLength.zero()))
@@ -388,15 +398,17 @@ final class StarlightStyles {
             .content(CssContent.decorative("Overview")).ms(CssLength.rem(.5))
             .textColor(Tokens.TEXT_PRIMARY)))
         .select(".doc-article", s -> s.p(CssLength.rem(1))));
-    document.on(WIDTHS.below(Width.TABLET), q -> q
-        .select(".header-bar", s -> s.px(CssLength.rem(1)).minBlockSize(CssLength.rem(3.5)))
-        .select(".site-title img", s -> s.inlineSize(CssLength.rem(8.0625)))
-        .select(".header-right, .wide-search, .docs-frame > .sidebar", s -> s.hidden())
-        .select(".compact-search", s -> s.block().ms(CssLength.auto()))
-        .select(".menu-button", s -> s.block())
-        .select(".sl-markdown section", s -> s.mt(CssLength.rem(2.5)))
-        .select(".doc-article", s -> s.pt(CssLength.rem(2.5)))
-        .select(".doc-title", s -> s.fontSize(CssLength.px(35)))
-        .select(".sl-markdown", s -> s.token(Tokens.FONT_SIZE_2XL, CssLength.px(29))));
+    document.on(
+        WIDTHS.below(Width.TABLET),
+        q ->
+            q.select(".header-bar", s -> s.px(CssLength.rem(1)).minBlockSize(CssLength.rem(3.5)))
+                .select(".site-title", s -> s.inlineSize(CssLength.rem(8.0625)))
+                .select(".header-right, .wide-search, .docs-frame > .sidebar", s -> s.hidden())
+                .select(".compact-search", s -> s.block().ms(CssLength.auto()))
+                .select(".menu-button", s -> s.block())
+                .select(".sl-markdown section", s -> s.mt(CssLength.rem(2.5)))
+                .select(".doc-article", s -> s.pt(CssLength.rem(2.5)))
+                .select(".doc-title", s -> s.fontSize(CssLength.px(35)))
+                .select(".sl-markdown", s -> s.token(Tokens.FONT_SIZE_2XL, CssLength.px(29))));
   }
 }

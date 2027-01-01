@@ -26,8 +26,8 @@
     {"action": "press", "key": "Control+k"},
     {"action": "fill", "selector": "dialog:modal input[type=search]", "value": "Add content"},
     {"action": "waitRequest", "path": "/search-index.json", "status": 200},
-    {"action": "waitVisible", "selector": "dialog:modal a[href$='#add-content']"},
-    {"action": "activate", "selector": "dialog:modal a[href$='#add-content']"},
+    {"action": "waitVisible", "selector": "dialog:modal a[href*='#add-content']"},
+    {"action": "activate", "selector": "dialog:modal a[href*='#add-content']"},
     {"action": "waitState", "selector": "#add-content", "state": "inViewport", "value": "true"},
     {"action": "measure", "selector": "#add-content"}
   ]

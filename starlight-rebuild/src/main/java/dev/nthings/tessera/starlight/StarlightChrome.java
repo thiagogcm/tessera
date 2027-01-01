@@ -11,17 +11,13 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 
-import dev.nthings.tessera.site.SiteNavigation;
-import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.components.ColorSchemeSelect;
 import dev.nthings.tessera.components.Drawer;
-import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.core.AriaCurrent;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
@@ -29,26 +25,20 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.components.SocialMeta;
 import dev.nthings.tessera.document.components.TableOfContents;
+import dev.nthings.tessera.site.SiteNavigation;
+import dev.nthings.tessera.site.SiteRoute;
 import java.util.List;
 
 /// Shared Starlight chrome: header, search, theme and language controls, sidebar, and outline.
-record StarlightChrome(
-    boolean splash,
-    boolean docs,
-    String title,
-    String description,
-    DocumentContent body,
-    List<SiteRoute> routes)
-    implements DocumentComponent {
-
-  @Override
-  public DocumentContent expand(DocumentContext context) {
+final class StarlightChrome {
+  static Content wrap(SiteRoute route, List<SiteRoute> routes) {
+    var document = route.document();
+    var splash = route.path().equals("/");
+    var docs = "Docs".equals(route.navigation().group());
     var search =
         SiteNavigation.searchPalette(routes, "Docs")
             .scopeId("starlight-search")
@@ -56,19 +46,25 @@ record StarlightChrome(
             .triggerLabel("Search")
             .index("/search-index.json");
     var menu = Drawer.of("Menu").scopeId("starlight-menu").side(Drawer.Side.INLINE_START);
-    menu.body(sidebar(context, true));
+    if (docs) {
+      menu.body(sidebar(route.address(), true));
+    }
 
     var page =
-        DocumentElement.of(div().attr("class", splash ? "page splash" : "page docs"))
+        div()
+            .attr("class", splash ? "page splash" : "page docs")
             .child(skipLink())
             .child(header(search, menu, docs))
-            .child(frame(context));
+            .child(frame(route, routes, splash, docs));
     if (docs) {
-      page = page.child(Documents.deferred(menu, 20));
+      page.child(Documents.deferred(menu, 20));
     }
-    return page
-        .child(Documents.deferred(search, 30))
-        .child(SocialMeta.of(title).withDescription(description).withImage(StarlightAssets.OG).withSiteName("Starlight"));
+    return page.child(Documents.deferred(search, 30))
+        .child(
+            SocialMeta.of(document.title())
+                .withDescription(document.description())
+                .withImage(StarlightAssets.OG)
+                .withSiteName("Starlight"));
   }
 
   private static TagElement skipLink() {
@@ -79,84 +75,108 @@ record StarlightChrome(
         .on(State.FOCUS_VISIBLE, s -> s.insetBlockStart(CssLength.rem(1)).focusRing(Tokens.ACCENT_TEXT));
   }
 
-  private DocumentContent frame(DocumentContext context) {
+  private static Content frame(
+      SiteRoute route, List<SiteRoute> routes, boolean splash, boolean docs) {
+    var body = route.document().body();
     if (splash) {
-      return DocumentElement.of(
-              Elements.main().attr("class", "splash-main").id(ElementRef.page("starlight-main")).tabIndex(-1))
+      return Elements.main()
+          .attr("class", "splash-main")
+          .id(ElementRef.page("starlight-main"))
+          .tabIndex(-1)
           .child(body);
     }
     var article =
-        DocumentElement.of(
-                Elements.article()
-                    .attr("class", "doc-article")
-                    .child(h1(title).attr("class", "doc-title")))
+        Elements.article()
+            .attr("class", "doc-article")
+            .child(h1(route.document().title()).attr("class", "doc-title"))
             .child(body);
     if (docs) {
-      if (context.address().orElseThrow().isCurrent("/getting-started/")) {
-        article = article.child(meta());
+      if (route.address().isCurrent("/getting-started/")) {
+        article.child(meta());
       }
-      article = article.child(SiteNavigation.docPager(routes, context.address().orElseThrow()));
+      article.child(SiteNavigation.docPager(routes, route.address()));
     }
     var main =
-        DocumentElement.of(
-                Elements.main().attr("class", "docs-main").id(ElementRef.page("starlight-main")).tabIndex(-1))
+        Elements.main()
+            .attr("class", "docs-main")
+            .id(ElementRef.page("starlight-main"))
+            .tabIndex(-1)
             .child(article);
     if (docs) {
-      main = main.child(
-          DocumentElement.of(div().attr("class", "mobile-toc"))
-              .child(TableOfContents.of("On this page")
-                  .scopeId("mobile-outline")
-                  .levels(2, 3)
-                  .initiallyCollapsed()
-                  .scopeStyles(scope -> scope
-                      .part(TableOfContents.DISCLOSURE, s -> s.border(Border.none()).ps(CssLength.zero()))
-                      .part(TableOfContents.SUMMARY, s -> s.inlineFlex().gap(CssLength.rem(1))
-                          .fontSize(CssLength.rem(.8125)).fontWeight(400).lineHeight(1.85)
-                          .bg(Tokens.SURFACE_CANVAS).px(CssLength.rem(0.75))
-                          .py(CssLength.rem(0.25)).rounded(Tokens.RADIUS_MD)
-                          .border(Border.hairline(Tokens.BORDER_SUBTLE))))));
+      main.child(
+          div()
+              .attr("class", "mobile-toc")
+              .child(
+                  TableOfContents.of("On this page")
+                      .scopeId("mobile-outline")
+                      .levels(2, 3)
+                      .initiallyCollapsed()
+                      .scopeStyles(scope ->
+                          scope
+                              .part(
+                                  TableOfContents.DISCLOSURE,
+                                  s -> s.border(Border.none()).ps(CssLength.zero()))
+                              .part(
+                                  TableOfContents.SUMMARY,
+                                  s ->
+                                      s.inlineFlex()
+                                          .gap(CssLength.rem(1))
+                                          .fontSize(CssLength.rem(.8125))
+                                          .fontWeight(400)
+                                          .lineHeight(1.85)
+                                          .bg(Tokens.SURFACE_CANVAS)
+                                          .px(CssLength.rem(0.75))
+                                          .py(CssLength.rem(0.25))
+                                          .rounded(Tokens.RADIUS_MD)
+                                          .border(Border.hairline(Tokens.BORDER_SUBTLE))))));
       main =
           main.child(
-              DocumentElement.of(Elements.aside().attr("class", "toc-rail"))
-                  .child(TableOfContents.of("Page outline").levels(2, 3)
-                      .scopeStyles(scope -> scope
-                          .part(TableOfContents.DISCLOSURE, s -> s.border(Border.none()).ps(CssLength.zero()))
-                          .part(TableOfContents.SUMMARY, s -> s.p(CssLength.zero())
-                              .fontSize(CssLength.rem(1.125)).lineHeight(1.25)
-                              .textColor(Tokens.TEXT_PRIMARY).mb(CssLength.rem(0.5)))
-                          .part(TableOfContents.LINK, s -> s.py(CssLength.zero())
-                              .px(CssLength.rem(0.5)).lineHeight(1.6))
-                          .part(TableOfContents.linkAtLevel(3), s -> s.ps(CssLength.rem(1.5))
-                              .fontSize(Tokens.FONT_SIZE_SM))
-                          .part(TableOfContents.CURRENT, s -> s.bg(CssColor.transparent())
-                              .borderInlineStart(Border.none()).fontWeight(500)
-                              .textColor(Tokens.ACCENT_TEXT)))));
+              Elements.aside()
+                  .attr("class", "toc-rail")
+                  .child(
+                      TableOfContents.of("Page outline")
+                          .levels(2, 3)
+                          .scopeStyles(scope ->
+                              scope
+                                  .part(
+                                      TableOfContents.DISCLOSURE,
+                                      s -> s.border(Border.none()).ps(CssLength.zero()))
+                                  .part(
+                                      TableOfContents.SUMMARY,
+                                      s ->
+                                          s.p(CssLength.zero())
+                                              .fontSize(CssLength.rem(1.125))
+                                              .lineHeight(1.25)
+                                              .textColor(Tokens.TEXT_PRIMARY)
+                                              .mb(CssLength.rem(0.5)))
+                                  .part(
+                                      TableOfContents.LINK,
+                                      s ->
+                                          s.py(CssLength.zero())
+                                              .px(CssLength.rem(0.5))
+                                              .lineHeight(1.6))
+                                  .part(
+                                      TableOfContents.linkAtLevel(3),
+                                      s -> s.ps(CssLength.rem(1.5)).fontSize(Tokens.FONT_SIZE_SM))
+                                  .part(
+                                      TableOfContents.CURRENT,
+                                      s ->
+                                          s.bg(CssColor.transparent())
+                                              .borderInlineStart(Border.none())
+                                              .fontWeight(500)
+                                              .textColor(Tokens.ACCENT_TEXT)))));
     }
-    var layout = DocumentElement.of(div().attr("class", "docs-frame"));
+    var layout = div().attr("class", "docs-frame");
     if (docs) {
-      layout = layout.child(sidebar(context, false));
+      layout.child(sidebar(route.address(), false));
     }
     return layout.child(main);
   }
 
-  private TagElement header(SearchPalette search, Drawer menu, boolean showMenu) {
+  private static TagElement header(SearchPalette search, Drawer menu, boolean showMenu) {
     var brand =
         a("/")
             .attr("class", "site-title")
-            .child(
-                Image.of(StarlightAssets.LOGO_DARK, "")
-                    .dimensions(161, 40)
-                    .element(
-                        img ->
-                            img.role(Role.PRESENTATION)
-                                .attr("class", "logo-dark")))
-            .child(
-                Image.of(StarlightAssets.LOGO_LIGHT, "")
-                    .dimensions(161, 40)
-                    .element(
-                        img ->
-                            img.role(Role.PRESENTATION)
-                                .attr("class", "logo-light")))
             .child(span("Starlight").visuallyHidden());
 
     var searchTrigger =
@@ -225,14 +245,13 @@ record StarlightChrome(
                     .fontSize(Tokens.FONT_SIZE_SM))));
   }
 
-  private TagElement sidebar(DocumentContext context, boolean drawer) {
-    var here = context.address();
+  private static TagElement sidebar(PageAddress here, boolean drawer) {
     var list = ul().attr("class", "sidebar-groups");
     for (var group : StarlightNav.GROUPS) {
       var items = ul();
       for (var item : group.items()) {
         var link = a(item.href()).child(span(item.label()));
-        if (here.isPresent() && here.get().isCurrent(item.href())) {
+        if (here.isCurrent(item.href())) {
           link.ariaCurrent(AriaCurrent.PAGE).attr("class", "current");
         }
         items.child(li(link));
@@ -248,7 +267,7 @@ record StarlightChrome(
     return drawer ? nav.child(themeSelect()) : nav;
   }
 
-  private TagElement meta() {
+  private static TagElement meta() {
     return div()
         .attr("class", "page-meta")
         .child(

@@ -1,4 +1,4 @@
-package dev.nthings.tessera.internal.live;
+package dev.nthings.tessera.internal.portable;
 
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.button;
@@ -8,13 +8,12 @@ import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.span;
-import static dev.nthings.tessera.internal.live.LiveDom.page;
+import static dev.nthings.tessera.internal.portable.LinkedDom.page;
 import static dev.nthings.tessera.support.Snapshots.render;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Content;
@@ -39,8 +38,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-@DisplayName("Authoring diagnostics in both backends")
-class BackendDiagnosticsTest {
+@DisplayName("Authoring diagnostics in the document and portable tree")
+class PortableDiagnosticsTest {
 
   /// The rules and tags each backend reports for `content`.
   private static void assertBothReport(Content content, String rule, String tag) {
@@ -466,16 +465,5 @@ class BackendDiagnosticsTest {
     assertThat(Diagnostics.rules(() -> page(frame))).contains("script-url");
     assertThat(Diagnostics.rules(() -> render(frame))).contains("script-url");
     page(main().child(a("/javascript:guide").text("Guide")));
-  }
-
-  @Test
-  @DisplayName("content only a page can hold is reported in a browser root, inside its component")
-  void documentContentIsReportedInARoot() {
-    var content = Card.of("Notice").scopeId("notice").body(Documents.rawHtml("<b>Trusted</b>"));
-
-    assertThat(page(main().child(content)).select("b").text()).isEqualTo("Trusted");
-    assertThat(Diagnostics.of(() -> render(main().child(content))))
-        .extracting(Found::rule, Found::components)
-        .containsExactly(tuple("document-only-content", List.of("card[notice]")));
   }
 }

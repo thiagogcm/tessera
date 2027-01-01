@@ -4,7 +4,7 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.diagnostic.Location;
-import dev.nthings.tessera.internal.authoring.InitialControl;
+import dev.nthings.tessera.internal.authoring.ControlValues;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +51,7 @@ public sealed interface ViewNode<M>
       Map<String, List<ElementRef>> references,
       List<ViewNode<M>> children,
       Map<String, String> liveProperties,
-      InitialControl initial,
+      ControlValues initial,
       @Nullable Tag<M> companion)
       implements ViewNode<M> {
     public Tag {

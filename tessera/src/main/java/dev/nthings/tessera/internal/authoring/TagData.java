@@ -50,7 +50,7 @@ public final class TagData {
 
   public final List<Group> groups = new ArrayList<>(0);
 
-  public InitialControl initial = InitialControl.NONE;
+  public ControlValues initial = ControlValues.NONE;
   public Interaction interaction = Interaction.NONE;
   public @Nullable Declarations live;
   public @Nullable BundledBehavior behavior;

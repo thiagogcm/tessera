@@ -166,13 +166,13 @@
   },
   {
     "code": "control-value",
-    "when": "A live value binding or change callback uses an incompatible host",
-    "fix": "Bind the value of a supported input, textarea or single select."
+    "when": "The host cannot handle a live value, or two bindings control its value",
+    "fix": "Bind the value once on a supported input, textarea or single select."
   },
   {
     "code": "control-checked",
-    "when": "A checked binding or change callback uses an incompatible host",
-    "fix": "Use `bindChecked` on a checkbox or radio input."
+    "when": "The host cannot handle a checked state, or two bindings control that state",
+    "fix": "Use `bindChecked` once on a checkbox or radio input."
   },
   {
     "code": "control-selection",

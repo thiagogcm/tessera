@@ -26,7 +26,7 @@ public record Interaction(
   }
 
   /// `authored` with the bound properties as the control's initial state.
-  public InitialControl initial(InitialControl authored) {
+  public ControlValues initial(ControlValues authored) {
     var initial = value == null ? authored : authored.withValue(value.state());
     return checked == null ? initial : initial.withChecked(checked.state());
   }

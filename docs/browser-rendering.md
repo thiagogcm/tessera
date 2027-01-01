@@ -282,6 +282,8 @@ observed node. Recompute placement on scroll and zoom too.
 
 ## Bind form values
 
+Give each live property one owner. When `input.bindValue(text, this::edit)` already owns the value, `LiveElement.of(input).onValueChange(this::observe)` can observe the same edit. The element receives the committed change first. A second `bindValue` on the adapter rejects the render, as does a multiple-selection observer on a text field.
+
 Declare native reset defaults on portable controls with [`initialValue`, `initialChecked`, or `initialSelectedValues`](components.md#set-form-defaults). Bind a control when application state should decide its current property across renders. Elements bind a value or a checked state with its handler. Use `LiveElement` for a multiple select, or to bind the state and handle edits separately:
 
 ```java

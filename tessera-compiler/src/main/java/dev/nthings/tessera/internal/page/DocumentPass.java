@@ -19,6 +19,7 @@ import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.authoring.Interaction;
+import dev.nthings.tessera.internal.authoring.SchemePicker;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
@@ -186,11 +187,11 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
 
   @Override
   protected @Nullable DocumentPayload interact(
-      Interaction interaction,
+      TagData element,
       @Nullable DocumentPayload payload,
       Location location,
       ExpansionContext context) {
-    if (!still) {
+    if (!still && element.interaction != Interaction.NONE) {
       reportLive("An element with a Java handler", location);
     }
     return payload;
@@ -312,7 +313,13 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
         behavior,
         bundled -> {
           var name = bundled.script();
-          var script = PageScript.fromResource(name, DocumentPass.class, name + ".js");
+          var script =
+              bundled == BundledBehavior.COLOR_SCHEME
+                  ? PageScript.of(
+                      name,
+                      SchemePicker.INSTALL
+                          + "(document.documentElement.dataset.schemeChoices.split(' '));")
+                  : PageScript.fromResource(name, DocumentPass.class, name + ".js");
           return bundled.blocksRendering() ? script.withBlockingRender() : script;
         });
   }

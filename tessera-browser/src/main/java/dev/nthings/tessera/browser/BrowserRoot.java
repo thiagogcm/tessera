@@ -1,10 +1,6 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.css.Theme;
-import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.live.ViewRenderer;
-import dev.nthings.tessera.internal.live.ViewSnapshot;
-import dev.nthings.tessera.internal.mount.LiveBehavior;
 import dev.nthings.tessera.internal.mount.MountedRoot;
 
 /// Experimental native DOM mount for shared Java components.
@@ -32,14 +28,10 @@ public final class BrowserRoot implements AutoCloseable {
   private final BrowserServices services;
 
   private BrowserRoot(String hostId, LiveComponent view, Theme theme) {
-    root = new MountedRoot(hostId, theme, committed -> render(hostId, view, committed));
+    root =
+        new MountedRoot(
+            hostId, theme, committed -> new LivePass(hostId, committed, () -> this).render(view));
     services = new BrowserServices(root.lifetime());
-  }
-
-  private ViewSnapshot<LiveBehavior> render(
-      String hostId, LiveComponent view, StyleSheet committed) {
-    return ViewRenderer.<LiveContext, LiveBehavior>render(
-        view::expand, hostId, committed, new LiveBackend(this));
   }
 
   /// Mounts with [Theme#defaults()].

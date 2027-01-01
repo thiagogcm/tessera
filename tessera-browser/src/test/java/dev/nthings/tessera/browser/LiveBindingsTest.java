@@ -3,6 +3,7 @@ package dev.nthings.tessera.browser;
 import static dev.nthings.tessera.core.Elements.div;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.browser.event.ControlEvent;
@@ -16,12 +17,12 @@ import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.engine.LinkedNode;
-import dev.nthings.tessera.internal.live.ViewException;
-import dev.nthings.tessera.internal.live.ViewRenderer;
-import dev.nthings.tessera.internal.live.ViewSnapshot;
 import dev.nthings.tessera.internal.mount.LiveBehavior;
+import dev.nthings.tessera.internal.mount.ViewException;
+import dev.nthings.tessera.internal.mount.ViewSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -35,9 +36,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 class LiveBindingsTest {
 
   /// Renders `content` as a mounted view with page-level ids, outside a browser.
-  private static ViewSnapshot<LiveBehavior> render(Content content) {
-    return ViewRenderer.<LiveContext, LiveBehavior>render(
-        _ -> content, "", new StyleSheet(), new LiveBackend(null));
+  private static ViewSnapshot render(Content content) {
+    return new LivePass(
+            "",
+            new StyleSheet(),
+            () -> {
+              throw new AssertionError("Expansion attempted to access the DOM");
+            })
+        .render(_ -> content);
   }
 
   /// The rules a render of `content` reports; fails if it renders.
@@ -88,8 +94,41 @@ class LiveBindingsTest {
     assertThat(fresh.getFirst().liveProperties()).containsValue("0.8");
   }
 
+  @Test
+  void reportsUnsupportedContentAtItsOwningComponent() {
+    BackendContent document = () -> "Page script";
+    var notice = Card.of("Notice").scopeId("notice").body(document);
+    var failed = assertThrows(ViewException.class, () -> render(notice));
+    assertThat(failed.diagnostics())
+        .singleElement()
+        .satisfies(problem -> {
+          assertThat(problem.rule()).isEqualTo("document-only-content");
+          assertThat(problem.location().components()).containsExactly("card[notice]");
+        });
+  }
+
   static Stream<Arguments> incompatibleHosts() {
     return Stream.of(
+        argumentSet(
+            "multiple selection observer alongside a value binding",
+            LiveElement.of(
+                    Elements.input(InputType.TEXT).ariaLabel("Title").bindValue("A", _ -> {}))
+                .onSelectedValuesChange(_ -> {}),
+            "control-selection"),
+        argumentSet(
+            "competing value bindings",
+            LiveElement.of(
+                    Elements.input(InputType.TEXT).ariaLabel("Title").bindValue("A", _ -> {}))
+                .bindValue("B"),
+            "control-value"),
+        argumentSet(
+            "competing checked bindings",
+            LiveElement.of(
+                    Elements.input(InputType.CHECKBOX)
+                        .ariaLabel("Enabled")
+                        .bindChecked(true, _ -> {}))
+                .bindChecked(false),
+            "control-checked"),
         argumentSet("value on a div", LiveElement.of(div()).bindValue("text"), "control-value"),
         argumentSet(
             "an element's own value on a checkbox",

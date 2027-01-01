@@ -8,8 +8,6 @@ import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.WebImageCapture;
 import dev.nthings.tessera.internal.dom.Dom;
 import dev.nthings.tessera.internal.foundation.BasePath;
-import dev.nthings.tessera.internal.live.ViewException;
-import dev.nthings.tessera.internal.live.ViewSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,13 +49,13 @@ public final class MountedRoot {
   private final JSObject hostElement;
 
   /// Renders one candidate, given the stylesheet of the last commit; `null` once released.
-  private @Nullable Function<StyleSheet, ViewSnapshot<LiveBehavior>> render;
+  private @Nullable Function<StyleSheet, ViewSnapshot> render;
 
   private final Lifetime lifetime = new Lifetime(this);
 
   /// The committed render: its references resolve elements, its ids are the root's own, so only
   /// other ids are checked, and the next render reuses the rule text of its styles.
-  private ViewSnapshot<LiveBehavior> committed = nothing();
+  private ViewSnapshot committed = nothing();
 
   /// Tasks for after the next committed render.
   private List<Runnable> afterRender = new ArrayList<>();
@@ -86,8 +84,7 @@ public final class MountedRoot {
   /// Takes ownership of the host element `hostId`, which [#start()] fills with what `render` gives.
   /// Throws IllegalStateException when the page has no such element or when another root owns it,
   /// contains it or is inside it.
-  public MountedRoot(
-      String hostId, Theme theme, Function<StyleSheet, ViewSnapshot<LiveBehavior>> render) {
+  public MountedRoot(String hostId, Theme theme, Function<StyleSheet, ViewSnapshot> render) {
     var host = Dom.host(hostId);
     var conflict = Dom.mountConflict(host, StyleSheet.ROOT_ATTRIBUTE);
     if (conflict != null) {
@@ -296,7 +293,7 @@ public final class MountedRoot {
     }
     phase = Phase.EXPANDING;
     try {
-      ViewSnapshot<LiveBehavior> snapshot;
+      ViewSnapshot snapshot;
       try {
         snapshot = candidate.apply(committed.styles());
       } catch (RuntimeException rejected) {
@@ -343,7 +340,7 @@ public final class MountedRoot {
     }
   }
 
-  private void commit(ViewSnapshot<LiveBehavior> snapshot) {
+  private void commit(ViewSnapshot snapshot) {
     var rules = snapshot.styleRules();
     styles.add(rules);
     renderer.commit(snapshot);
@@ -389,8 +386,8 @@ public final class MountedRoot {
   }
 
   /// The render of a root that has not committed or is closed.
-  private static ViewSnapshot<LiveBehavior> nothing() {
-    return new ViewSnapshot<>(List.of(), new StyleSheet(), Map.of(), Set.of());
+  private static ViewSnapshot nothing() {
+    return new ViewSnapshot(List.of(), new StyleSheet(), Map.of(), Set.of());
   }
 
   private String runawayMessage() {

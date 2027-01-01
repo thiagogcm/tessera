@@ -1,5 +1,6 @@
 package dev.nthings.tessera.internal.dom;
 
+import dev.nthings.tessera.internal.authoring.SchemePicker;
 import org.graalvm.webimage.api.JS;
 import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
@@ -113,81 +114,21 @@ public final class WidgetDom {
           """)
   private static native void copyState(JSObject button, String state);
 
-  /// Defines the element of color scheme pickers as `tessera-color-scheme.js` does, unless the page
-  /// or an earlier root did, and restores the saved choice. `host` tells which choices there are.
+  /// Installs the picker on pages without a static picker. Its first host supplies the choices.
   @JS.Coerce
   @JS(
       args = {"host"},
       value =
           """
-          const KEY = 'tessera-color-scheme';
-          if (customElements.get(KEY)) return;
-          const root = document.documentElement;
+          if (customElements.get("tessera-color-scheme")) return;
           const picker = host.querySelector('select');
-          const ORDER = picker
+          const order = picker
             ? Array.from(picker.options, option => option.value)
             : Object.keys(host.dataset).filter(name => name.startsWith('label'))
                 .map(name => name.slice('label'.length).toLowerCase());
-          const choice = value => ORDER.includes(value) ? value : ORDER[0];
-          const current = () => choice(root.dataset.colorScheme ?? 'system');
-          const show = scheme => {
-            if (scheme === 'system') delete root.dataset.colorScheme;
-            else root.dataset.colorScheme = scheme;
-            for (const element of document.querySelectorAll(KEY)) element.sync?.();
-          };
-          const restore = () => {
-            try {
-              show(choice(localStorage.getItem(KEY)));
-            } catch {
-              // Keep a page-local choice when storage is disabled.
-            }
-          };
-          const whole = new CSSStyleSheet();
-          whole.replaceSync(
-            ':root:active-view-transition-type(color-scheme){view-transition-name:root!important}' +
-              ':root:active-view-transition-type(color-scheme) *{view-transition-name:none!important}');
-          document.adoptedStyleSheets.push(whole);
-          const moves = matchMedia('(prefers-reduced-motion: no-preference)');
-          customElements.define(KEY, class extends HTMLElement {
-            constructor() {
-              super();
-              this.addEventListener('click', event => {
-                if (event.target.closest('button')) {
-                  this.#choose(ORDER[(ORDER.indexOf(current()) + 1) % ORDER.length]);
-                }
-              });
-              this.addEventListener('change', event => {
-                if (event.target.matches('select')) this.#choose(event.target.value);
-              });
-            }
-            #choose(next) {
-              try {
-                if (next === 'system' && ORDER[0] === 'system') localStorage.removeItem(KEY);
-                else localStorage.setItem(KEY, next);
-              } catch {
-                // Storage can be unavailable; the choice then lasts for this page only.
-              }
-              const update = () => show(next);
-              if ('animated' in this.dataset && moves.matches) {
-                document.startViewTransition({update, types: ['color-scheme']});
-              } else update();
-            }
-            connectedCallback() {
-              this.sync();
-            }
-            sync() {
-              const select = this.querySelector('select');
-              if (select) select.value = current();
-              else this.querySelector('button').ariaLabel =
-                this.getAttribute('data-label-' + current());
-            }
-          });
-          restore();
-          addEventListener('pageshow', event => { if (event.persisted) restore(); });
-          addEventListener('storage', event => {
-            if (event.key === KEY || event.key === null) restore();
-          });
-          """)
+          """
+              + SchemePicker.INSTALL
+              + "(order);")
   public static native void defineColorScheme(JSObject host);
 
   /// Names the control of the picker `host` after the current choice.

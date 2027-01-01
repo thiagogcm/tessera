@@ -7,7 +7,6 @@ import dev.nthings.tessera.internal.dom.Dom;
 import dev.nthings.tessera.internal.dom.NativeEvent;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.UrlAttributes;
-import dev.nthings.tessera.internal.live.ViewSnapshot;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,7 +74,7 @@ final class DomReconciler {
   /// host and replaces the fallback content in one step; if that installation fails, the original
   /// fallback nodes return, with their native state and focus. A failure of a later commit leaves
   /// the DOM inconsistent, so the caller closes the root.
-  void commit(ViewSnapshot<LiveBehavior> snapshot) {
+  void commit(ViewSnapshot snapshot) {
     for (var instance : widgets) {
       var controller = instance.widget;
       if (controller != null) {
@@ -119,17 +118,32 @@ final class DomReconciler {
       if (root.closed()) {
         return;
       }
-      var binding = LiveBehavior.widget((LinkedNode.Tag<LiveBehavior>) instance.view);
+      var bindings = LiveBehavior.bindings((LinkedNode.Tag<LiveBehavior>) instance.view);
+      var binding = bindings.widget();
+      var tooltip = instance.tooltip;
+      if (bindings.tooltip()) {
+        if (tooltip == null) {
+          instance.tooltip = new TooltipController(instance.first, root);
+        } else {
+          tooltip.followPopup();
+        }
+      } else if (tooltip != null) {
+        instance.tooltip = null;
+        tooltip.close();
+      }
       var controller = instance.widget;
+      if (controller != null && (binding == null || binding.getClass() != instance.widgetType)) {
+        instance.widget = null;
+        controller.close();
+        controller = null;
+      }
       if (binding != null) {
         if (controller == null) {
           controller = binding.create(instance.first, root);
           instance.widget = controller;
+          instance.widgetType = binding.getClass();
         }
         controller.update(binding);
-      } else if (controller != null) {
-        instance.widget = null;
-        controller.close();
       }
     }
   }
@@ -196,6 +210,10 @@ final class DomReconciler {
     var widget = instance.widget;
     if (widget != null) {
       Failures.attempt(failures, widget::close);
+    }
+    var tooltip = instance.tooltip;
+    if (tooltip != null) {
+      Failures.attempt(failures, tooltip::close);
     }
     instance.events.values().forEach(binding -> Dom.release(binding.cleanup));
     var control = instance.control;
@@ -316,7 +334,7 @@ final class DomReconciler {
         events(instance, LiveBehavior.bindings(tag).events());
         instance.children = reconcile(node, List.of(), tag.children(), null);
         Dom.insert(parent, node, before);
-        if (LiveBehavior.widget(tag) != null) {
+        if (LiveBehavior.bindings(tag).hasWidgets()) {
           widgets.add(instance);
         }
         if (control != null && control.placed(mounted ? null : host)) {
@@ -362,7 +380,7 @@ final class DomReconciler {
     var previous = (LinkedNode.Tag<LiveBehavior>) instance.view;
     var defaults = instance.keepDefaults(tag.defaults());
     var node = instance.first;
-    if (LiveBehavior.widget(tag) != null || instance.widget != null) {
+    if (LiveBehavior.bindings(tag).hasWidgets() || LiveBehavior.bindings(previous).hasWidgets()) {
       widgets.add(instance);
     }
     var control = instance.control;
@@ -492,6 +510,8 @@ final class DomReconciler {
     private @Nullable Lifetime effect;
 
     private @Nullable WidgetController widget;
+    private @Nullable Class<?> widgetType;
+    private @Nullable TooltipController tooltip;
 
     /// Set when this instance's resources are released, so each releases once.
     private boolean released;

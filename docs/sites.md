@@ -575,7 +575,7 @@ var search = SiteNavigation.searchPalette(routes, "Pages")
     .ranking(new SearchPalette.Ranking(8, 4, 2, 1));
 ```
 
-The first nonempty query loads the index. The original links remain available during loading, if fetching fails, and when the query is cleared. Each term must match. The default weights above apply to title, keywords, description and body respectively. Set a weight to zero to exclude a field. Results with equal scores keep document order. A section can match its parent page's metadata and must also match a term in its own title or prose. Selecting it opens the heading anchor. Body matches show an excerpt around the match.
+The first nonempty query loads the index, and the page stays responsive while a large one is prepared. The original links remain available during loading, if fetching fails, and when the query is cleared. Each term must match. The default weights above apply to title, keywords, description and body respectively. Set a weight to zero to exclude a field. Results with equal scores keep document order. A section can match its parent page's metadata and must also match a term in its own title or prose. Selecting it opens the heading anchor. Body matches show an excerpt around the match.
 
 Each JSON entry has a logical `path`, published `url`, `title`, optional `description` and `category`, `keywords`, introductory `text` and `headings`. Each heading has an `id`, `title`, `level` and the `text` up to the next outlined anchor. The compiler skips navigation, dialogs, hidden content other than `hidden="until-found"`, preformatted blocks, raw HTML and footers when collecting prose. Add `.attr("data-search-ignore", "")` to exclude a subtree's prose, for example a diagram source.
 

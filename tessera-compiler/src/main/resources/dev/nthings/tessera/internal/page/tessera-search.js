@@ -21,6 +21,23 @@ function indexPage(page) {
   ];
 }
 
+// Half a frame at 60 Hz, which leaves the browser the other half to handle input and paint.
+const SLICE_MS = 8;
+
+// Normalizing the text of a large site takes longer than a frame, so pause between pages.
+async function indexPages(pages) {
+  const entries = [];
+  let end = performance.now() + SLICE_MS;
+  for (const page of pages) {
+    entries.push(...indexPage(page));
+    if (performance.now() >= end) {
+      await scheduler.yield();
+      end = performance.now() + SLICE_MS;
+    }
+  }
+  return entries;
+}
+
 function score(entry, terms, weights) {
   let total = 0;
   let local = !entry.parent;
@@ -128,7 +145,7 @@ class TesseraSearch extends HTMLDialogElement {
     try {
       const response = await fetch(url);
       if (!response.ok) return;
-      this.#index = (await response.json()).flatMap(indexPage);
+      this.#index = await indexPages(await response.json());
       this.#empty.before(this.#results);
     } catch {
       // Offline and invalid indexes leave the authored links searchable.

@@ -31,6 +31,7 @@ import dev.nthings.tessera.internal.components.Icons;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.components.WidgetBridge.SearchParts;
 import dev.nthings.tessera.internal.components.WidgetBridge.SearchResult;
+import dev.nthings.tessera.internal.css.Tint;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -97,6 +98,11 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   /// Description of this SearchPalette.
   public static final ComponentPart<SearchPalette> DESCRIPTION =
       new ComponentPart<>(":scope .palette-item-desc");
+
+  /// The matched text in the description of an [#INDEXED_RESULT]. It has no box, so only colors and
+  /// text decorations apply.
+  public static final ComponentPart<SearchPalette> MATCH =
+      new ComponentPart<>(DESCRIPTION.selector() + "::highlight(tessera-search-match)");
 
   /// Close of this SearchPalette.
   public static final ComponentPart<SearchPalette> CLOSE =
@@ -531,6 +537,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
         .select(":scope .palette-item-main", s -> s.flex().flexCol().gap(CssLength.rem(0.15)))
         .part(RESULT_TITLE, s -> s.fontSize(Tokens.FONT_SIZE_SM).fontWeight(500))
         .part(DESCRIPTION, s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
+        .part(MATCH, s -> s.bg(Tint.HIGHLIGHT.fill(Tone.ACCENT)).textColor(Tokens.TEXT_PRIMARY))
         .select(
             // The arrow of a result without a badge.
             RESULT.selector() + ":has(> .palette-item-main:only-child)::after",

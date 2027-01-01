@@ -100,6 +100,8 @@ var site =
                     .select("::selection", s -> s.bg(Tokens.ACCENT_PRIMARY)));
 ```
 
+Select `::target-text` to restyle the phrase that a text fragment link leads to, such as a [search result](sites.md#add-navigation-and-search). By default it has a tint of the accent color.
+
 The rules sit in the `base` layer without a scope, so any component or element style wins over them. `root(...)` styles the `<html>` element. A later call replaces the rules of an earlier one.
 
 To keep multiple sets of rules, compose them before passing them to the compiler.

@@ -6,6 +6,7 @@ import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.StyleReport;
@@ -484,7 +485,13 @@ public final class StyleSheet {
         + Tokens.FONT_MONO.toCss()
         + ";font-size:1em}"
         + within(host, "dialog")
-        + "{margin:auto;overscroll-behavior:contain}";
+        + "{margin:auto;overscroll-behavior:contain}"
+        // The phrase a text fragment link leads to, which forced colors mark on their own.
+        + (host == null
+            ? "@media (forced-colors:none){::target-text{background-color:"
+                + Tint.HIGHLIGHT.fill(Tone.ACCENT).toCss()
+                + ";color:currentColor}}"
+            : "");
   }
 
   /// `selectors` as they apply beneath `host`, or as given for a whole document.

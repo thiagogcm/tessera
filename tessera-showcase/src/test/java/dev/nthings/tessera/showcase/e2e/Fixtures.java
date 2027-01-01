@@ -59,6 +59,7 @@ import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SearchMetadata;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -331,14 +332,23 @@ final class Fixtures {
             .children(
                 palette.triggerButton(),
                 p("Installation overview"),
-                Section.of("setup", "Installation").child(p("Enable café mode for <widgets>.")),
-                Section.of("settings", "Settings").child(p("Configure shortcuts.")))
+                Section.of("setup", "Installation")
+                    .children(p("Enable café mode for <widgets>."), p("Restart the app.")),
+                Section.of("settings", "Settings")
+                    .children(
+                        p("Configure shortcuts."),
+                        p("Restart the app."),
+                        ContentTabs.of("System")
+                            .tab("linux", "Linux", p("Nothing else to do."))
+                            .tab("macos", "macOS", p("Then re-sign the app."))))
             .child(Documents.deferred(palette, 10));
     var route =
         SiteRoute.of("/", PageDocument.of("Guide", body))
             .withSearch(
                 SearchMetadata.of("Guide").withCategory("Docs").withKeywords(List.of("manual")));
-    return Compiler.forSite().compile(SiteDefinition.of(route));
+    // Results link to the published address, so the site has to know where it is served.
+    var address = URI.create("https://example.org/fixtures/indexed/");
+    return Compiler.forSite().compile(SiteDefinition.of(route).withBaseUrl(address));
   }
 
   /// Two independent palettes whose links point at headings on the same page.

@@ -178,9 +178,11 @@ public final class DataTable extends BuiltinScope<DataTable> {
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(
             CELLS,
+            // Browsers center a `th` whose alignment nothing sets.
             s ->
                 s.px(Tokens.SPACE_4)
                     .py(Tokens.SPACE_3)
+                    .textAlign(TextAlign.START)
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(":scope > table > thead", s -> s.bg(Tokens.SURFACE_SUBTLE))
         .select(":scope > table > thead > tr > th", s -> s.textColor(Tokens.TEXT_MUTED))

@@ -22,6 +22,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <tessera.version>1.0.0-SNAPSHOT</tessera.version>
         <adf4j.version>2.0.0-SNAPSHOT</adf4j.version>
+        <opentelemetry-proto.version>1.12.0-alpha</opentelemetry-proto.version>
+        <protobuf.version>4.37.1</protobuf.version>
         <otlp4j.version>0.1.0-SNAPSHOT</otlp4j.version>
         <lucene.version>10.6.1</lucene.version>
         <slf4j.version>2.0.20</slf4j.version>
@@ -57,6 +59,16 @@
                 <groupId>dev.nthings</groupId>
                 <artifactId>adf4j-markdown</artifactId>
                 <version>${adf4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.opentelemetry.proto</groupId>
+                <artifactId>opentelemetry-proto</artifactId>
+                <version>${opentelemetry-proto.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.protobuf</groupId>
+                <artifactId>protobuf-java</artifactId>
+                <version>${protobuf.version}</version>
             </dependency>
             <dependency>
                 <groupId>dev.nthings.otlp4j</groupId>

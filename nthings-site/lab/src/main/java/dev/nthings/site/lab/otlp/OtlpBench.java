@@ -8,6 +8,7 @@ import module dev.nthings.tessera;
 import module dev.nthings.tessera.browser;
 import module java.base;
 
+import dev.nthings.otlp4j.model.TraceId;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
@@ -218,7 +219,7 @@ public final class OtlpBench {
     }
     var latest = station.latest(LISTED);
     var shown = station.inspected();
-    var selected = shown == null ? "" : shown.id();
+    var selected = shown == null ? TraceId.NONE : shown.id();
     return new Bench(
         div(
             div(h2("A gateway, its sender and its backend"), state).attr("class", "bar"),
@@ -338,13 +339,13 @@ public final class OtlpBench {
 
   // --- Traces -------------------------------------------------------------------------------
 
-  private Content list(List<Journey> latest, String selected) {
+  private Content list(List<Journey> latest, TraceId selected) {
     return fragment(
         h3("Latest traces"),
         ol().children(latest.stream().map(journey -> entry(journey, selected)).toList()));
   }
 
-  private Content entry(Journey journey, String selected) {
+  private Content entry(Journey journey, TraceId selected) {
     var root = journey.root();
     var control =
         choice("")
@@ -358,7 +359,7 @@ public final class OtlpBench {
     if (journey.id().equals(selected)) {
       control.ariaCurrent(AriaCurrent.TRUE);
     }
-    return li(control.onClick(() -> inspect(journey))).key(journey.id());
+    return li(control.onClick(() -> inspect(journey))).key(journey.id().toString());
   }
 
   private Content detail(@Nullable Journey journey) {

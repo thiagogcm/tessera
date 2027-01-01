@@ -2,8 +2,8 @@ package dev.nthings.site.lab.otlp;
 
 import module java.base;
 
-import com.google.protobuf.InvalidProtocolBufferException;
 import dev.nthings.otlp4j.codec.ExportRequests;
+import dev.nthings.otlp4j.codec.InvalidMessageException;
 import dev.nthings.otlp4j.codec.WireEncoding;
 import dev.nthings.otlp4j.core.component.ComponentContext;
 import dev.nthings.otlp4j.core.component.Exporter;
@@ -91,7 +91,7 @@ final class Backend implements ExporterFactory {
   }
 
   private DeliveryResult take(Signal<?> signal, Payload<?> payload)
-      throws InterruptedException, InvalidProtocolBufferException {
+      throws InterruptedException, InvalidMessageException {
     Thread.sleep(latency);
     var availability = mode;
     if (availability == Mode.DOWN) {
@@ -123,7 +123,7 @@ final class Backend implements ExporterFactory {
     return "payment".equals(resource.attributes().getString("service.name"));
   }
 
-  private void deliver(Payload<?> payload) throws InvalidProtocolBufferException {
+  private void deliver(Payload<?> payload) throws InvalidMessageException {
     var request = ExportRequests.bytes(payload).toByteArray();
     listener.received(
         ExportRequests.decode(payload.signal(), request, WireEncoding.PROTOBUF).data());

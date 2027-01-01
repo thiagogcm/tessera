@@ -168,7 +168,7 @@ class SiteTest {
   }
 
   private static String page(String route) {
-    return Objects.requireNonNull(site.pages().get(route), route);
+    return site.page(route).html();
   }
 
   @Test

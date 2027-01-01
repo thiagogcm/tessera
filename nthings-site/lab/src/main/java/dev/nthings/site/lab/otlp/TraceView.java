@@ -14,6 +14,7 @@ import com.google.protobuf.InvalidProtocolBufferException;
 import dev.nthings.otlp4j.model.AttributeValue;
 import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.Span;
+import dev.nthings.otlp4j.model.SpanId;
 import dev.nthings.site.design.Look;
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import org.jspecify.annotations.Nullable;
@@ -59,7 +60,8 @@ record TraceView(
     var pending = journey.pendingSpans();
     if (!pending.isEmpty()) {
       details.child(
-          small(pending.contains(item.key()) ? "Awaiting this span" : "Span delivered").block());
+          small(pending.contains(selected.spanId()) ? "Awaiting this span" : "Span delivered")
+              .block());
     }
     return fragment(
         heading,
@@ -79,7 +81,7 @@ record TraceView(
                     .attr("class", "tabs"))
             .attr("class", "head"),
         bytes && received != null && arrived(selected) != null
-            ? plot.size(received).summary(journey.id())
+            ? plot.size(received).summary(journey.id().toString())
             : empty(),
         plot.inspect(journey, bytes, () -> bytes ? wire(selected) : attributes(selected)));
   }
@@ -258,10 +260,10 @@ record TraceView(
         .timelineScope(position);
   }
 
-  private static boolean holds(byte[] message, String spanId) {
+  private static boolean holds(byte[] message, SpanId spanId) {
     try {
       var id = io.opentelemetry.proto.trace.v1.Span.parseFrom(message).getSpanId();
-      return HexFormat.of().formatHex(id.toByteArray()).equals(spanId);
+      return id.size() == Long.BYTES && id.asReadOnlyByteBuffer().getLong() == spanId.value();
     } catch (InvalidProtocolBufferException broken) {
       throw new IllegalStateException("The gateway wrote a span that cannot be read", broken);
     }

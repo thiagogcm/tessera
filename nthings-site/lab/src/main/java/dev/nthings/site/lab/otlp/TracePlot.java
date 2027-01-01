@@ -10,6 +10,7 @@ import module dev.nthings.tessera.browser;
 import module java.base;
 
 import dev.nthings.otlp4j.model.Span;
+import dev.nthings.otlp4j.model.SpanId;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.otlp.TraceIndex.Row;
@@ -61,15 +62,16 @@ final class TracePlot {
     return selection.selected();
   }
 
-  Content chart(Set<String> pending) {
+  Content chart(Set<SpanId> pending) {
     var active = selection.highlighted();
     var panel = div().attr("class", "plot").mt(rem(1));
     panel.child(Live.when(_ -> calls(active)));
-    panel.child(overview(active).key(Journey.id(index.sent)));
+    panel.child(overview(active).key(Journey.id(index.sent).toString()));
     panel.child(Live.when(_ -> controls()));
     var list = ol().attr("class", "waterfall").ariaLabel("Spans");
     for (var item : index.series.rows()) {
-      list.child(li(bar(item, active, pending.contains(item.key()))).key(item.key()));
+      list.child(
+          li(bar(item, active, pending.contains(item.value().span().spanId()))).key(item.key()));
     }
     panel.child(list);
     if (index.duplicates > 0) {
@@ -102,7 +104,7 @@ final class TracePlot {
         root ->
             new LinkedMarks<>(root, selection)
                 .bind(button, row)
-                .onClick(root.update(() -> selection.select(row))));
+                .onClick(() -> selection.select(row)));
   }
 
   private Content calls(Interval<Row> active) {

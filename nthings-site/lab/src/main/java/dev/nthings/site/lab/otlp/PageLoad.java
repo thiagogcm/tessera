@@ -5,6 +5,8 @@ import module java.base;
 import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.InstrumentationScope;
 import dev.nthings.otlp4j.model.Span;
+import dev.nthings.otlp4j.model.SpanId;
+import dev.nthings.otlp4j.model.TraceId;
 import dev.nthings.otlp4j.model.TracesData;
 import org.graalvm.webimage.api.JS;
 
@@ -72,10 +74,10 @@ final class PageLoad {
 
   private static TracesData trace(
       String name, Entry root, List<Entry> parts, double origin, RandomGenerator random) {
-    var traceId = id(random) + id(random);
+    var traceId = new TraceId(random.nextLong(), random.nextLong() | 1);
     var rootId = id(random);
     var spans = new ArrayList<Span>();
-    spans.add(span(traceId, rootId, "", name, root, origin));
+    spans.add(span(traceId, rootId, SpanId.NONE, name, root, origin));
     for (var part : parts) {
       var file = part.kind().equals("file");
       spans.add(
@@ -85,7 +87,7 @@ final class PageLoad {
   }
 
   private static Span span(
-      String traceId, String id, String parent, String name, Entry entry, double origin) {
+      TraceId traceId, SpanId id, SpanId parent, String name, Entry entry, double origin) {
     var attributes = Attributes.builder();
     if (!entry.kind().equals("step") && !entry.kind().equals("start")) {
       attributes.put("url.path", entry.name());
@@ -110,8 +112,8 @@ final class PageLoad {
     return name.isEmpty() ? path : name.replaceFirst("([0-9a-f]{7})[0-9a-f]{9,}", "$1");
   }
 
-  private static String id(RandomGenerator random) {
-    return HexFormat.of().toHexDigits(random.nextLong() | 1);
+  private static SpanId id(RandomGenerator random) {
+    return new SpanId(random.nextLong() | 1);
   }
 
   private static long nanos(double millis) {

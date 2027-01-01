@@ -4,6 +4,7 @@ import module dev.nthings.tessera;
 import module java.base;
 
 import dev.nthings.otlp4j.model.Span;
+import dev.nthings.otlp4j.model.TraceId;
 
 /// One second of pre-sampling measurements. Keep identifiers and measurements here, never span
 /// payloads. An unsampled or evicted trace still contributes to the same filtered population.
@@ -11,7 +12,7 @@ record CheckoutHistory(
     List<Order> orders, Distribution latency, int errors, long nanos, Order slowest) {
   static final Bands BANDS = Bands.splitAt(100, Settings.SLOW.toMillis());
 
-  record Order(String id, long nanos, boolean failed, String service) {
+  record Order(TraceId id, long nanos, boolean failed, String service) {
     static Order measure(Journey journey) {
       var root = journey.root();
       var dependency =

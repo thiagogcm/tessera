@@ -58,7 +58,7 @@ final class AdfSheet {
                     Events.CLICK,
                     event -> {
                       event.stopPropagation();
-                      root.update(() -> select.accept(pointer)).run();
+                      root.update(() -> select.accept(pointer));
                     }));
   }
 

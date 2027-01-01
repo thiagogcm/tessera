@@ -5,6 +5,7 @@ import module java.base;
 
 import dev.nthings.otlp4j.model.Resource;
 import dev.nthings.otlp4j.model.Span;
+import dev.nthings.otlp4j.model.SpanId;
 import dev.nthings.otlp4j.model.TracesData;
 
 /// One immutable sent snapshot. Gateway state changes never alter this clock or reorder its rows.
@@ -25,7 +26,7 @@ final class TraceIndex {
 
   TraceIndex(TracesData sent) {
     this.sent = sent;
-    var resources = new HashMap<String, Resource>();
+    var resources = new HashMap<SpanId, Resource>();
     var spans = new ArrayList<Span>();
     for (var group : sent.resourceSpans()) {
       for (var scope : group.scopeSpans()) {
@@ -39,15 +40,15 @@ final class TraceIndex {
     duplicates = sent.spanCount() - spans.size();
     spans.sort(Comparator.comparingLong(Span::startEpochNanos).thenComparing(Span::spanId));
     long origin = spans.getFirst().startEpochNanos();
-    var children = new HashMap<String, List<Span>>();
+    var children = new HashMap<SpanId, List<Span>>();
     for (var span : spans) {
       children.computeIfAbsent(span.parentSpanId(), _ -> new ArrayList<>()).add(span);
     }
     var ordered = new ArrayList<Interval<Row>>();
-    var seen = new HashSet<String>();
+    var seen = new HashSet<SpanId>();
     var stack = new ArrayDeque<Visit>();
     // Real roots first, then orphans, then any disconnected cycle. Never recurse on input.
-    var seeds = new ArrayList<>(children.getOrDefault("", List.of()));
+    var seeds = new ArrayList<>(children.getOrDefault(SpanId.NONE, List.of()));
     for (var span : spans) {
       if (!span.parentSpanId().isEmpty() && !resources.containsKey(span.parentSpanId())) {
         seeds.add(span);
@@ -70,7 +71,7 @@ final class TraceIndex {
         var row = new Row(span, resource, name == null ? "unknown" : name, visit.depth());
         ordered.add(
             new Interval<>(
-                span.spanId(),
+                span.spanId().toString(),
                 span.startEpochNanos() - origin,
                 span.endEpochNanos() - origin,
                 row));
@@ -102,7 +103,7 @@ final class TraceIndex {
 
   Optional<Interval<Row>> parent(Interval<Row> item) {
     return series
-        .find(item.value().span().parentSpanId())
+        .find(item.value().span().parentSpanId().toString())
         .filter(p -> p.value().depth() < item.value().depth());
   }
 }

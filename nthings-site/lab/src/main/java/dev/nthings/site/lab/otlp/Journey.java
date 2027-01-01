@@ -4,6 +4,8 @@ import module java.base;
 
 import dev.nthings.otlp4j.model.Resource;
 import dev.nthings.otlp4j.model.Span;
+import dev.nthings.otlp4j.model.SpanId;
+import dev.nthings.otlp4j.model.TraceId;
 import dev.nthings.otlp4j.model.TracesData;
 import org.jspecify.annotations.Nullable;
 
@@ -66,19 +68,19 @@ record Journey(
   }
 
   /// Mark missing rows only once delivery has begun. Unsampled traces never have a pending row.
-  Set<String> pendingSpans() {
+  Set<SpanId> pendingSpans() {
     if (state != State.PARTIAL || received == null) return Set.of();
-    var missing = new HashSet<String>();
+    var missing = new HashSet<SpanId>();
     sent.forEachSpan(span -> missing.add(span.spanId()));
     received.forEachSpan(span -> missing.remove(span.spanId()));
     return missing;
   }
 
-  static String id(TracesData trace) {
+  static TraceId id(TracesData trace) {
     return trace.spans().getFirst().traceId();
   }
 
-  String id() {
+  TraceId id() {
     return id(sent);
   }
 

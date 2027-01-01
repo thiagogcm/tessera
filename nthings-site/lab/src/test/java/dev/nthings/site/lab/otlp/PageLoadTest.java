@@ -3,6 +3,7 @@ package dev.nthings.site.lab.otlp;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.otlp4j.model.Span;
+import dev.nthings.otlp4j.model.SpanId;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.DisplayName;
@@ -31,7 +32,7 @@ class PageLoadTest {
     assertThat(traces)
         .allSatisfy(trace -> {
           var root = trace.spans().getFirst();
-          assertThat(root.parentSpanId()).isEmpty();
+          assertThat(root.parentSpanId()).isEqualTo(SpanId.NONE);
           assertThat(trace.spans().subList(1, trace.spanCount()))
               .allMatch(span -> span.parentSpanId().equals(root.spanId()))
               .allMatch(span -> span.traceId().equals(root.traceId()));

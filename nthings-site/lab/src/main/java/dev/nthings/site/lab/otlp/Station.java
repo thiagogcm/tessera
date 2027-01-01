@@ -12,6 +12,7 @@ import dev.nthings.otlp4j.core.signal.Signal;
 import dev.nthings.otlp4j.model.Metric.AggregationTemporality;
 import dev.nthings.otlp4j.model.MetricsData;
 import dev.nthings.otlp4j.model.SignalData;
+import dev.nthings.otlp4j.model.TraceId;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.otlp4j.service.Gateway;
 import org.jspecify.annotations.Nullable;
@@ -64,9 +65,9 @@ final class Station {
           60,
           1,
           (a, b) -> a.id().equals(b.id()) || b.duration().compareTo(a.duration()) > 0 ? b : a);
-  private @Nullable Map<String, Journey> frozen;
+  private @Nullable Map<TraceId, Journey> frozen;
   private @Nullable Journey inspected;
-  private final SequencedMap<String, Journey> journeys = new LinkedHashMap<>();
+  private final SequencedMap<TraceId, Journey> journeys = new LinkedHashMap<>();
   private final Map<Wire, Integer> flows = new EnumMap<>(Wire.class);
 
   /// The trace that the sampler decides about on this thread.
@@ -76,7 +77,7 @@ final class Station {
   /// for each outstanding delivery, independent of which payloads the UI retains.
   private record Delivery(long second, int remaining) {}
 
-  private final Map<String, Delivery> pending = new HashMap<>();
+  private final Map<TraceId, Delivery> pending = new HashMap<>();
 
   private @Nullable Line line;
   private int sent;
@@ -256,7 +257,7 @@ final class Station {
       case TracesData traces -> {
         flow(Wire.QUEUE);
         // A request holds the spans of many traces under the services they share.
-        var counts = new HashMap<String, Integer>();
+        var counts = new HashMap<TraceId, Integer>();
         traces.forEachSpan(span -> counts.merge(span.traceId(), 1, Integer::sum));
         counts.forEach((id, count) -> {
           var delivery = pending.get(id);
@@ -280,7 +281,7 @@ final class Station {
   }
 
   /// Share one immutable revision across all views that still retain this exact trace.
-  private void revise(String id, long second, UnaryOperator<Journey> change) {
+  private void revise(TraceId id, long second, UnaryOperator<Journey> change) {
     var previous = find(id, second);
     if (previous == null) return;
     var next = change.apply(previous);
@@ -292,7 +293,7 @@ final class Station {
     if (inspected != null && inspected.id().equals(id)) inspected = next;
   }
 
-  private @Nullable Journey find(String id, long second) {
+  private @Nullable Journey find(TraceId id, long second) {
     var current = journeys.get(id);
     if (current != null) return current;
     if (inspected != null && inspected.id().equals(id)) return inspected;
@@ -305,7 +306,7 @@ final class Station {
         .orElse(null);
   }
 
-  private static TracesData only(TracesData traces, String id) {
+  private static TracesData only(TracesData traces, TraceId id) {
     return traces.filterSpans(span -> span.traceId().equals(id));
   }
 
@@ -333,13 +334,13 @@ final class Station {
   /// Freeze membership once per pause. Delivery can still advance for those exact IDs.
   synchronized void freeze(long now) {
     if (frozen != null) return;
-    var result = new HashMap<String, Journey>();
+    var result = new HashMap<TraceId, Journey>();
     retired.snapshot(now).series().samples().forEach(s -> result.put(s.value().id(), s.value()));
     result.putAll(journeys);
     frozen = result;
   }
 
-  synchronized @Nullable Journey frozen(String id) {
+  synchronized @Nullable Journey frozen(TraceId id) {
     return frozen == null ? null : frozen.get(id);
   }
 
@@ -361,7 +362,7 @@ final class Station {
     return journeys.sequencedValues().reversed().stream().limit(count).toList();
   }
 
-  synchronized @Nullable Journey journey(String id) {
+  synchronized @Nullable Journey journey(TraceId id) {
     return journeys.get(id);
   }
 

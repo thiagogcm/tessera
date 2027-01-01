@@ -8,7 +8,7 @@ The site as a Tessera consumer. It has its own Maven parent and resolves Tessera
 | `site` | The pages, the diagrams, the model for the post about verification and the content |
 | `worker` | The Cloudflare Worker that serves the files and fetches public Confluence pages for the bench |
 
-`lab` and `site` are Java modules, so their sources import the Tessera API with `import module`. The compiler settings in [lab/pom.xml](lab/pom.xml) open the codec and protobuf packages of otlp4j to the lab. The tests, the CLI and Web Image run both modules from the class path.
+`lab` and `site` are Java modules, so their sources import the Tessera API with `import module`. The lab reads the wire format with OpenTelemetry’s published protobuf descriptors. Only the otlp4j codec needs a qualified export in [lab/pom.xml](lab/pom.xml). The tests, the CLI and Web Image run both modules from the class path.
 
 ## Build
 
@@ -19,7 +19,7 @@ From the Tessera repository root with JDK 25, install the libraries and add the 
 export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
 ```
 
-Install adf4j and otlp4j with `./mvnw -DskipTests install` in each repository. The sampler in otlp4j must split batches larger than the export queue.
+Install adf4j and otlp4j with `./mvnw -DskipTests install` in each repository. Use otlp4j with typed `TraceId` and `SpanId` values and the `InvalidMessageException` decoder API. The lab uses the same IDs for sampling, delivery, pending spans and chart selection.
 
 From `nthings-site`, use Oracle GraalVM and Binaryen as described in [browser rendering](../docs/browser-rendering.md#build-and-verify-the-showcase). The default build compiles the three benches to WebAssembly and publishes the Worker’s files to `target/site`.
 
@@ -31,6 +31,8 @@ tessera serve --snapshot "$id" --port 8080
 ```
 
 The lab declares each entry and its inputs in [web-images.properties](lab/web-images.properties). Tessera checks the Java classes, resources, dependencies and tools before reusing each `.twi` archive. Edits to one bench rebuild its image. The frame and design classes belong to all three. Only search loads Lucene’s native initialization settings.
+
+If the initial build reaches the CLI time limit, run `./mvnw -pl lab -Pwasm -DskipTests package` first. The next CLI build reuses the completed images.
 
 Use `tessera --json prepare` to build with live Java source references. The instrumented images live in `lab/target/inspection` and release images in `lab/target`. Read the new `data.snapshot.id` after each preparation. A snapshot stays fixed while you edit the project.
 

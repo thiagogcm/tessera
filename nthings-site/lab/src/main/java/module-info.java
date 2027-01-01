@@ -6,8 +6,8 @@ module dev.nthings.site.lab {
   requires dev.nthings.adf4j.markdown;
   requires dev.nthings.otlp4j.codec;
   requires dev.nthings.otlp4j.components;
-  requires dev.nthings.otlp4j.proto;
   requires dev.nthings.otlp4j.service;
+  requires io.opentelemetry.proto;
   requires org.apache.lucene.analysis.common;
   requires org.apache.lucene.core;
   requires org.apache.lucene.queries;

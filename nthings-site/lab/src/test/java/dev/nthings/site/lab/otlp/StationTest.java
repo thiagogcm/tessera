@@ -3,6 +3,7 @@ package dev.nthings.site.lab.otlp;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.otlp4j.model.Span;
+import dev.nthings.otlp4j.model.TraceId;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
@@ -36,13 +37,13 @@ class StationTest {
     station.close();
   }
 
-  private String send(Shop.Event event) throws InterruptedException {
+  private TraceId send(Shop.Event event) throws InterruptedException {
     TracesData trace = shop.trace(event);
     station.send(trace);
     return Journey.id(trace);
   }
 
-  private Journey journey(String id) {
+  private Journey journey(TraceId id) {
     var journey = station.journey(id);
     assertThat(journey).isNotNull();
     return journey;

@@ -6,6 +6,8 @@ import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.InstrumentationScope;
 import dev.nthings.otlp4j.model.Resource;
 import dev.nthings.otlp4j.model.Span;
+import dev.nthings.otlp4j.model.SpanId;
+import dev.nthings.otlp4j.model.TraceId;
 import dev.nthings.otlp4j.model.TracesData;
 
 /// A made-up shop. An order passes through three of its services, and a monitor probes it.
@@ -51,15 +53,16 @@ final class Shop {
   }
 
   private TracesData probe() {
-    var trace = new Draft(HexFormat.of().toHexDigits(random.nextLong()) + spanId());
+    var trace = new Draft();
     var took = millis(1, 4);
-    trace.span(MONITOR, "", "GET /health", Span.Kind.SERVER, 0, took, Attributes.empty(), true);
+    trace.span(
+        MONITOR, SpanId.NONE, "GET /health", Span.Kind.SERVER, 0, took, Attributes.empty(), true);
     return trace.ending(took);
   }
 
   private TracesData order(Event event) {
     var declined = event == Event.DECLINED;
-    var trace = new Draft(HexFormat.of().toHexDigits(random.nextLong()) + spanId());
+    var trace = new Draft();
     // Every caller spends some time of its own around the call it makes.
     var lock = event == Event.SLOW ? millis(1200, 2600) : millis(4, 24);
     var reserve = millis(4, 12);
@@ -72,7 +75,7 @@ final class Shop {
     var root =
         trace.span(
             "checkout",
-            "",
+            SpanId.NONE,
             "POST /checkout",
             Span.Kind.SERVER,
             0,
@@ -151,25 +154,21 @@ final class Shop {
   private final class Draft {
     private record Part(String service, Span.Builder span, long start, long end) {}
 
-    private final String traceId;
+    private final TraceId traceId = new TraceId(random.nextLong(), random.nextLong() | 1);
     private final List<Part> parts = new ArrayList<>();
-
-    Draft(String traceId) {
-      this.traceId = traceId;
-    }
 
     /// Adds a span and returns its id. A span that is not `fine` carries the error of a refused
     /// card.
-    String span(
+    SpanId span(
         String service,
-        String parent,
+        SpanId parent,
         String name,
         Span.Kind kind,
         long start,
         long end,
         Attributes attributes,
         boolean fine) {
-      var id = spanId();
+      var id = new SpanId(random.nextLong() | 1);
       var span =
           Span.builder()
               .traceId(traceId)
@@ -210,11 +209,6 @@ final class Shop {
                     "",
                     List.of(new TracesData.ScopeSpans(scope, "", service.getValue()))))
             .toList());
-  }
-
-  /// An id must have a bit set, and so must a trace id that ends in one.
-  private String spanId() {
-    return HexFormat.of().toHexDigits(random.nextLong() | 1);
   }
 
   private long millis(int from, int to) {

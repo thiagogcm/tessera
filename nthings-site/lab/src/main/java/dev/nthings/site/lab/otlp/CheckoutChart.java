@@ -9,6 +9,7 @@ import module dev.nthings.tessera;
 import module dev.nthings.tessera.browser;
 import module java.base;
 
+import dev.nthings.otlp4j.model.TraceId;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.otlp.CheckoutHistory.Filter;
 import dev.nthings.site.lab.otlp.CheckoutHistory.Order;
@@ -31,7 +32,7 @@ final class CheckoutChart {
 
   private Optional<Sample<Order>> pinned = Optional.empty();
   private Filter filter = Filter.ALL;
-  private String chosen = "";
+  private TraceId chosen = TraceId.NONE;
   private String notice = "";
   private final ElementRef picker = ElementRef.scoped("matching-checkouts");
   private ElementRef origin = latency;
@@ -66,7 +67,7 @@ final class CheckoutChart {
   private void filter(Filter next) {
     view.pause();
     filter = next;
-    chosen = "";
+    chosen = TraceId.NONE;
     notice = "";
   }
 
@@ -114,7 +115,7 @@ final class CheckoutChart {
     return div().flex().flexWrap().itemsCenter().gap(rem(.5)).justifyBetween();
   }
 
-  Content markup(String selected) {
+  Content markup(TraceId selected) {
     var data = view.visible().series();
     if (plots.source != data || !plots.filter.equals(filter)) {
       if (!plots.data.window().equals(data.window()) && !view.following()) cursor.clear();
@@ -377,9 +378,9 @@ final class CheckoutChart {
             field(
                 "Matching checkout",
                 options.bindValue(
-                    order.id(),
+                    order.id().toString(),
                     value -> {
-                      chosen = value;
+                      chosen = TraceId.of(value);
                       notice = "";
                     })))
         .child(small(trace == null ? "Trace unavailable" : trace.state().label))
@@ -399,7 +400,7 @@ final class CheckoutChart {
       orders.add(new Sample<>(sample.time(), order));
       options.child(
           option(
-              order.id(),
+              order.id().toString(),
               period
                   + " · "
                   + clock(sample.time())

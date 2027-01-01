@@ -1,0 +1,30 @@
+{
+  "width": 1440,
+  "height": 900,
+  "density": 1,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 10000,
+  "steps": [
+    {"action": "select", "selector": "header select[aria-label='Select theme']", "value": "dark"},
+    {"action": "waitVisible", "selector": ".site-header .theme-dark"},
+    {"action": "checkpoint", "selector": "header select[aria-label='Select theme']", "name": "saved", "properties": ["value"]},
+    {"action": "reload"},
+    {"action": "waitVisible", "selector": ".site-header .theme-dark"},
+    {"action": "compare", "name": "saved"},
+    {"action": "select", "selector": "header select[aria-label='Select theme']", "value": "system"},
+    {"action": "waitAccessible", "selector": ".site-title", "role": "link", "name": "Starlight"},
+    {"action": "focus", "selector": "header select[aria-label='Select theme']"},
+    {"action": "checkpoint", "selector": "header select[aria-label='Select theme']", "name": "theme", "properties": ["value", "focused"]},
+    {"action": "preferences", "scheme": "light"},
+    {"action": "waitRequest", "path": "/assets/logo-light.svg", "status": 200},
+    {"action": "measure", "selector": ".site-title"},
+    {"action": "preferences", "scheme": "dark"},
+    {"action": "waitRequest", "path": "/assets/logo-dark.svg", "status": 200},
+    {"action": "measure", "selector": ".site-title"},
+    {"action": "waitAccessible", "selector": "header select[aria-label='Select theme']", "role": "combobox", "name": "Select theme"},
+    {"action": "compare", "name": "theme"},
+    {"action": "measure", "selector": "header select[aria-label='Select theme']"}
+  ]
+}

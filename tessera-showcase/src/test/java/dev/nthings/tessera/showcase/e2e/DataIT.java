@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
@@ -38,6 +39,19 @@ class DataIT {
     assertThat(Session.role(table, AriaRole.ROWHEADER, "gateway")).isVisible();
     assertThat(gateway.getByRole(AriaRole.CELL)).hasCount(4);
     assertThat(session.fitsViewport()).isTrue();
+  }
+
+  @BrowserTest
+  @DisplayName("headers line up with the cells they label, in both writing directions")
+  void headersFollowCellAlignment(Session session) {
+    session.open("/data/");
+    var table = session.role(AriaRole.TABLE, "Quarterly infrastructure spend");
+    for (var direction : List.of("ltr", "rtl")) {
+      table.evaluate("(el, dir) => el.dir = dir", direction);
+      assertThat(table.locator("th").all())
+          .allSatisfy(th -> assertThat(th).hasCSS("text-align", "start"));
+      assertThat(Session.role(table, AriaRole.CELL, "$12,400")).hasCSS("text-align", "end");
+    }
   }
 
   @BrowserTest

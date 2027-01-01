@@ -56,7 +56,7 @@ final class SavingsDemo {
   private void calculate(BrowserRoot root) {
     summary = "Calculating…";
     var terms = new NumericFrame().put("principal", 1000);
-    terms.doubles("rates").add(.02).add(.05);
+    terms.doubles("rates").addAll(.02, .05);
     Objects.requireNonNull(workers)
         .submit(
             years,

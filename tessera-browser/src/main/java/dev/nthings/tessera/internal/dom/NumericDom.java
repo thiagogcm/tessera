@@ -44,15 +44,17 @@ public final class NumericDom {
 
   @JS.Coerce
   @JS(
-      args = {"array", "i", "value"},
-      value = "array[i]=value;")
-  public static native void write(JSObject array, int i, double value);
-
-  @JS.Coerce
-  @JS(
-      args = {"array", "i", "x", "y", "z"},
-      value = "array[i]=x;array[i+1]=y;array[i+2]=z;")
-  public static native void write(JSObject array, int i, double x, double y, double z);
+      args = {"array", "index", "words"},
+      value =
+          """
+          const bytes=array.BYTES_PER_ELEMENT;
+          const out=new Uint16Array(array.buffer,index*bytes,words.length);
+          const little=new Uint8Array(Uint16Array.of(1).buffer)[0]===1;
+          // Words arrive low to high. On a big-endian host reverse each value separately.
+          const mask=little?0:bytes/2-1;
+          for(let i=0;i<words.length;i++) out[i^mask]=words.charCodeAt(i);
+          """)
+  public static native void write(JSObject array, int index, String words);
 
   @JS.Coerce
   @JS(

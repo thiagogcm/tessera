@@ -69,7 +69,7 @@ public final class ParticleFrame {
     }
 
     public void point(double x, double y, double z) {
-      coordinates.add(x, y, z);
+      coordinates.add(x).add(y).add(z);
     }
 
     /// The current positions extend every trail.

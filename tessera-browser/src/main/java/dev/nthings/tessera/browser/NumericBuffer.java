@@ -8,7 +8,12 @@ import org.graalvm.webimage.api.JSObject;
 /// A browser-native sequence of 32-bit or 64-bit floating point values in a [NumericFrame]. Appends
 /// grow the sequence. Reads on a received sequence borrow storage for the callback.
 public final class NumericBuffer {
+  // Web Image coerces individual Java numbers at each JS call. Stage raw IEEE 754 words locally
+  // and cross once per bounded block. Only typed arrays travel between workers and the page.
+  private static final int BLOCK_WORDS = 16384;
   private final NumericFrame owner;
+  private final int wordsPerValue;
+  private final StringBuilder pending = new StringBuilder();
   private JSObject array;
   private int capacity;
   private int size;
@@ -17,6 +22,7 @@ public final class NumericBuffer {
     this.owner = owner;
     this.array = array;
     capacity = (int) Dom.number(array, "length");
+    wordsPerValue = (int) Dom.number(array, "BYTES_PER_ELEMENT") / Character.BYTES;
     size = filled ? capacity : 0;
   }
 
@@ -26,6 +32,7 @@ public final class NumericBuffer {
     if (length < 0) {
       throw new IllegalArgumentException("Expected a non-negative capacity");
     }
+    pending.ensureCapacity(Math.min(length, BLOCK_WORDS / wordsPerValue) * wordsPerValue);
     if (length > capacity) {
       array = NumericDom.grow(array, length);
       capacity = length;
@@ -33,25 +40,43 @@ public final class NumericBuffer {
     return this;
   }
 
-  private void extend(int count) {
+  public NumericBuffer add(double value) {
     owner.writable();
-    if (count > capacity - size) {
+    if (size == capacity) {
       reserve(Math.max(8, Math.multiplyExact(2, capacity)));
     }
-  }
-
-  public NumericBuffer add(double value) {
-    extend(1);
-    NumericDom.write(array, size++, value);
+    if (wordsPerValue == Float.BYTES / Character.BYTES) {
+      append(Float.floatToRawIntBits((float) value));
+    } else {
+      long bits = Double.doubleToRawLongBits(value);
+      append((int) bits);
+      append((int) (bits >>> 32));
+    }
+    size++;
+    if (pending.length() == BLOCK_WORDS) {
+      flush();
+    }
     return this;
   }
 
-  /// Append three consecutive values in one crossing of the Web Image boundary.
-  public NumericBuffer add(double a, double b, double c) {
-    extend(3);
-    NumericDom.write(array, size, a, b, c);
-    size += 3;
+  /// Append the values in order.
+  public NumericBuffer addAll(double... values) {
+    owner.writable();
+    for (double value : values) {
+      add(value);
+    }
     return this;
+  }
+
+  private void append(int bits) {
+    pending.append((char) bits).append((char) (bits >>> 16));
+  }
+
+  private void flush() {
+    if (!pending.isEmpty()) {
+      NumericDom.write(array, size - pending.length() / wordsPerValue, pending.toString());
+      pending.setLength(0);
+    }
   }
 
   public int size() {
@@ -61,10 +86,13 @@ public final class NumericBuffer {
 
   public double get(int index) {
     Objects.checkIndex(index, size());
+    flush();
     return NumericDom.read(array, index);
   }
 
   JSObject view() {
-    return NumericDom.view(array, size());
+    owner.readable();
+    flush();
+    return NumericDom.view(array, size);
   }
 }

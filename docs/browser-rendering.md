@@ -806,7 +806,7 @@ zero-based index. Use zero steps for initialization or a calculation without ite
 ```java
 var group = owner.numericWorkers("rates", 2, failure -> status = failure.message());
 var terms = new NumericFrame().put("principal", 1000);
-terms.doubles("rates").add(.02).add(.05);
+terms.doubles("rates").addAll(.02, .05);
 group.submit(10, terms, results -> {
   difference = results.get(1).column("balances").get(9)
       - results.get(0).column("balances").get(9);
@@ -821,7 +821,9 @@ group.submit(10, terms, results -> {
   contain interleaved values. `put(name, value)` writes one double. Each name occurs once.
 - Typed arrays move from the worker to the page. Read them inside the callback. Copy readings
   you need later. The next request returns the buffers to the same worker for reuse. Appending
-  Java values writes to browser storage through Web Image interop.
+  Java values stages the exact floating-point bits in bounded blocks. A read or submission
+  flushes pending writes to the typed array. Use `addAll(values)` for an existing array and
+  `reserve(count)` followed by `add(value)` in a loop when computing values one at a time.
 - Startup, execution and reply errors stop all partitions and request a render after the failure
   handler. Removing the effect or cancelling the group terminates the workers without a callback.
 

@@ -36,15 +36,15 @@ public final class Site implements SiteProject {
     };
   }
 
+  private static FontFace archivo() {
+    return FontFace.of("Archivo", Asset.file("/archivo.woff2", Path.of("archivo.woff2")))
+        .withWeight(100, 900);
+  }
+
   private static Compiler style(Compiler compiler) {
     return compiler
         .withTheme(Theme.defaults().withColorScheme(ColorScheme.DARK))
-        .withDocumentStyles(doc ->
-            doc.stylesheet(
-                file("studio.css")
-                    .replace(
-                        "ARCHIVO_FONT",
-                        Asset.file("/archivo.woff2", Path.of("archivo.woff2")).dataUrl())));
+        .withDocumentStyles(doc -> doc.stylesheet(file("studio.css")));
   }
 
   @Override
@@ -54,11 +54,11 @@ public final class Site implements SiteProject {
 
   @Override
   public SiteDefinition definition() {
-    return SiteDefinition.of(SiteRoute.of("/", TITLE, app()));
+    return SiteDefinition.of(SiteRoute.of("/", TITLE, app())).withFonts(archivo());
   }
 
   public static void main(String[] args) throws IOException {
-    var page = style(Compiler.forPage()).compile(PageDocument.of(TITLE, app()));
+    var page = style(Compiler.forPage()).compile(PageDocument.of(TITLE, app()), archivo());
     Files.writeString(Path.of("target/Phase-Space.html"), page.html());
   }
 }

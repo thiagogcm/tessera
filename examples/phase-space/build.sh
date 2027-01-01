@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-tessera build --sizes
+mkdir -p target
+tessera --json build --sizes > target/release.json || { cat target/release.json >&2; exit 1; }
 # Use the exact same compiler, browser API and Web Image SDK as the installed CLI.
 bin=$(realpath "$(command -v tessera)")
 lib=$(dirname "$bin")/../examples

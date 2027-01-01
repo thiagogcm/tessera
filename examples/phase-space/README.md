@@ -14,7 +14,7 @@ Build the file as described below, then open `target/Phase-Space.html` in a curr
 
 ## Build
 
-Use the Tessera CLI from this checkout, Oracle GraalVM 25.6.5.1 on JAVA_HOME and PATH, and Binaryen with wasm-opt on PATH. The standalone build uses Bash and realpath.
+This draft uses the numerical worker and particle APIs from its experimental base. Use the Tessera CLI from this checkout, Oracle GraalVM 25.6.5.1 on JAVA_HOME and PATH, and Binaryen with wasm-opt on PATH. The standalone build uses Bash and realpath.
 
 ```sh
 tessera doctor
@@ -23,19 +23,16 @@ tessera doctor
 
 To install the matching CLI from the repository root, run `./mvnw -Pcli -pl tessera-cli -am package -DskipTests` and add `$PWD/tessera-cli/target/tessera/bin` to PATH before building the example.
 
-The build produces `target/site/` and `target/Phase-Space.html`. Tessera caches each of the two Web Images independently. For a site build and a browser check against the same release, run the following from this directory with the CLI browsers installed.
+The build produces `target/site/` and `target/Phase-Space.html`. Tessera caches each of the two Web Images independently. For a browser check against the same release, run the following from this directory with the CLI browsers installed.
 
 ```sh
-tessera --json build --sizes > target/release.json
 id=$(jq -r .data.snapshot.id target/release.json)
 tessera journey / --plan journey.json --snapshot "$id"
 tessera journey / --plan journey.json --snapshot "$id" --engine chromium --run
 tessera journey / --plan journey.json --snapshot "$id" --engine firefox --run
-tessera --json profile / --snapshot "$id" --engine chromium --ready 'canvas[width]' --duration 10s
-tessera --json profile / --snapshot "$id" --engine firefox --ready 'canvas[width]' --duration 10s
 ```
 
-The journey starts with reduced motion and checks keyboard stepping, a change of system, a pulse and touch-sized layout controls. To measure Chromium throughput with the display cap removed, pass `--uncapped` to the Chromium profile. Inspect `data.metrics.groups` for completed steps and `data.metrics.writesAfterBatch` for canvas updates following worker replies.
+The journey starts with reduced motion and checks keyboard stepping, a change of system, a pulse and touch-sized layout controls.
 
 ## How the data moves
 

@@ -13,6 +13,7 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TableLayout;
 import dev.nthings.tessera.css.TextAlign;
@@ -39,6 +40,9 @@ public final class DataTable extends BuiltinScope<DataTable> {
       ":scope > table > :is(thead, tbody, tfoot) > tr > :is(th, td)";
   private static final String BODY_ROWS = ":scope > table > tbody > tr";
   private static final String STICKY_CELLS = CELLS + "[data-sticky]";
+
+  /// Tables with more columns than this are set in small type on paper.
+  private static final int WIDE_COLUMNS = 6;
 
   private final String caption;
   private final TableGrid grid;
@@ -227,6 +231,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
     if (layout == TableLayout.FIXED) {
       scope.select(CELLS, s -> s.overflowWrapAnywhere());
     }
+    scope.on(Media.PRINT, this::configurePrint);
     var breakpoint = stackBelow;
     if (breakpoint != null) {
       scope.on(
@@ -260,6 +265,29 @@ public final class DataTable extends BuiltinScope<DataTable> {
                               .me(Tokens.SPACE_1)
                               .fontWeight(600)
                               .textColor(Tokens.TEXT_MUTED)));
+    }
+  }
+
+  /// On paper nobody can scroll, so every column has to fit the page. Chromium shrinks a page that
+  /// is too wide to two thirds of its size at most, and cuts off the rest. A wide table asks for
+  /// the room its columns need within that limit, here for A4 with 2cm margins, and breaks words
+  /// that still do not fit. Numbers stay whole, since a broken one misleads.
+  private void configurePrint(ComponentStyle<DataTable> scope) {
+    scope
+        .root(s -> s.overflow(Overflow.VISIBLE))
+        .select(":scope > table", s -> s.tableLayout(TableLayout.AUTO))
+        .select(
+            ":scope[data-sticky-head] > table > thead",
+            s -> s.relative().insetBlockStart(CssLength.px(0)))
+        .select(STICKY_CELLS, s -> s.relative())
+        .select(CELLS, s -> s.overflowWrapAnywhere())
+        .select(CELLS + "[data-align=numeric]", s -> s.overflowWrapBreakWord());
+    if (grid.columns() > WIDE_COLUMNS) {
+      var room = CssLength.rem(Math.min(grid.columns() * 5.5, 60));
+      scope
+          .root(s -> s.minInlineSize(CssLength.max(CssLength.pct(100), room)))
+          .select(":scope > table", s -> s.fontSize(Tokens.FONT_SIZE_XS).lineHeight(1.4))
+          .select(CELLS, s -> s.px(Tokens.SPACE_1).py(Tokens.SPACE_1));
     }
   }
 

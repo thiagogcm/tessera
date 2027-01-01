@@ -614,7 +614,7 @@ Call `on(condition, styles)` to apply declarations while a `Condition` holds. Co
 | Container query | Size, stuck-edge, or snapped-axis conditions on a `Container` handle, in call order. |
 | `State` | An element state, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `POPOVER_OPEN`, `SELECTED`, `CURRENT`, `TARGET`, `PRESSED`, `EXPANDED`, `BUSY`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
 | `Group` state | An enclosing element marked with the `Group` in that state, in the same state order. |
-| `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
+| `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`, then `PRINT`. |
 
 Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. This includes both native disabled controls and elements with `aria-disabled="true"`. Guard the event handlers of ARIA controls. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. Repeating a query after a different one starts a new rule at that point. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
 

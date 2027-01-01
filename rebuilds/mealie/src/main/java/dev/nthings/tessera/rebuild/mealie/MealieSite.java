@@ -1,0 +1,143 @@
+package dev.nthings.tessera.rebuild.mealie;
+
+import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.h1;
+import static dev.nthings.tessera.core.Elements.p;
+
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputMode;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.SiteProject;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssFilter;
+import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.CssShadow;
+import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.document.DocumentComponent;
+import dev.nthings.tessera.site.FontFace;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/// Compiles the Mealie homepage and introduction page into a static directory.
+public final class MealieSite implements SiteProject {
+  static final Path RESOURCES = Path.of("src/main/resources");
+  private static final Path FAVICON = RESOURCES.resolve("assets/img/favicon.png");
+
+  @Override
+  public SiteDefinition definition() {
+    var home =
+        SiteRoute.of("/", "Home", MealieHome.content())
+            .withDescription("Self-hosted recipe management and meal planning documentation.")
+            .withGroup("Home");
+    DocumentComponent introduction = MealieDocs::introduction;
+    var intro =
+        SiteRoute.of(MealieNav.INTRO, "Introduction", introduction)
+            .withDescription("About the Mealie project, features, and contributing.")
+            .withGroup("Docs");
+    var notFound =
+        SiteRoute.notFound(
+                "Not found",
+                Elements.main(
+                        h1("Page not found"),
+                        p("This rebuild includes the homepage and introduction page."),
+                        a("/", "Home"))
+                    .id(dev.nthings.tessera.core.ElementRef.page("content"))
+                    .tabIndex(-1))
+            .withDocumentTitle("Not found");
+    var site =
+        SiteDefinition.of(home, intro, notFound)
+            .withTitleSuffix(" - Mealie")
+            .withLayout(MealieChrome::wrap)
+            .withAssets(assets())
+            .withFonts(fonts())
+            .withIcon(asset(FAVICON));
+    var url = System.getenv("RECONSTRUCTION_URL");
+    return url == null ? site : site.withBaseUrl(URI.create(url));
+  }
+
+  @Override
+  public Compiler compiler() {
+    return Compiler.forSite()
+        .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
+        .withTheme(MealieTheme.theme())
+        .withDocumentStyles(
+            document ->
+                document
+                    .root(s -> s.scrollPaddingBlockStart(
+                        CssLength.fluid(CssLength.px(56), CssLength.dvh(20), CssLength.px(120))))
+                    .select("body", s -> s.bg(MealieUi.canvas()))
+                    .select("a", s -> s.textColor(Tokens.ACCENT_TEXT))
+                    .styles(MealieSite::header));
+  }
+
+  private static void header(ScopeStyle document) {
+    document
+        .select(
+            "header button",
+            s ->
+                s.bg(CssColor.transparent())
+                    .textColor(MealieTheme.WHITE)
+                    .border(Border.none())
+                    .shadow(CssShadow.none()))
+        .select(
+            "#mealie-nav::backdrop",
+            s ->
+                s.bg(
+                        CssColor.lightDark(
+                            CssColor.srgb(0xffffff, 0.7),
+                            CssColor.srgb(0x0b0c0f, 0.54)))
+                    .backdropFilter(CssFilter.blur(CssLength.px(4))));
+  }
+
+  private static Asset asset(Path file) {
+    return Asset.file("/" + RESOURCES.relativize(file).toString().replace('\\', '/'), file);
+  }
+
+  private static List<Asset> assets() {
+    var assets = new ArrayList<Asset>();
+    try (var paths = Files.walk(RESOURCES.resolve("assets"))) {
+      paths.filter(Files::isRegularFile).filter(path -> !path.equals(FAVICON))
+          .sorted().map(MealieSite::asset).forEach(assets::add);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    assets.add(font("OFL.txt"));
+    return assets;
+  }
+
+  private static List<FontFace> fonts() {
+    var faces = new ArrayList<FontFace>();
+    for (int weight : List.of(400, 500, 700)) {
+      addWeight(faces, "Roboto", "roboto-" + weight, weight, weight != 500);
+    }
+    for (int weight : List.of(400, 700)) {
+      addWeight(faces, "Roboto Mono", "roboto-mono-" + weight, weight, false);
+    }
+    return faces;
+  }
+
+  private static void addWeight(
+      List<FontFace> faces, String family, String name, int weight, boolean preload) {
+    var latin = font(name + "-latin.woff2");
+    var face = FontFace.of(family, latin).withWeight(weight)
+        .withUnicodeRange("U+0000-00FF", "U+2000-25FF");
+    faces.add(preload ? face.withPreload(latin) : face);
+    // Remaining ranges from the original fonts. Emoji in the feature list use the system font.
+    faces.add(FontFace.of(family, font(name + ".ttf")).withWeight(weight)
+        .withUnicodeRange("U+0100-1FFF", "U+EE00-FB04", "U+FEFF-FFFF"));
+  }
+
+  private static Asset font(String file) {
+    return asset(RESOURCES.resolve("fonts").resolve(file));
+  }
+}

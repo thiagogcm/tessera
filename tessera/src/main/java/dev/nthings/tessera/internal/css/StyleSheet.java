@@ -475,7 +475,8 @@ public final class StyleSheet {
         + Tokens.TEXT_PRIMARY.toCss()
         + ";line-height:"
         + Tokens.LINE_HEIGHT_BODY.toCss()
-        + "}"
+        // A long word, such as a URL, breaks at the edge of its box instead of widening the page.
+        + ";overflow-wrap:break-word}"
         + within(host, "button,input,select,textarea")
         // Browsers reset the font of form controls. Size and weight stay with each component.
         + "{font-family:inherit;font-stretch:inherit;font-optical-sizing:inherit;"

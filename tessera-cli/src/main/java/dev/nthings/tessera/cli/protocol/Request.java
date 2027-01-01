@@ -36,6 +36,29 @@ public sealed interface Request {
     }
   }
 
+  record ReplayProfile(String id, Profile profile) implements Saved {
+    @Override
+    public boolean browser() {
+      return true;
+    }
+  }
+
+  record Profile(
+      String route,
+      String engine,
+      int width,
+      int height,
+      String ready,
+      int warmupMs,
+      int durationMs,
+      boolean uncapped)
+      implements Live {
+    @Override
+    public boolean browser() {
+      return true;
+    }
+  }
+
   record ListRoutes() implements Live {}
 
   record Tree(String route) implements Live {}

@@ -1,6 +1,7 @@
 package dev.nthings.tessera.cli.worker;
 
 import dev.nthings.tessera.cli.browser.BrowserInspection;
+import dev.nthings.tessera.cli.browser.BrowserProfile;
 import dev.nthings.tessera.cli.browser.PreparedJourney;
 import dev.nthings.tessera.cli.protocol.Exchange;
 import dev.nthings.tessera.cli.protocol.Exchange.Question;
@@ -24,6 +25,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Properties;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /// Launched on the project's runtime classpath. The request and result use plain data only.
@@ -87,6 +89,13 @@ public final class ProjectWorker {
         return switch (question.request()) {
           case Request.Journey journey -> PreparedJourney.run(project, journey);
           case Request.Replay replay -> replay(project, replay);
+          case Request.ReplayProfile replay ->
+              replay(
+                  project,
+                  replay.id(),
+                  replay.profile().route(),
+                  content ->
+                      BrowserProfile.run(replay.profile(), content.site(), content.snapshot()));
           case Request.Live live -> {
             var site =
                 Class.forName(question.site())
@@ -124,12 +133,28 @@ public final class ProjectWorker {
 
     private static Reply replay(Project project, Request.Replay replay) {
       var request = replay.measure();
-      var path = PageAddress.of(request.route()).routePath();
+      return replay(
+          project,
+          replay.id(),
+          request.route(),
+          content -> {
+            var report = content.styles();
+            return BrowserInspection.inspect(
+                request,
+                content.site(),
+                report == null ? new StyleReport("", List.of(), List.of()) : report,
+                new BrowserInspection.Input(project, content.snapshot(), content.paths()));
+          });
+    }
+
+    private static Reply replay(
+        Project project, String id, String route, Function<Publications.Publication, Reply> read) {
+      var path = PageAddress.of(route).routePath();
       Publications.Publication publication;
       try {
-        publication = Publications.load(project, replay.id(), path);
+        publication = Publications.load(project, id, path);
       } catch (IOException | RuntimeException unavailable) {
-        return Publications.unavailable(project, replay.id());
+        return Publications.unavailable(project, id);
       }
       var site = publication.site();
       if (!site.pages().containsKey(path)) {
@@ -139,20 +164,14 @@ public final class ProjectWorker {
             "No route "
                 + path
                 + " in snapshot "
-                + replay.id()
+                + id
                 + ". Routes: "
                 + String.join(", ", site.pages().keySet()),
             List.of());
       }
-      var snapshot = publication.snapshot();
-      var report = publication.styles();
-      return BrowserInspection.inspect(
-              request,
-              site,
-              report == null ? new StyleReport("", List.of(), List.of()) : report,
-              new BrowserInspection.Input(project, snapshot, publication.paths()))
+      return read.apply(publication)
           .withDiagnostics(site.warnings())
-          .explainFailure(snapshot.describe() + ". ");
+          .explainFailure(publication.snapshot().describe() + ". ");
     }
 
     private static final class MissingRoute extends RuntimeException {
@@ -179,6 +198,14 @@ public final class ProjectWorker {
         case Tree tree -> {
           var result = Inspector.of(site.compiler()).tree(page(site, tree.route()));
           yield Reply.ok(result, result.toText()).withDiagnostics(result.warnings());
+        }
+        case Request.Profile profile -> {
+          var compiled = site.compiler().compile(site.definition());
+          var path = PageAddress.of(profile.route()).routePath();
+          if (!compiled.pages().containsKey(path)) {
+            throw new MissingRoute(path);
+          }
+          yield BrowserProfile.run(profile, compiled, null).withDiagnostics(compiled.warnings());
         }
         case Request.Measure measure -> {
           var snapshot =

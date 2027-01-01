@@ -92,6 +92,13 @@ final class Reference {
     if (words.contains("journey")) {
       return Optional.of(journey());
     }
+    if (words.contains("profile") || words.contains("fps")) {
+      return Optional.of(
+          Reply.ok(
+                  describe(Profile.class),
+                  "Use a release snapshot for repeatable measurements. Compare animation intervals, canvas writes and worker replies separately. Display refresh and GPU time are unavailable.")
+              .then(Reply.command("profile", "/", "--duration", "5s")));
+    }
     if (words.contains("snapshot")) {
       boolean release = words.contains("build") || words.contains("release");
       if (release || words.contains("prepare") || words.contains("reuse")) {
@@ -153,7 +160,7 @@ final class Reference {
   private static Reply snapshot(boolean release) {
     return Reply.ok(
             describe(release ? ProjectCommands.Build.class : Prepare.class),
-            "Use build --sizes for the exact release or prepare for authoring evidence. Pass data.snapshot.id to inspect, journey or serve with --snapshot.")
+            "Use build --sizes for the exact release or prepare for authoring evidence. Pass data.snapshot.id to inspect, profile, journey or serve with --snapshot.")
         .then(release ? Reply.command("build", "--sizes") : Reply.command("prepare"));
   }
 

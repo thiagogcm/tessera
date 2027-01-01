@@ -40,6 +40,7 @@ import org.jspecify.annotations.Nullable;
       Tessera.Guide.class,
       Serve.class,
       Inspect.class,
+      Profile.class,
       Journey.class,
       Browsers.class,
       ProjectCommands.Routes.class,

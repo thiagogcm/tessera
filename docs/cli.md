@@ -4,7 +4,7 @@ Use the CLI to find an example, resolve a Java member or understand a diagnostic
 
 ## Install
 
-Use a full JDK 25. Choose a [GitHub release](https://github.com/thiagogcm/tessera/releases) matching your application. Download `tessera-cli-<version>.zip` and `checksums_sha512.txt`. For computed CSS inspection, download `tessera-browsers-<version>.zip` from the same release. The CLI works without it.
+Use a full JDK 25. Choose a [GitHub release](https://github.com/thiagogcm/tessera/releases) matching your application. Download `tessera-cli-<version>.zip` and `checksums_sha512.txt`. For browser inspection, profiling or journeys, download `tessera-browsers-<version>.zip` from the same release. The CLI works without it.
 
 On Linux, from the download directory, verify the files and install into a new directory. Replace the example version with the release you selected. To verify the signature, use the [release guide](../RELEASE.md#verify-and-recover).
 
@@ -93,7 +93,7 @@ Both commands use [SiteWriter](sites.md) to stage the complete tree in a dedicat
 
 ### Replay the files you publish
 
-`build` saves a snapshot of the same compilation it writes to disk. Pass `data.snapshot.id` directly to `inspect`, `journey` or `serve`. Running `prepare --release` separately invokes the project definition again. A fresh generation can change identifiers in assets such as a search index, even with `--reuse`.
+`build` saves a snapshot of the same compilation it writes to disk. Pass `data.snapshot.id` directly to `inspect`, `profile`, `journey` or `serve`. Running `prepare --release` separately invokes the project definition again. A fresh generation can change identifiers in assets such as a search index, even with `--reuse`.
 
 ```sh
 tessera --json build --sizes > release.json
@@ -149,6 +149,7 @@ Use the same `--project` and `--target` for preparation and replay. The ID ident
 | `prepare --release` | One release compilation saves only the snapshot. Both release commands omit authored locations and style history. |
 | `prepare --reuse` | Site definition with existing classes. A release classpath can supply static inspection evidence with live image origins unavailable. |
 | `inspect --snapshot ID` | Packaged CLI libraries, loopback server and browser. Page scripts and keyboard actions still run. |
+| `profile --snapshot ID` | Packaged CLI libraries, loopback server and browser. Runs page scripts and samples animation, canvas and dedicated worker activity. |
 | `serve --snapshot ID` | Packaged CLI libraries and loopback server. Maven, compiled project classes and the site definition stay out of replay. |
 
 During `build` and `prepare` Tessera runs the project on a private copy of its runtime classpath. The snapshot records `data.snapshot.build.runtimeSha256` for the ordered runtime files and Web Image archives in the project and reactor targets. The `images` field under `build` preserves Web Image decisions for replay. It is empty when the build supplied none, including with `--reuse`. Read `data.snapshot.mode` and `data.snapshot.authoringNote` for source availability and recovery. The fingerprint covers compiled inputs. The snapshot ID covers the resulting publication, including data the project reads or generates itself.
@@ -156,6 +157,35 @@ During `build` and `prepare` Tessera runs the project on a private copy of its r
 One Tessera command at a time can build a project. Pinned replay stays available during a build. On `project.busy`, retry when the other command finishes. `serve` waits for its turn, both to start and after an edit. If an external Maven process replaces inputs during publication, `project.inputsChanged` leaves the previous site and snapshot current. Wait for Maven to finish and use the rebuild command in `error.next`. Keep other project inputs such as content directories stable while building.
 
 Snapshots are local build artifacts in `target/tessera-snapshots` under the project root. Keep them private. Use the same CLI build to replay a snapshot. A failed build or preparation reports the last good ID for that CLI build, target and mode when available. Readers always name an ID and see one complete publication. Cleaning the root target removes saved snapshots. A missing, damaged or incompatible snapshot returns `snapshot.unavailable` with a preparation command in `error.next`. Read the resulting ID before inspecting again.
+
+## Measure rendering and worker activity
+
+Use `tessera api profile` to see the arguments and effects. Compare engines against one release snapshot with the same viewport and warmup. The [browser tools](#inspect-layout-and-computed-css) and selected engines must be installed.
+
+```sh
+id=$(tessera --json build | jq -er '.data.snapshot.id')
+tessera profile / --snapshot "$id" --warmup 2s --duration 10s
+tessera --json profile / --snapshot "$id" --engine firefox --warmup 2s --duration 10s
+```
+
+Without `--snapshot`, the command compiles a trusted project in release mode. Each run opens a fresh headless page on loopback at 1280 × 800 CSS pixels by default. Change the viewport with `--width` and `--height`. The browser allows motion and blocks service workers and off-site requests. An optional `--ready 'canvas[width]'` waits for the first CSS match to be visible. Then `--warmup` gives the page time to settle before sampling for `--duration`. Use whole seconds or milliseconds. Warmup defaults to 1s (0ms to 30s) and duration to 5s (100ms to 120s).
+
+For an isolated throughput test, `--uncapped` asks Chromium to disable its frame rate limit and GPU vsync. The JSON result includes `data.uncapped`. These rates can exceed the physical display refresh rate. Compare them only with other uncapped runs. Firefox always uses its normal frame pacing.
+
+Read `data.metrics` in the JSON reply. Rates divide events by the entire requested sample time. Timings give sample count, median, nearest-rank p95 and maximum in milliseconds. A null distribution means there were no observations, for example fewer than two draws for a draw interval.
+
+| Metric | What it measures |
+| --- | --- |
+| `animation` | The observer's animation frame opportunities, including on an idle page. |
+| `callbackMs` | Wall time inside individual application animation callbacks, including synchronous drawing. Several callbacks can run in one frame. |
+| `canvasWrites` | Intervals with a common drawing call on a connected 2D, bitmap or WebGL canvas. Several writes and canvases in one animation interval count once. |
+| `workers[]` | Messages sent and received per dedicated worker, in creation order. Arbitrary messages have no assumed request and reply pairing. |
+| `groups[]` | Completed numerical worker batches, steps counted once per batch, and time from the first send until all partitions reply. |
+| `writesAfterBatch` | Canvas write intervals after a completed numerical batch since the prior write. This measures ordering only. Other canvases or a discarded result can affect it. |
+
+For numerical requests and replies observed in the same window, `workers[].roundTripMs` includes both queues. `computeMs` is the duration reported by the worker. `overheadMs` subtracts that duration from the round trip and clamps clock rounding errors at zero. It includes scheduling and serialization. `outputBytes` counts logical bytes of the numerical fields. The report contains neither payloads nor pixels.
+
+Profiling wraps selected browser methods on the main page and adds measurement overhead. Drawing calls may repeat identical pixels. The observer misses rendering inside iframes, worker-owned canvases, WebGPU and DOM or CSS animations. Display presentation rate, missed refreshes and GPU time cannot be inferred from these counts. Compare multiple runs under similar host load.
 
 ## Inspect a sequence of interactions
 

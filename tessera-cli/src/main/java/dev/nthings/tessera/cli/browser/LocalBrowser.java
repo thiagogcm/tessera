@@ -1,6 +1,7 @@
 package dev.nthings.tessera.cli.browser;
 
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import dev.nthings.tessera.cli.protocol.Reply;
@@ -20,12 +21,19 @@ record LocalBrowser(Playwright playwright, Browser browser, SitePreviewServer se
 
   /// Refuses with the installation command when the engine is not installed.
   static LocalBrowser open(String engine, CompiledSite site) {
+    return open(engine, site, List.of());
+  }
+
+  static LocalBrowser open(String engine, CompiledSite site, List<String> arguments) {
     var options =
         new Playwright.CreateOptions().setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1"));
     var playwright = Playwright.create(options);
     try {
       var type = engine.equals("chromium") ? playwright.chromium() : playwright.firefox();
-      return new LocalBrowser(playwright, type.launch(), SitePreviewServer.start(site, 0));
+      return new LocalBrowser(
+          playwright,
+          type.launch(new BrowserType.LaunchOptions().setArgs(arguments)),
+          SitePreviewServer.start(site, 0));
     } catch (UncheckedIOException unavailable) {
       playwright.close();
       throw unavailable;

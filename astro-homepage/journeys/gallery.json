@@ -1,0 +1,18 @@
+{
+  "width": 390,
+  "height": 844,
+  "density": 2,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 10000,
+  "steps": [
+    {"action": "focus", "selector": "#theme-tabs--tab-trending"},
+    {"action": "press", "key": "ArrowRight"},
+    {"action": "waitState", "selector": "#theme-tabs--tab-ecommerce", "state": "selected", "value": "true"},
+    {"action": "reveal", "selector": "#theme-tabs--panel-ecommerce .theme-card:first-child img"},
+    {"action": "waitDecoded", "selector": "#theme-tabs--panel-ecommerce .theme-card:first-child img"},
+    {"action": "waitState", "selector": "#theme-tabs--panel-ecommerce .theme-card:first-child img", "state": "inViewport", "value": "true"},
+    {"action": "measure", "selector": "#theme-tabs--panel-ecommerce .theme-card:first-child img"}
+  ]
+}

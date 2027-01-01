@@ -1,0 +1,27 @@
+{
+  "width": 390,
+  "height": 844,
+  "density": 1,
+  "scheme": "dark",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 10000,
+  "steps": [
+    {"action": "focus", "selector": "#framework-tabs--tab-react"},
+    {"action": "press", "key": "End"},
+    {"action": "waitState", "selector": "#framework-tabs--tab-solid", "state": "selected", "value": "true"},
+    {"action": "press", "key": "Home"},
+    {"action": "waitState", "selector": "#framework-tabs--tab-react", "state": "selected", "value": "true"},
+    {"action": "press", "key": "ArrowRight"},
+    {"action": "waitState", "selector": "#framework-tabs--tab-vue", "state": "selected", "value": "true"},
+    {"action": "waitState", "selector": "#framework-tabs--tab-vue", "state": "focused", "value": "true"},
+    {"action": "waitVisible", "selector": "#framework-tabs--panel-vue"},
+    {"action": "measure", "selector": "#framework-tabs--tab-vue"},
+    {"action": "preferences", "scheme": "light"},
+    {"action": "focus", "selector": ".feature-card:first-of-type h3 a"},
+    {"action": "waitState", "selector": ".feature-card:first-of-type h3 a", "state": "focused", "value": "true"},
+    {"action": "waitState", "selector": ".feature-card:first-of-type h3 a", "state": "focusVisible", "value": "true"},
+    {"action": "waitState", "selector": ".feature-card:first-of-type h3 a", "state": "inViewport", "value": "true"},
+    {"action": "measure", "selector": ".feature-card:first-of-type"}
+  ]
+}

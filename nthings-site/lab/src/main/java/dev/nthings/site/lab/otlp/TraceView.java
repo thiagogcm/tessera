@@ -257,7 +257,8 @@ record TraceView(
                         body))
                 .attr("class", "sideways bytes")
                 .scrollTimeline(position, TimelineAxis.BLOCK))
-        .timelineScope(position);
+        .timelineScope(position)
+        .key("wire-" + selected.spanId());
   }
 
   private static boolean holds(byte[] message, SpanId spanId) {

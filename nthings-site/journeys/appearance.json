@@ -19,6 +19,11 @@
     {"action": "measure", "selector": ".motion"},
     {"action": "preferences", "motion": "reduce"},
     {"action": "waitAccessible", "selector": ".mast tessera-color-scheme button", "role": "button", "name": "Switch to dark mode"},
-    {"action": "measure", "selector": ".mast tessera-color-scheme button"}
+    {"action": "measure", "selector": ".mast tessera-color-scheme button"},
+    {"action": "activate", "selector": ".mast nav a[href$='#labs']"},
+    {"action": "waitState", "selector": "#labs", "state": "focused", "value": "true"},
+    {"action": "waitAccessible", "selector": ".mast nav [aria-current='location']", "role": "link", "name": "Labs"},
+    {"action": "activate", "selector": ".mast nav a:text-is('Home')"},
+    {"action": "waitAccessible", "selector": ".mast nav [aria-current='page']", "role": "link", "name": "Home"}
   ]
 }

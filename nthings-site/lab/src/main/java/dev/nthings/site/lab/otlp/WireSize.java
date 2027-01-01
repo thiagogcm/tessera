@@ -57,12 +57,10 @@ final class WireSize {
                 + (delivery.spanCount() == 1 ? " delivered span" : " delivered spans")
                 + " encoded as one request. Headers excluded.")
             .attr("class", "nothing"));
-    if (gzip != 0) return card;
-    return Live.when(
-        () -> card,
-        _ ->
-            LiveElement.of(card)
-                .child(Live.effect(trace + "-" + delivery.spanCount(), this::measure)));
+    if (gzip == 0) {
+      card.child(Live.effect(trace + "-" + delivery.spanCount(), this::measure));
+    }
+    return card;
   }
 
   private String description(int raw) {

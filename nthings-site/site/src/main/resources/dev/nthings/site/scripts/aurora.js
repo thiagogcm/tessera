@@ -47,15 +47,18 @@ new IntersectionObserver(([entry]) => {
 }).observe(sky);
 sync();
 
+// Keep the links selected by the published page, including its deployment prefix.
+const nav = document.querySelector(".mast nav");
+const home = nav.querySelector('a[aria-current="page"]');
+const labs = nav.querySelector('a[href$="#labs"]');
 function navigation() {
-  const nav = document.querySelector(".mast nav");
-  const labs = location.hash === "#labs";
-  const home = nav.querySelector("a[href='/']");
-  if (labs) home.removeAttribute("aria-current");
-  else home.setAttribute("aria-current", "page");
-  const link = nav.querySelector("a[href='/#labs']");
-  if (labs) link.setAttribute("aria-current", "location");
-  else link.removeAttribute("aria-current");
+  if (location.hash === labs.hash) {
+    home.removeAttribute("aria-current");
+    labs.setAttribute("aria-current", "location");
+  } else {
+    labs.removeAttribute("aria-current");
+    home.setAttribute("aria-current", "page");
+  }
 }
 navigation();
 addEventListener("hashchange", navigation);

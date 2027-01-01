@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.SequencedSet;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /// A rectangular table described by OTSL cells and continuation slots. Each row has one entry per
@@ -320,6 +321,27 @@ public final class TableGrid {
         && cells.stream()
             .filter(c -> c.group() > 0)
             .allMatch(c -> c.cell().kind() == Kind.DATA || c.cell().kind() == Kind.ROW_HEADER);
+  }
+
+  /// Whether each row below the head can stand alone as a card: the head names the columns, and no
+  /// cell belongs to several rows.
+  boolean isStackable() {
+    return groups.getFirst().kind() == SectionKind.HEAD
+        && cells.stream()
+            .allMatch(c ->
+                switch (c.cell().kind()) {
+                  case COLUMN_HEADER, CORNER_HEADER -> c.group() == 0;
+                  case DATA, ROW_HEADER, SECTION_HEADER -> c.group() > 0 && c.rowSpan() == 1;
+                });
+  }
+
+  /// What a card calls `target`: the labels of its column headers, from the outermost in.
+  String cardLabel(Anchor target) {
+    return headers(target).stream()
+        .filter(header -> header.cell().kind() == Kind.COLUMN_HEADER)
+        .map(header -> header.cell().label())
+        .filter(label -> !label.isBlank())
+        .collect(Collectors.joining(", "));
   }
 
   /// Finds the span of each cell from the merges that continue it: the run of [Merge#LEFT] to its

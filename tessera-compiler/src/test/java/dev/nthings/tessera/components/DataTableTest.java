@@ -225,9 +225,37 @@ class DataTableTest {
   }
 
   @Test
-  @DisplayName("stacked cards need a flat grid")
-  void rejectsStackingMergedGrid() {
-    assertThatIllegalArgumentException()
-        .isThrownBy(() -> DataTable.of("Sales", sales).stackBelow(CssLength.rem(36)));
+  @DisplayName("cards join the labels of stacked heads and of columns that a cell spans")
+  void labelsCardsOfGroupedHeads() {
+    var grouped =
+        TableGrid.of(
+            head(
+                row(cornerHeader("Region"), columnHeader("2026"), LEFT, columnHeader("Notes")),
+                row(UP, columnHeader("Q1"), columnHeader("Q2"), UP)),
+            body(
+                row(sectionHeader("Americas"), LEFT, LEFT, LEFT),
+                row(rowHeader("East"), data("12"), data("15"), data("Open")),
+                row(rowHeader("West"), data("No sales"), LEFT, empty())),
+            foot(row(rowHeader("Total"), data("12"), data("15"), empty())));
+    var cards = renderMain(DataTable.of("Sales", grouped).stackBelow(CssLength.rem(36)));
+
+    assertThat(cards.elements("tbody td").eachText())
+        .containsExactly(
+            "2026, Q1: 12", "2026, Q2: 15", "Notes: Open", "2026, Q1, Q2: No sales", "Notes:");
+    assertThat(cards.elements("tfoot td").eachText())
+        .containsExactly("2026, Q1: 12", "2026, Q2: 15", "Notes:");
+  }
+
+  @Test
+  @DisplayName("a grid does not stack when a cell spans body rows or a body has its own headers")
+  void rejectsStackingSharedCells() {
+    var ownHeaders =
+        TableGrid.of(
+            head(row(columnHeader("Region"), columnHeader("Sales"))),
+            body(row(columnHeader("Area"), columnHeader("Total")), row(data("East"), data("12"))));
+    for (var grid : List.of(sales, ownHeaders, TableGrid.of(body(row(data("12")))))) {
+      assertThatIllegalArgumentException()
+          .isThrownBy(() -> DataTable.of("Sales", grid).stackBelow(CssLength.rem(36)));
+    }
   }
 }

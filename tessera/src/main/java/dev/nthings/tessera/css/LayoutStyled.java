@@ -37,6 +37,12 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.DISPLAY, "inline-block");
   }
 
+  /// `visibility`. [Visibility#HIDDEN] preserves layout and hides the element from keyboard focus
+  /// and assistive technology. Use [#hidden()] to remove the box from layout.
+  default SELF visibility(Visibility visibility) {
+    return put(this, CssProperty.VISIBILITY, visibility);
+  }
+
   /// Sets `display: none`, removing the element from layout and the accessibility tree.
   default SELF hidden() {
     return put(this, CssProperty.DISPLAY, "none");

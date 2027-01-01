@@ -145,7 +145,7 @@ div()
 | Grid tracks | `TrackList`: `of`, `equal`, `autoFit` (emits `minmax(min(100%, min), 1fr)` so narrow containers never overflow), `subgrid`. `GridTrack`: `fr`, `flexible` (`minmax(0, 1fr)`), `minmax`, `minContent`, `maxContent`, `repeat`. `CssLength` implements `GridTrack`, including `auto()` |
 | Dimensions and math | `CssLength`: `plus`, `minus`, `times`, `dividedBy`, `min`, `max`, `fluid`, `roundUp`, `dvw`, `dvh`, `anchor`. `CssLength` implements `GridTrack` directly, and `anchor(name, side)` reads an edge of a named `Anchor` |
 | Durations | `CssDuration.ms(double)` and `CssDuration.of(java.time.Duration)` |
-| Easings and motion | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)`; `Animatable` includes `GRID_TEMPLATE_ROWS` |
+| Easings and motion | `Easing.ease()`, `Easing.steps(10)`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)`; `Animatable` includes `GRID_TEMPLATE_ROWS` |
 | Colors | `CssColor`: `oklch`, `srgb(rgb[, alpha])`, `srgb(r, g, b[, alpha])`, `hex`, `parseHex`, `mix`, `mixTransparent`, `sameHue`, `lightDark`, `contrast`, `white`, `transparent`, `currentColor` |
 | Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)`, `Shadow.ring(...)`, `offsetX(...)`; `CssShadow.of(...)`, `none()`, `lightDark(...)`, and `DesignToken.Shadow`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
 | Transforms | `Transform`: `scale`, `scaleX`, `scaleY`, `scale(x, y)`, `rotate`, `rotateX`, `rotateY`, `skew`, `perspective`, `translateX`, `translateY`, `then`; `transformOrigin(TransformOrigin)` or `(CssLength, CssLength)` |
@@ -291,6 +291,9 @@ change the weight. The `font` shorthand clears earlier font declarations, includ
 Use `filterNone()` on a selected item to remove a filter such as `filter(CssFilter.grayscale(1))`.
 
 ## Compose backgrounds and masks
+
+Use `bg(color)` to set the fill under an image. It writes `background-color`, so it preserves the
+image and size in either call order. Use `background(Background.over(...))` to replace the stack.
 
 Give each image its own position, size, repeat mode and box. The first layer paints on top.
 For a gradient border that follows the corners, let the bottom layer show through a transparent
@@ -820,6 +823,10 @@ var pulse =
 div().animation(Animation.of(pulse, CssDuration.ms(800), Easing.ease()));
 div().animation(Animation.enterViewport(Keyframes.FADE_UP));
 ```
+
+Use `visibility(Visibility.HIDDEN)` to hide a control while preserving its space. A hidden control leaves keyboard navigation and the accessibility tree. Use `hidden()` when the box should leave the layout too.
+
+For discrete frames such as clock digits, `Easing.steps(1)` holds each keyframe until the next offset. `Easing.steps(n)` divides each interval into `n` equal steps. Use a positive count.
 
 Use `then` for consecutive steps and a single `animation` call for parallel tracks.
 

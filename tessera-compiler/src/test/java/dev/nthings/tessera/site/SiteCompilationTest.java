@@ -397,7 +397,8 @@ class SiteCompilationTest {
             .css();
 
     assertThat(css)
-        .contains(":scope{scroll-padding-block-start:5rem}", "::selection{background:#c6e96b}");
+        .contains(
+            ":scope{scroll-padding-block-start:5rem}", "::selection{background-color:#c6e96b}");
     assertThat(
             Compiler.forPage()
                 .withDocumentStyles(document -> document.select("body", s -> s.m(CssLength.zero())))

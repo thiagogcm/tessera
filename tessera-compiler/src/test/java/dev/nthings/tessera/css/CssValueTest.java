@@ -148,11 +148,11 @@ class CssValueTest {
         argumentSet(
             "image over a color",
             (StyleBlock) s -> s.bg(CssColor.srgb(0xffffff)).styles(grid),
-            "background:#ffffff;background-image:" + layers + ";background-size:1rem 2rem"),
+            "background-image:" + layers + ";background-size:1rem 2rem;background-color:#ffffff"),
         argumentSet(
-            "a later background clears its image",
+            "a later color preserves the sized image",
             (StyleBlock) s -> s.styles(grid).bg(CssColor.srgb(0xffffff)),
-            "background:#ffffff"),
+            "background-image:" + layers + ";background-size:1rem 2rem;background-color:#ffffff"),
         argumentSet(
             "SVG paint",
             (StyleBlock)

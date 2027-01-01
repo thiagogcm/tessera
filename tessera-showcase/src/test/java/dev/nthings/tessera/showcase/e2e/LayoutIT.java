@@ -7,8 +7,10 @@ import static org.assertj.core.api.Assertions.within;
 import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Mouse;
+import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
+import com.microsoft.playwright.options.Media;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -85,6 +87,47 @@ class LayoutIT {
     assertThat(session.width(Session.PHONE_WIDTH).fitsViewport())
         .as("a word wider than the page breaks")
         .isTrue();
+  }
+
+  @BrowserTest
+  @DisplayName("an outline longer than the window scrolls by itself and leaves room for the text")
+  void longOutlineStaysInWindow(Session session) {
+    var page = session.open("/fixtures/handbook/");
+    page.evaluate("scrollTo(0, 2000)");
+    var outline = Session.box(page.locator("aside"));
+    assertThat(outline.y).isPositive();
+    assertThat(outline.y + outline.height).isLessThan(Session.HEIGHT);
+    session.link("Rule 60").click();
+    assertThat(session.role(AriaRole.HEADING, "Rule 60")).isInViewport();
+
+    session.width(Session.PHONE_WIDTH).open("/fixtures/handbook/");
+    assertThat(session.role(AriaRole.HEADING, "A long handbook")).isInViewport();
+
+    page.emulateMedia(new Page.EmulateMediaOptions().setMedia(Media.PRINT));
+    var last = Session.box(session.link("Rule 60"));
+    assertThat(last.y + last.height)
+        .as("paper lists every section before the text")
+        .isLessThan(Session.box(session.role(AriaRole.HEADING, "A long handbook")).y);
+  }
+
+  @BrowserTest(Engine.CHROMIUM)
+  @DisplayName("the outline follows the reader, and holds still while the pointer browses it")
+  void outlineFollowsReader(Session session) {
+    var page = session.open("/fixtures/handbook/");
+    var inText = session.role(AriaRole.HEADING, "A long handbook");
+    inText.hover();
+    page.evaluate("document.getElementById('rule-40').scrollIntoView()");
+    assertThat(session.link("Rule 40")).isInViewport();
+    assertThat(session.link("Rule 1")).not().isInViewport();
+
+    page.locator("aside").hover();
+    page.mouse().wheel(0, -5000);
+    assertThat(session.link("Rule 1")).isInViewport();
+    page.evaluate("document.getElementById('rule-41').scrollIntoView()");
+    assertThat(session.link("Rule 1")).isInViewport();
+
+    page.mouse().move(200, 200);
+    assertThat(session.link("Rule 41")).isInViewport();
   }
 
   private static Locator.GetByRoleOptions level(int level) {

@@ -14,7 +14,7 @@ Where an enhancement is not yet available in an engine, output degrades to usabl
 | `appearance: base-select` | Native `<select>` presentation applies |
 | Scroll-state container queries | Rules inside unsupported queries are skipped; `StickyHeader` falls back to a scroll-driven animation over the first `24px` of scroll when motion is allowed |
 | Boxes that scroll on one axis only (`overflow: auto clip`) | The head of a `DataTable` with `stickyHead()` scrolls with its table |
-| `:target-current` | Table of contents remains navigable without active-section highlighting |
+| `:target-current` | Table of contents remains navigable, but does not highlight or follow the section in view |
 | Scroll-triggered animations (`animation-trigger`) | Reveal-once tiles render immediately without entry motion |
 
 At the Playwright browser builds pinned in [pom.xml](../pom.xml), Firefox lacks the features above. Scroll-driven animations, `field-sizing`, `sibling-index()`, anchor positioning, `@starting-style`, invoker commands, `linear()` easings (compiled springs), cross-document view transitions, scripts that block rendering, and `content-visibility: auto` work in both engines.

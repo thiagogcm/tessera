@@ -22,7 +22,7 @@ var page = Compiler.forPage().withTheme(theme).compile(document);
 
 Each token accepts only values from its own category: color, length, duration, easing, font family, number, shadow, or image. Because tokens are valid values of their own category, one token can alias another (such as `CONTROL_FG` referring to `ACCENT_TEXT`). Define application tokens with category records, such as `new DesignToken.Color("brand", CssColor.oklch(60, 0.2, 300))`, `new DesignToken.Shadow("card-shadow", CssShadow.lightDark(lightStack, darkRing))`, or `new DesignToken.Image("button-bg", CssImage.lightDark(lightGrad, darkGrad))`, then register them with `theme.with(token, value)`.
 
-Register `CssShadow.lightDark(...)` and `CssImage.lightDark(...)` pairs with `Theme.with`. A pair can occupy one layer of a `CssImage.of(...)` stack. Page, nested and mounted themes follow the reader’s explicit scheme choice, falling back to the system preference. A locked theme always uses its selected branch, even alongside another mounted theme. Outside a theme token, a pair emits its light value.
+Register `CssShadow.lightDark(...)` and `CssImage.lightDark(...)` pairs with `Theme.with`. A pair can occupy one layer of a `CssImage.of(...)` stack. Page, nested and mounted themes follow the reader’s explicit scheme choice, falling back to the system preference. A locked theme always uses its selected branch, even alongside another mounted theme. An image pair also works in any other style, such as `backgroundImage(CssImage.lightDark(day, night))`. A shadow pair needs a token, because CSS has no `light-dark()` for shadows: elsewhere it emits its light value.
 
 Token names accept `[A-Za-z0-9_-]` and cannot start with `-`. Invalid names throw immediately rather than being rewritten.
 
@@ -100,6 +100,8 @@ var site =
                     .select("::selection", s -> s.bg(Tokens.ACCENT_PRIMARY)));
 ```
 
+Select `::target-text` to restyle the phrase that a text fragment link leads to, such as a [search result](sites.md#add-navigation-and-search). By default it has a tint of the accent color.
+
 The rules sit in the `base` layer without a scope, so any component or element style wins over them. `root(...)` styles the `<html>` element. A later call replaces the rules of an earlier one.
 
 To keep multiple sets of rules, compose them before passing them to the compiler.
@@ -143,7 +145,7 @@ div()
 | Grid tracks | `TrackList`: `of`, `equal`, `autoFit` (emits `minmax(min(100%, min), 1fr)` so narrow containers never overflow), `subgrid`. `GridTrack`: `fr`, `flexible` (`minmax(0, 1fr)`), `minmax`, `minContent`, `maxContent`, `repeat`. `CssLength` implements `GridTrack`, including `auto()` |
 | Dimensions and math | `CssLength`: `plus`, `minus`, `times`, `dividedBy`, `min`, `max`, `fluid`, `roundUp`, `dvw`, `dvh`, `anchor`. `CssLength` implements `GridTrack` directly, and `anchor(name, side)` reads an edge of a named `Anchor` |
 | Durations | `CssDuration.ms(double)` and `CssDuration.of(java.time.Duration)` |
-| Easings and motion | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)`; `Animatable` includes `GRID_TEMPLATE_ROWS` |
+| Easings and motion | `Easing.ease()`, `Easing.steps(10)`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)`; `Animatable` includes `GRID_TEMPLATE_ROWS` |
 | Colors | `CssColor`: `oklch`, `srgb(rgb[, alpha])`, `srgb(r, g, b[, alpha])`, `hex`, `parseHex`, `mix`, `mixTransparent`, `sameHue`, `lightDark`, `contrast`, `white`, `transparent`, `currentColor` |
 | Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)`, `Shadow.ring(...)`, `offsetX(...)`; `CssShadow.of(...)`, `none()`, `lightDark(...)`, and `DesignToken.Shadow`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
 | Transforms | `Transform`: `scale`, `scaleX`, `scaleY`, `scale(x, y)`, `rotate`, `rotateX`, `rotateY`, `skew`, `perspective`, `translateX`, `translateY`, `then`; `transformOrigin(TransformOrigin)` or `(CssLength, CssLength)` |
@@ -289,6 +291,9 @@ change the weight. The `font` shorthand clears earlier font declarations, includ
 Use `filterNone()` on a selected item to remove a filter such as `filter(CssFilter.grayscale(1))`.
 
 ## Compose backgrounds and masks
+
+Use `bg(color)` to set the fill under an image. It writes `background-color`, so it preserves the
+image and size in either call order. Use `background(Background.over(...))` to replace the stack.
 
 Give each image its own position, size, repeat mode and box. The first layer paints on top.
 For a gradient border that follows the corners, let the bottom layer show through a transparent
@@ -612,7 +617,7 @@ Call `on(condition, styles)` to apply declarations while a `Condition` holds. Co
 | Container query | Size, stuck-edge, or snapped-axis conditions on a `Container` handle, in call order. |
 | `State` | An element state, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `POPOVER_OPEN`, `SELECTED`, `CURRENT`, `TARGET`, `PRESSED`, `EXPANDED`, `BUSY`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
 | `Group` state | An enclosing element marked with the `Group` in that state, in the same state order. |
-| `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
+| `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`, then `PRINT`. |
 
 Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. This includes both native disabled controls and elements with `aria-disabled="true"`. Guard the event handlers of ARIA controls. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. Repeating a query after a different one starts a new rule at that point. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
 
@@ -818,6 +823,10 @@ var pulse =
 div().animation(Animation.of(pulse, CssDuration.ms(800), Easing.ease()));
 div().animation(Animation.enterViewport(Keyframes.FADE_UP));
 ```
+
+Use `visibility(Visibility.HIDDEN)` to hide a control while preserving its space. A hidden control leaves keyboard navigation and the accessibility tree. Use `hidden()` when the box should leave the layout too.
+
+For discrete frames such as clock digits, `Easing.steps(1)` holds each keyframe until the next offset. `Easing.steps(n)` divides each interval into `n` equal steps. Use a positive count.
 
 Use `then` for consecutive steps and a single `animation` call for parallel tracks.
 

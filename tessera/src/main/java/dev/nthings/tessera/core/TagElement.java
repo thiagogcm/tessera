@@ -78,7 +78,7 @@ public final class TagElement
     copy.data.attributes.putAll(data.attributes);
     copy.data.idReferences.putAll(data.idReferences);
     copy.data.children.addAll(data.children);
-    copy.data.refs.addAll(data.refs);
+    data.refs().forEach(copy.data::bind);
     copy.data.groups.addAll(data.groups);
     var liveStyle = data.live;
     if (liveStyle != null) {
@@ -470,20 +470,15 @@ public final class TagElement
   /// generated as `<tag>-<n>`. Two named refs asking for different ids report
   /// `conflicting-element-id`. Binding the same ref twice on one element has no further effect.
   public TagElement id(ElementRef elementRef) {
-    // ElementRef keeps identity equality, so contains matches the same handle only.
-    if (!data.refs.contains(elementRef)) {
-      data.refs.add(elementRef);
-    }
+    data.bind(elementRef);
     return this;
   }
 
   /// Returns a ref to this element: the first one bound, or a new anonymous ref bound now. Pass it
-  /// to `command`, `labelFor`, `aria*` or `href` on other elements.
+  /// to `command`, `labelFor`, `aria*` or `href` on other elements. Pages that share this element
+  /// get the same ref, also while they compile at the same time.
   public ElementRef ref() {
-    if (data.refs.isEmpty()) {
-      data.refs.add(ElementRef.anonymous());
-    }
-    return data.refs.getFirst();
+    return data.ref();
   }
 
   /// Adds a tooltip that describes this element, shown while it is hovered or focused; Escape hides
@@ -505,8 +500,8 @@ public final class TagElement
                 PositionTry.flip(PositionTry.Flip.BLOCK), PositionTry.flip(PositionTry.Flip.INLINE))
             .m(CssLength.rem(0.25));
     tooltip.configure(base);
-    // The popover source must be an HTMLElement. A standalone SVG can still be a CSS anchor.
-    if (data.tag instanceof SvgTag && base.data.anchorTarget == null) {
+    // The popover source must be an HTMLElement. Other elements can still be CSS anchors.
+    if (data.tag.namespace() != TagName.Namespace.HTML && base.data.anchorTarget == null) {
       base.data.anchorTarget = anchor().ref();
     }
     base.ref();

@@ -6,7 +6,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.Media;
+import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Tables and code")
@@ -38,6 +41,121 @@ class DataIT {
     assertThat(Session.role(table, AriaRole.ROWHEADER, "gateway")).isVisible();
     assertThat(gateway.getByRole(AriaRole.CELL)).hasCount(4);
     assertThat(session.fitsViewport()).isTrue();
+  }
+
+  @BrowserTest
+  @DisplayName("on a phone, each row below grouped headers becomes a card, the total included")
+  void groupedTableStacksIntoCards(Session session) {
+    session.width(Session.PHONE_WIDTH).open("/fixtures/tables/");
+    var table = session.role(AriaRole.TABLE, "Sales by quarter");
+
+    assertThat(Session.role(table, AriaRole.COLUMNHEADER, "2026")).isHidden();
+    assertThat(table.locator("tfoot").innerText())
+        .containsSubsequence("Total", "2026, Q1:", "12", "2026, Q2:", "15");
+    var width = Session.box(table).width;
+    for (var cell : table.locator("tbody :is(th, td), tfoot :is(th, td)").all()) {
+      assertThat(Session.box(cell).width).as("one cell per line").isGreaterThan(width * 0.8);
+    }
+  }
+
+  @BrowserTest
+  @DisplayName("headers line up with the cells they label, in both writing directions")
+  void headersFollowCellAlignment(Session session) {
+    session.open("/data/");
+    var table = session.role(AriaRole.TABLE, "Quarterly infrastructure spend");
+    for (var direction : List.of("ltr", "rtl")) {
+      table.evaluate("(el, dir) => el.dir = dir", direction);
+      assertThat(table.locator("th").all())
+          .allSatisfy(th -> assertThat(th).hasCSS("text-align", "start"));
+      assertThat(Session.role(table, AriaRole.CELL, "$12,400")).hasCSS("text-align", "end");
+    }
+  }
+
+  @BrowserTest(Engine.CHROMIUM)
+  @DisplayName(
+      "the head of a long table stays below the page header, also after scrolling sideways")
+  void headFollowsPage(Session session) {
+    var page = session.open("/fixtures/tables/");
+    var region = session.role(AriaRole.REGION, "Sixty rows");
+    var head = region.locator("thead");
+    assertThat(Session.box(head).y).isGreaterThan(Session.HEIGHT / 2.0);
+
+    region
+        .getByText("30.1", new Locator.GetByTextOptions().setExact(true))
+        .scrollIntoViewIfNeeded();
+    region.evaluate("el => el.scrollLeft = 200");
+
+    assertThat(page.evaluate("scrollY")).as("page scrolled").isNotEqualTo(0);
+    assertThat(Session.box(head).y).isEqualTo(40);
+    assertThat(Session.box(region.locator("tbody th").nth(30)).x)
+        .isEqualTo(Session.box(region).x + 1);
+  }
+
+  @BrowserTest
+  @DisplayName(
+      "beside an outline, a wide table uses the free width and a card table the text width")
+  void wideTableUsesFreeWidth(Session session) {
+    session.open("/fixtures/tables/");
+    var text = Session.box(session.role(AriaRole.HEADING, "Wide and long tables"));
+    var wide = Session.box(session.role(AriaRole.REGION, "Twenty columns"));
+    var outline = Session.box(session.role(AriaRole.NAVIGATION, "On this page"));
+
+    assertThat(wide.x).isEqualTo(text.x);
+    assertThat(wide.width).isGreaterThan(text.width * 1.3);
+    assertThat(wide.x + wide.width).isLessThan(outline.x);
+    assertThat(Session.box(session.role(AriaRole.REGION, "Sales by quarter")).width)
+        .isLessThanOrEqualTo(text.width);
+
+    assertThat(session.width(800).fitsViewport()).isTrue();
+  }
+
+  @BrowserTest
+  @DisplayName("a shadow marks each edge of a table that hides columns, with reduced motion too")
+  void edgesShowHiddenColumns(Session session) {
+    session.width(Session.PHONE_WIDTH).reducedMotion().open("/fixtures/tables/");
+    var wide = session.role(AriaRole.REGION, "Twenty columns");
+    assertThat(edges(wide)).containsExactly(0.0, 1.0);
+    wide.evaluate("el => el.scrollLeft = el.scrollWidth / 2");
+    Session.waitUntil(wide, "el => getComputedStyle(el, '::before').opacity === '1'");
+    assertThat(edges(wide)).containsExactly(1.0, 1.0);
+    wide.evaluate("el => el.scrollLeft = el.scrollWidth");
+    Session.waitUntil(wide, "el => getComputedStyle(el, '::after').opacity === '0'");
+    assertThat(edges(wide)).containsExactly(1.0, 0.0);
+
+    session.width(Session.DESKTOP_WIDTH).open("/data/");
+    assertThat(edges(session.role(AriaRole.REGION, "Service health by region")))
+        .containsExactly(0.0, 0.0);
+  }
+
+  /// The opacity of the shadow at the start and end edge of `region`.
+  private static List<Double> edges(Locator region) {
+    return Stream.of("::before", "::after")
+        .map(box ->
+            Session.number(
+                region.evaluate("(el, box) => Number(getComputedStyle(el, box).opacity)", box)))
+        .toList();
+  }
+
+  @BrowserTest
+  @DisplayName("on paper, no table column and no end of a code line is cut off")
+  void printShowsEverything(Session session) {
+    // The width between 2cm margins on A4. Chromium shrinks wider content to two thirds at most.
+    var paper = 642;
+    var page = session.width(paper).open("/fixtures/tables/");
+    page.emulateMedia(new Page.EmulateMediaOptions().setMedia(Media.PRINT));
+
+    var region = session.role(AriaRole.REGION, "Twenty columns");
+    assertThat(region).hasCSS("overflow-x", "visible");
+    for (var cell : region.locator("th, td").all()) {
+      var box = Session.box(cell);
+      assertThat(box.x + box.width).isLessThanOrEqualTo(paper * 1.5);
+      assertThat(cell.evaluate("el => el.scrollWidth <= el.clientWidth")).isEqualTo(true);
+    }
+    var head = page.locator("thead").last();
+    var below = Session.box(page.locator("tbody").last());
+    assertThat(Session.box(head).y + Session.box(head).height).isEqualTo(below.y);
+    assertThat(page.locator("pre").evaluate("el => el.scrollWidth <= el.clientWidth"))
+        .isEqualTo(true);
   }
 
   @BrowserTest

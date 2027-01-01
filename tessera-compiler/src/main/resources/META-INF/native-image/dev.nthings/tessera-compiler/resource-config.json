@@ -4,6 +4,10 @@
       {
         "condition": { "typeReachable": "dev.nthings.tessera.document.PageScript" },
         "pattern": "^dev/nthings/tessera/.*\\.js$"
+      },
+      {
+        "condition": { "typeReachable": "dev.nthings.tessera.internal.document.CharacterReferences" },
+        "pattern": "^dev/nthings/tessera/internal/document/character-references\\.txt$"
       }
     ]
   }

@@ -13,7 +13,8 @@ Where an enhancement is not yet available in an engine, output degrades to usabl
 | Carousel scroll buttons and markers | Native horizontal scrolling remains usable |
 | `appearance: base-select` | Native `<select>` presentation applies |
 | Scroll-state container queries | Rules inside unsupported queries are skipped; `StickyHeader` falls back to a scroll-driven animation over the first `24px` of scroll when motion is allowed |
-| `:target-current` | Table of contents remains navigable without active-section highlighting |
+| Boxes that scroll on one axis only (`overflow: auto clip`) | The head of a `DataTable` with `stickyHead()` scrolls with its table |
+| `:target-current` | Table of contents remains navigable, but does not highlight or follow the section in view |
 | Scroll-triggered animations (`animation-trigger`) | Reveal-once tiles render immediately without entry motion |
 
 At the Playwright browser builds pinned in [pom.xml](../pom.xml), Firefox lacks the features above. Scroll-driven animations, `field-sizing`, `sibling-index()`, anchor positioning, `@starting-style`, invoker commands, `linear()` easings (compiled springs), cross-document view transitions, scripts that block rendering, and `content-visibility: auto` work in both engines.
@@ -34,8 +35,8 @@ Modules are deduplicated once per page and packaged according to the page's [out
 
 | Component | Bundled ES module | Responsibility |
 | --- | --- | --- |
-| `ContentTabs` | `tessera-tabs.js` (`<tessera-tabs>`) | Sync panel selection through `aria-controls`; manage Arrow Left, Arrow Right, Home, and End focus |
-| `SearchPalette` | `tessera-search.js` (customized `<dialog>`) | Filter rendered links or [search a site index](sites.md#add-navigation-and-search), move result focus, and handle shortcuts |
+| `ContentTabs` | `tessera-tabs.js` (`<tessera-tabs>`) | Sync panel selection through `aria-controls`; select the tab whose closed panel (`hidden="until-found"`) a search or a link reaches; manage Arrow Left, Arrow Right, Home, and End focus |
+| `SearchPalette` | `tessera-search.js` (customized `<dialog>`) | Filter rendered links or [search a site index](sites.md#add-navigation-and-search), mark matches with the CSS Custom Highlight API, move result focus, and handle shortcuts |
 | `ColorSchemeToggle`, `ColorSchemeSelect` | `tessera-color-scheme.js` (`<tessera-color-scheme>`) | Restore the choice saved in `localStorage` before the first paint; set the root's `data-color-scheme` to the next or selected choice (system, light, and dark by default); follow other tabs; change the scheme in a view transition when `animated()` |
 | `Dropdown` with command or custom items | `tessera-menu.js` (`<tessera-menu>`) | Return focus to the menu button after a dialog opened from the menu closes |
 | `CopyButton` (and `CodeControls.copyButton()`) | `tessera-copy.js` | Copy `data-tessera-copy` text via the clipboard API and announce results in the adjacent live region |

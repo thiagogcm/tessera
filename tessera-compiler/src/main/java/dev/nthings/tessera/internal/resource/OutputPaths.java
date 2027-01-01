@@ -6,9 +6,11 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.SequencedMap;
@@ -29,6 +31,11 @@ public final class OutputPaths {
 
   private final Map<String, Claim> claims = new LinkedHashMap<>();
   private final Set<String> directories = new HashSet<>();
+
+  /// The path of each written file by its lowercase form, which is all that a disk ignoring letter
+  /// case, the default on macOS and Windows, tells apart.
+  private final Map<String, String> written = new HashMap<>();
+
   private final SequencedMap<String, Asset> files = new LinkedHashMap<>();
   private final List<Diagnostic> diagnostics;
 
@@ -120,6 +127,16 @@ public final class OutputPaths {
         report(claim, claim.label() + " needs the directory " + parent + ", which is a file");
         return false;
       }
+    }
+    var lookalike = written.putIfAbsent(path.toLowerCase(Locale.ROOT), path);
+    if (lookalike != null) {
+      report(
+          claim,
+          claim.label()
+              + " differs from "
+              + lookalike
+              + " only in letter case, so one replaces the other on disks that ignore case");
+      return false;
     }
     parents.forEach(parent -> directories.add(parent.value()));
     return true;

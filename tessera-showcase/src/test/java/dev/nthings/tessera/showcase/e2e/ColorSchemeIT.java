@@ -9,11 +9,13 @@ import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ColorScheme;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.css.Background;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssImage;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssShadow;
 import dev.nthings.tessera.css.DesignToken;
+import dev.nthings.tessera.css.ImageLayer;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.page.PageDocument;
@@ -222,6 +224,33 @@ class ColorSchemeIT {
     page.evaluate("document.documentElement.dataset.colorScheme = 'dark'");
     assertThat(box).hasCSS("background-image", Pattern.compile("none, linear-gradient.*"));
     assertThat(box).hasCSS("color-scheme", "dark");
+  }
+
+  @BrowserTest
+  @DisplayName("an image pair in a plain style follows the scheme chosen for the page")
+  void imagePairsFollowThePageChoice(Session session) {
+    var day = CssImage.solid(CssColor.hex("#fff"));
+    var night = CssImage.solid(CssColor.hex("#000"));
+    var layer = ImageLayer.of(CssImage.lightDark(day, night)).cover();
+    var content =
+        Elements.main(
+            Elements.h1("Pairs"),
+            Elements.div().backgroundImage(CssImage.lightDark(CssImage.of(day, day), night)),
+            Elements.div().background(Background.over(CssColor.transparent(), layer)));
+    var output = Compiler.forPage().compile(PageDocument.of("Pairs", content));
+    var page = session.colorScheme(ColorScheme.DARK).page();
+    page.setContent(output.html());
+    var stack = page.locator("main > div").first();
+    var shorthand = page.locator("main > div").last();
+    var black = Pattern.compile("^linear-gradient\\(rgb\\(0, 0, 0\\).*\\)(, none)?$");
+    assertThat(stack).hasCSS("background-image", black);
+    assertThat(shorthand).hasCSS("background-image", black);
+
+    page.evaluate("document.documentElement.dataset.colorScheme = 'light'");
+    var white = Pattern.compile("^linear-gradient\\(rgb\\(255, 255, 255\\).*\\)$");
+    assertThat(stack).hasCSS("background-image", white);
+    assertThat(shorthand).hasCSS("background-image", white);
+    assertThat(shorthand).hasCSS("background-size", "cover");
   }
 
   @BrowserTest

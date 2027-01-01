@@ -318,7 +318,7 @@ class PublicationIT extends CommandLineSuite {
         var busy = object(run(4, "prepare", "--release", "--reuse"), "error");
         assertThat(text(busy, "code")).isEqualTo("project.busy");
         Files.writeString(headline, "Weekend");
-        assertThat(snapshot(id).site().pages().firstEntry().getValue()).contains("Morning");
+        assertThat(snapshot(id).site().pages().firstEntry().getValue().html()).contains("Morning");
       } finally {
         Files.delete(hold);
       }

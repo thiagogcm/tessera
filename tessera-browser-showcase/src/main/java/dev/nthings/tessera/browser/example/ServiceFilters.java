@@ -81,6 +81,9 @@ final class ServiceFilters {
 
   private static final class Interval {
     final RegularSeries<Report> source;
+    final RegularSeries<Report> history;
+    final CrossFilter<Checkout> filter;
+    private @Nullable ServiceChart chart;
     final RegularSeries<Report> reports;
     private final Map<Report, Breakdown> parts = new IdentityHashMap<>();
     private @Nullable List<Checkout> selected;
@@ -91,13 +94,19 @@ final class ServiceFilters {
     final Map<Band, Long> bands = new HashMap<>();
 
     Interval(
-        RegularSeries<Report> source, CrossFilter<Checkout> filter, @Nullable Interval previous) {
+        RegularSeries<Report> source,
+        RegularSeries<Report> history,
+        CrossFilter<Checkout> filter,
+        @Nullable Interval previous) {
       this.source = source;
+      this.history = history;
+      this.filter = filter;
       long size = 0;
       long matches = 0;
       for (var sample : source.series().samples()) {
         var report = sample.value();
-        var part = previous == null ? null : previous.parts.get(report);
+        var part =
+            previous == null || previous.filter != filter ? null : previous.parts.get(report);
         if (part == null) {
           part = Breakdown.of(report, filter);
         }
@@ -114,6 +123,23 @@ final class ServiceFilters {
           filter.isFiltered()
               ? source.map(report -> Objects.requireNonNull(parts.get(report)).selection())
               : source;
+    }
+
+    ServiceChart chart() {
+      if (chart == null) {
+        chart = new ServiceChart(reports, previous());
+      }
+      return chart;
+    }
+
+    Optional<SeriesReference<Report>> previous() {
+      var earlier = history.previous(source.window());
+      if (!filter.isFiltered()) {
+        return earlier;
+      }
+      return earlier.map(prior ->
+          new SeriesReference<>(
+              prior.source().map(report -> matching(report, filter)), prior.window()));
     }
 
     private static <K> void add(Map<K, Long> totals, Map<K, Long> counts) {
@@ -135,22 +161,20 @@ final class ServiceFilters {
     return filter.isFiltered() ? Report.summarize(filter.matches(report.checkouts())) : report;
   }
 
-  Optional<SeriesReference<Report>> previous() {
-    var earlier = view.overview().previous(view.viewport().window());
-    if (!filter.isFiltered()) {
-      return earlier;
-    }
-    return earlier.map(prior ->
-        new SeriesReference<>(
-            prior.source().map(report -> matching(report, filter)), prior.window()));
-  }
-
   private Interval interval() {
     var data = view.visible();
-    if (cached == null || cached.source != data) {
-      cached = new Interval(data, filter, cached);
+    var history = view.overview();
+    if (cached == null
+        || cached.source != data
+        || cached.history != history
+        || cached.filter != filter) {
+      cached = new Interval(data, history, filter, cached);
     }
     return cached;
+  }
+
+  ServiceChart chart() {
+    return interval().chart();
   }
 
   RegularSeries<Report> visible() {
@@ -165,7 +189,6 @@ final class ServiceFilters {
 
   private void change(CrossFilter<Checkout> next) {
     filter = next;
-    cached = null;
     view.pause();
     cursor.clear();
   }
@@ -194,7 +217,7 @@ final class ServiceFilters {
   }
 
   static TagElement summary(RegularSeries<Report> series) {
-    var range = new Interval(series, new CrossFilter<>(), null);
+    var range = new Interval(series, series, new CrossFilter<>(), null);
     var services = row().fontSize(px(14));
     for (String name : SERVICES) {
       services.child(span(name + " · " + range.services.getOrDefault(name, 0L)));

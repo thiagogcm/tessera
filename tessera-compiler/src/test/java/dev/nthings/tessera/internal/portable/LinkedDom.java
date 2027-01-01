@@ -1,8 +1,9 @@
-package dev.nthings.tessera.internal.live;
+package dev.nthings.tessera.internal.portable;
 
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.support.RenderedPage;
+import dev.nthings.tessera.support.Snapshots.Snapshot;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -12,12 +13,13 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.TextNode;
 
-/// Live snapshots and compiled pages as jsoup documents, so both backends share assertions.
-final class LiveDom {
-  private LiveDom() {}
+/// Linked trees and compiled pages as jsoup documents, so the document and portable tree share
+/// assertions.
+final class LinkedDom {
+  private LinkedDom() {}
 
   /// `snapshot`'s roots as the body of a document.
-  static Document dom(ViewSnapshot<?> snapshot) {
+  static Document dom(Snapshot snapshot) {
     var document = Document.createShell("");
     append(document.body(), snapshot.roots());
     return document;

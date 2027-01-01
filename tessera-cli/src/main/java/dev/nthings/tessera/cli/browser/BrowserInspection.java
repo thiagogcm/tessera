@@ -67,7 +67,7 @@ public final class BrowserInspection {
   private BrowserInspection(Measure request, CompiledSite site, StyleReport authored, Input input) {
     this.request = request;
     this.route = PageAddress.of(request.route()).documentUri();
-    this.stylesheets = site.stylesheets(request.route());
+    this.stylesheets = site.page(request.route()).stylesheets();
     this.authored = authored;
     this.input = input;
   }

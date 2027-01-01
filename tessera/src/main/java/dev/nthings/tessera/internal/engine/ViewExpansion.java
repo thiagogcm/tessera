@@ -5,6 +5,7 @@ import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.HtmlTag;
+import dev.nthings.tessera.core.MathTag;
 import dev.nthings.tessera.core.ScopeDefinition;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
@@ -59,6 +60,17 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   private final Set<ViewNode.Tag<M>> stretchedImages =
       Collections.newSetFromMap(new IdentityHashMap<>());
 
+  /// HTML parsers stop nesting at 512 open elements and flatten what is deeper. The limit also
+  /// stops content that includes itself before it fills the stack.
+  private static final int MAX_DEPTH = 512;
+
+  /// How many contents hold the one being expanded, across elements, components and fragments.
+  private int depth;
+
+  /// Whether content passed [#MAX_DEPTH]. The rest of the expansion is then left out, since content
+  /// that includes itself twice would otherwise reach the limit once per branch.
+  private boolean tooDeep;
+
   /// The failing themes already reported.
   private final Set<Theme> failingThemes = new HashSet<>();
 
@@ -86,9 +98,9 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   /// Lowers content of either backend. Content of the other one is reported and left out.
   protected abstract ViewNode<M> backend(BackendContent content, ExpansionContext context);
 
-  /// The payload of an element that carries `interaction` and, from its own placement, `payload`.
+  /// The payload of an element that carries behavior and, from its own placement, `payload`.
   protected abstract @Nullable M interact(
-      Interaction interaction, @Nullable M payload, Location location, ExpansionContext context);
+      TagData element, @Nullable M payload, Location location, ExpansionContext context);
 
   /// Whether interactive elements show their initial state without running.
   protected boolean still() {
@@ -122,6 +134,40 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   }
 
   protected final ViewNode<M> expand(Element node, ExpansionContext context) {
+    if (tooDeep) {
+      return new ViewNode.Empty<>();
+    }
+    if (depth == MAX_DEPTH) {
+      tooDeep = true;
+      reportDepth(context.location());
+      return new ViewNode.Empty<>();
+    }
+    depth++;
+    try {
+      return expandNested(node, context);
+    } finally {
+      depth--;
+    }
+  }
+
+  /// Reports content below `location`, naming only the ends of a component path that may hold
+  /// hundreds of entries.
+  private void reportDepth(Location location) {
+    var path = location.components();
+    if (path.size() > 6) {
+      path =
+          Stream.of(path.subList(0, 3), List.of("..."), path.subList(path.size() - 2, path.size()))
+              .flatMap(List::stream)
+              .toList();
+    }
+    state.report(
+        new Location(null, null, path, location.tag(), null, location.source()),
+        "nesting-depth",
+        "Content is nested more than " + MAX_DEPTH + " levels deep",
+        "Check for a component that places itself without an end, or flatten the content.");
+  }
+
+  private ViewNode<M> expandNested(Element node, ExpansionContext context) {
     return switch (node) {
       case FragmentElement fragment ->
           ViewNode.fragment(
@@ -350,7 +396,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
             : context.fallbackSource();
     var location = new Location(null, null, placedBy.components(), tagName.tagName(), null, source);
     String domId = null;
-    var refs = element.refs;
+    var refs = element.refs();
     if (!refs.isEmpty()) {
       location = state.bind(refs, context.idScope(), location);
       domId = Objects.requireNonNull(location.domId());
@@ -361,9 +407,9 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var payload = placed;
     var initial = element.initial;
     var interaction = element.interaction;
-    if (interaction != Interaction.NONE) {
-      payload = interact(interaction, placed, location, context);
-      if (still()) {
+    if (interaction != Interaction.NONE || element.behavior != null || element.tooltip != null) {
+      payload = interact(element, placed, location, context);
+      if (still() && interaction != Interaction.NONE) {
         initial = interaction.initial(initial);
         if (interaction.click() != null && tagName == HtmlTag.BUTTON) {
           attrs.put("disabled", "");
@@ -424,7 +470,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var owner = keyOwner(refs);
     var childContext =
         (owner == null ? context : context.withKeyOwner(owner))
-            .withNamespace(tagName.namespace())
+            .withNamespace(tagName.contentNamespace())
             .withFrame(
                 !context.scopedColumns() && CssAccess.get().isContentFrame(element.style)
                     ? location
@@ -464,7 +510,8 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   }
 
   private void validateNamespace(TagName tag, TagName.Namespace parent, Location location) {
-    if (tag.namespace() == parent || tag == SvgTag.SVG) {
+    if (tag.namespace() == parent
+        || (parent == TagName.Namespace.HTML && (tag == SvgTag.SVG || tag == MathTag.MATH))) {
       return;
     }
     if (parent == TagName.Namespace.SVG) {
@@ -472,7 +519,20 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
           location,
           "svg-namespace",
           "<" + tag.tagName() + "> is placed inside SVG content",
-          "Place HTML elements outside the svg element.");
+          "Place HTML and MathML elements outside the svg element.");
+    } else if (parent == TagName.Namespace.MATHML) {
+      state.report(
+          location,
+          "math-namespace",
+          "<" + tag.tagName() + "> is placed inside MathML content",
+          "Place it in an element that holds text, such as <mtext>, or outside the math element.");
+    } else if (tag instanceof MathTag) {
+      state.report(
+          location,
+          "math-namespace",
+          "MathML <" + tag.tagName() + "> is placed outside a math element",
+          "Place it inside el(MathTag.MATH), and not inside an element that holds text, such as"
+              + " <mi>.");
     } else {
       state.report(
           location,
@@ -527,8 +587,15 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     return null;
   }
 
+  /// A self-contained root has no document head or late contributions to collect before linking.
+  protected final List<LinkedNode<M>> expandRoot(Function<C, ? extends Content> content) {
+    var nodes = link(expandWith("Expand", content, root));
+    ViewValidation.check(nodes, state);
+    return nodes;
+  }
+
   /// Resolves references, late slots and tooltip companions of `node` into linked nodes.
-  public List<LinkedNode<M>> link(ViewNode<M> node) {
+  protected final List<LinkedNode<M>> link(ViewNode<M> node) {
     return new ReferenceLinker<M>(state).link(node);
   }
 

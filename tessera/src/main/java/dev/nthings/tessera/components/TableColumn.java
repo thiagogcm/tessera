@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -130,9 +131,11 @@ public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>>
 
   private record Ranked<R, V>(R row, @Nullable V value) {}
 
-  /// A copy of `rows` in the order of this column. It extracts each value once, whatever the number
-  /// of comparisons.
-  List<R> sorted(Iterable<? extends R> rows, boolean descending) {
+  /// Rank and display each row using the same reading. Render only after sorting.
+  List<TableGrid.Row> sorted(
+      Iterable<? extends R> rows,
+      boolean descending,
+      BiFunction<R, TableGrid.Cell, TableGrid.Row> renderRow) {
     var ranked = new ArrayList<Ranked<R, V>>();
     for (var row : rows) {
       ranked.add(new Ranked<>(row, extract.apply(row)));
@@ -140,7 +143,7 @@ public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>>
     var compare = requiredSort().compare();
     var order = Comparator.<@Nullable V>nullsLast(descending ? compare.reversed() : compare);
     ranked.sort((left, right) -> order.compare(left.value(), right.value()));
-    return ranked.stream().map(Ranked::row).toList();
+    return ranked.stream().map(r -> renderRow.apply(r.row(), cellFor(r.value()))).toList();
   }
 
   TableGrid.Cell heading() {
@@ -148,7 +151,10 @@ public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>>
   }
 
   TableGrid.Cell cell(R row) {
-    var value = extract.apply(row);
+    return cellFor(extract.apply(row));
+  }
+
+  private TableGrid.Cell cellFor(@Nullable V value) {
     var content = value == null ? Elements.empty() : render.apply(value);
     var cell =
         (rowHeader ? TableGrid.rowHeader(content) : TableGrid.data(content)).withAlign(align);

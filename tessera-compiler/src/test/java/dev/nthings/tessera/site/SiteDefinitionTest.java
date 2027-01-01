@@ -79,7 +79,9 @@ class SiteDefinitionTest {
             .withLayout(SiteDefinitionTest::framed)
             .withTitleSuffix(" | Tessera");
 
-    var pages = Compiler.forSite().compile(site).pages().values().stream().map(Jsoup::parse);
+    var pages =
+        Compiler.forSite().compile(site).pages().values().stream()
+            .map(page -> Jsoup.parse(page.html()));
 
     assertThat(pages)
         .extracting(

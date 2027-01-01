@@ -113,7 +113,8 @@ var site =
 
 The compiler publishes the link as `/project/guide/`. It adds the path to URLs in attributes, typed CSS images, fonts, script modules, workers, browser bundles, search results, speculation rules and redirect targets. To move the site to its own domain, change the base URL. Path segments use letters, digits and `_~.-`. A link that already includes the path reports `missing-route-or-asset`.
 
-- Raw HTML, CSS text passed to `stylesheet(...)`, script sources and the contents of assets are published as written. Use relative URLs there. A script can also read `document.documentElement.dataset.basePath`, which is absent without a path.
+- URLs in the attributes of [raw HTML](documents.md#placement-order-and-trust-boundaries) follow the same rule.
+- CSS text passed to `stylesheet(...)`, script sources and the contents of assets are published as written. Use relative URLs there. A script can also read `document.documentElement.dataset.basePath`, which is absent without a path.
 - [Live views](browser-rendering.md) write links and call `fetchText("/greeting.txt", ...)` from the site root too.
 - Files are written without the path. Upload the contents of `target/site` as the project's site. GitHub Pages reads neither `_headers` nor `_redirects`.
 - The preview answers under the same path, such as `http://localhost:8080/project/`, so a URL that misses it fails there as it does on the host.
@@ -127,7 +128,7 @@ Configure themes and output modes on the immutable [`Compiler`](#choose-an-outpu
 | Mode | Stylesheet | Page scripts | Publication contract |
 | --- | --- | --- | --- |
 | `OutputMode.inline()` | Embedded `<style>` | Embedded `<script type="module">` | Standalone pages only; `assets()` is always empty |
-| `OutputMode.external("/assets")` | `/assets/styles-<hash>.css` | `/assets/scripts/<sanitized-id>-<hash>.js` | Publish every returned asset at its path |
+| `OutputMode.external("/assets")` | `/assets/styles/main-<hash>.css` | `/assets/scripts/<sanitized-id>-<hash>.js` | Publish every returned asset at its path |
 
 Compile a standalone page with external assets:
 
@@ -147,7 +148,7 @@ Share one sheet for sites whose visitors move between many similar pages. If vis
 var compiler = Compiler.forSite()
     .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE));
 var site = compiler.compile(definition);
-for (var url : site.stylesheets("/guide/")) {
+for (var url : site.page("/guide/").stylesheets()) {
   System.out.println(url + " " + site.assets().get(url).byteLength());
 }
 ```
@@ -190,13 +191,13 @@ var texture = new DesignToken.Image("texture", CssImage.none());
 var page =
     Compiler.forPage()
         .withTheme(Theme.defaults().with(texture, CssImage.url(paper.dataUrl())))
-        .withDocumentStyles(document -> document.stylesheet(
-            "@font-face { font-family: Inter; src: url(" + inter.dataUrl() + ") }"))
         .compile(PageDocument.of("Report", main(
             header(h1("Report")).backgroundImage(texture),
-            footer(p("End")).backgroundImage(texture))));
+            footer(p("End")).backgroundImage(texture))),
+            FontFace.of("Inter", inter).withWeight(100, 900));
 ```
 
+- The compiler embeds each standalone font source in inline output. External output publishes the files and honors font preloads. Use `SiteDefinition.withFonts` for a site.
 - A data URL takes about a third more bytes than its file, and each place that writes it holds a copy. Store an image that several styles use in a `DesignToken.Image`, as above. The page then holds it once, in a custom property.
 - `sizes().embedded()` counts these bytes in the `stylesheet` entry. Compare them with `asset.byteLength()`.
 - Under external output, register the file and use `asset.url()`, so that the browser can cache it.
@@ -215,15 +216,16 @@ erDiagram
     SITE_DEFINITION ||--|| COMPILED_SITE : "Compiler.forSite().compile()"
     COMPILED_SITE ||--|{ HTML_PAGE : "pages() in route order"
     COMPILED_SITE ||--|{ PUBLISHED_FILE : "assets(): files, CSS, JS, wasm, search-index.json, sitemap.xml"
-    COMPILED_SITE ||--o{ PAGE_HEADERS : "headers() by route"
+    HTML_PAGE ||--o{ PAGE_HEADERS : "headers()"
 ```
 
 | Result type | Accessors |
 | --- | --- |
 | `CompiledPage` | `html()`, `css()`, `assets()`, `headers()`, `bundles()`, `workers()`, `embedded()`, `warnings()`, `sizes()` |
-| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `redirects()`, `bundles()`, `workers()`, `embedded()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
+| `CompiledSite` | `pages()` in route order, `page(route)`, `css(route)`, `assets()`, `siteHeaders()`, `redirects()`, `siteWarnings()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
+| `CompiledSite.Route` | `html()`, `stylesheets()`, `headers()`, `bundles()`, `workers()`, `embedded()`, `warnings()` |
 
-`site.stylesheets("/guide/")` gives the generated stylesheet URLs in link order. The full map uses the same normalized keys as `site.pages()`. Read the files from `site.assets()` or use `site.page("/guide/").css()` for the combined text. Use `site.pages()` to read HTML without decoding CSS.
+`site.page("/guide/")` looks up the normalized route. Its `stylesheets()` lists the generated paths in link order. Read individual files from `site.assets()` or call `site.css("/guide/")` to decode and join them. Route lookup leaves the stylesheets encoded. `site.warnings()` combines route and site diagnostics in publication order.
 
 ## Measure published bytes
 
@@ -347,8 +349,9 @@ its width and a hash of the encoded bytes. Widths are positive, capped at
 the source width after EXIF orientation, deduplicated and sorted. Every
 result keeps the original aspect ratio to the nearest pixel. Generation
 applies orientation to the pixels, preserves PNG transparency and encodes
-JPEG at 90% quality. It drops source metadata and rejects animated PNG and
-multi-picture JPEG. The source is limited to 64 MiB and 40 million pixels.
+JPEG at 90% quality. At the source width, an upright image keeps its original
+encoding and color profile when that is smaller. Generation drops all other
+source metadata and rejects animated PNG and multi-picture JPEG. The source is limited to 64 MiB and 40 million pixels.
 The combined outputs are limited to 80 million pixels per operation.
 
 To reuse work across builds, substitute
@@ -479,7 +482,7 @@ See `tessera examples show site` for an application with an optional font direct
 
 ## Write links as browser URLs
 
-Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `imagesrcset` against the source route's public `documentUri()`.
+Site validation resolves local URLs in `href`, `src`, `poster`, `action`, `formaction`, `srcset` and `imagesrcset`, also in raw HTML, against the source route's public `documentUri()`.
 
 - Query strings remain in output but are ignored during target lookup.
 - Percent-encoded paths and fragments are decoded for comparison (`+` in a fragment stays `+`).
@@ -493,7 +496,7 @@ Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `im
 | `/` | `/guides/caf%C3%A9/#caf%C3%A9%2Bintro` | Route `/guides/café`, ID `café+intro` |
 | `/guide` | `../assets/manual%20v1.pdf?download=1` | Asset `/assets/manual v1.pdf` |
 
-Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Use `asset.url()` for the encoded link, including filenames with spaces or percent signs. Keep `asset.path().value()` for a lookup in `CompiledSite.assets()`. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
+Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Use `asset.url()` for the encoded link, including filenames with spaces or percent signs. Keep `asset.path().value()` for a lookup in `CompiledSite.assets()`. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Paths that differ only in letter case collide, because macOS and Windows disks usually ignore case. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
 
 ### Combine static pages with a backend
 
@@ -504,7 +507,7 @@ var site = SiteDefinition.of(routes)
     .withRedirect("/old-guide", "/guide/");
 ```
 
-`withDynamicRoutes` replaces the set of endpoints served by your application. Use exact root-relative paths, including any trailing slash. Query strings and fragments do not participate in endpoint matching. These declarations allow links without creating pages, search results, sitemap entries or preview handlers. Browsers do not prefetch or prerender these endpoints, so hovering over a link such as `/logout` sends no request.
+`withDynamicRoutes` replaces the set of endpoints served by your application. Use exact root-relative paths, including any trailing slash. Query strings and fragments do not participate in endpoint matching. These declarations allow links and form targets without creating pages, search results, sitemap entries or preview handlers. Browsers do not prefetch or prerender these endpoints, so hovering over a link such as `/logout` sends no request.
 
 Each `withRedirect` adds one permanent redirect. Endpoints and redirects use only letters, digits and `_~.-/`, since host rule files hold them verbatim. A path cannot be both an endpoint and a redirect, and a redirect cannot point at another redirect; both throw `IllegalArgumentException` when the site is defined. The destination must resolve directly to a page, asset or declared endpoint, or compilation reports `invalid-redirect` before any page renders. Links through redirects retain fragment validation for static pages. The preview server returns HTTP 301 and preserves the query. Deploy the generated `/_redirects` file on hosts that support it or apply `compiled.redirects()` in your backend.
 
@@ -573,9 +576,11 @@ var search = SiteNavigation.searchPalette(routes, "Pages")
     .ranking(new SearchPalette.Ranking(8, 4, 2, 1));
 ```
 
-The first nonempty query loads the index. The original links remain available during loading, if fetching fails, and when the query is cleared. Each term must match. The default weights above apply to title, keywords, description and body respectively. Set a weight to zero to exclude a field. Results with equal scores keep document order. A section can match its parent page's metadata and must also match a term in its own title or prose. Selecting it opens the heading anchor. Body matches show an excerpt around the match.
+The first nonempty query loads the index, and the page stays responsive while a large one is prepared. The original links remain available during loading, if fetching fails, and when the query is cleared. Each term must match. The default weights above apply to title, keywords, description and body respectively. Set a weight to zero to exclude a field. Results with equal scores keep document order. A section can match its parent page's metadata and must also match a term in its own title or prose. Body matches show an excerpt with the match marked.
 
-Each JSON entry has a logical `path`, published `url`, `title`, optional `description` and `category`, `keywords`, introductory `text` and `headings`. Each heading has an `id`, `title`, `level` and the `text` up to the next outlined anchor. The compiler skips navigation, dialogs, hidden content, preformatted blocks, raw HTML and footers when collecting prose. Add `.attr("data-search-ignore", "")` to exclude a subtree's prose, for example a diagram source.
+Selecting a result opens its heading anchor. For a body match, the link also carries a [text fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment/Text_fragments), so the browser scrolls to the matched phrase, marks it, and opens the closed tab or `<details>` that holds it. Where the phrase cannot be told apart from an earlier one, the heading anchor applies.
+
+Each JSON entry has a logical `path`, published `url`, `title`, optional `description` and `category`, `keywords`, introductory `text` and `headings`. Each heading has an `id`, `title`, `level` and the `text` up to the next outlined anchor. The compiler skips navigation, dialogs, hidden content other than `hidden="until-found"`, preformatted blocks, raw HTML and footers when collecting prose. Add `.attr("data-search-ignore", "")` to exclude a subtree's prose, for example a diagram source.
 
 The trigger lists the palette's shortcuts in `aria-keyshortcuts` and shows a hint for the first one. `shortcuts(Shortcut.MOD_K, Shortcut.SLASH)` is the default; `Shortcut.ALT_K` also sets `accesskey="k"`, and `shortcuts()` with no arguments leaves only the button.
 
@@ -599,15 +604,15 @@ Every compiled site publishes `/_headers`, the header rules file Cloudflare Page
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
 /editor/
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; ...
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 ```
 
 - `/*` carries the site headers. Replace the defaults with `withHeaders`, for example to add a `Content-Security-Policy` or `Permissions-Policy`, or pass an empty map to send none.
-- Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching.
-- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, and the preview server does the same.
+- Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching. Own assets in `/assets` leave the generated `/assets/styles/*` and `/assets/scripts/*` as they are.
+- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, and the preview server does the same. Cloudflare Pages ignores the rules after the first 100, so those of pages come before the cache rules.
 
 ### Replace the policy of browser-bundle pages
 

@@ -16,6 +16,8 @@ import static dev.nthings.tessera.components.TableGrid.rowHeader;
 import static dev.nthings.tessera.components.TableGrid.sectionHeader;
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.code;
+import static dev.nthings.tessera.core.Elements.em;
+import static dev.nthings.tessera.core.Elements.text;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
@@ -87,6 +89,40 @@ class DataTableTest {
   }
 
   @Test
+  @DisplayName("rich captions can read the same while plain captions keep the regions apart")
+  void richCaptions() {
+    var grid =
+        TableGrid.of(
+            body(
+                row(sectionHeader(a("https://example.com").text("Trial")), LEFT),
+                row(cornerHeader(code().text("n")), data("12"))));
+    var page =
+        renderMain(
+            DataTable.of("Results, 2025", grid).caption(text("Results ("), em("TWh"), text(")")),
+            DataTable.of("Results, 2026", grid).caption(text("Results ("), em("TWh"), text(")")));
+
+    assertThat(page.elements("[role=region]").eachAttr("aria-label"))
+        .containsExactly("Results, 2025", "Results, 2026");
+    assertThat(page.elements("caption").eachText()).containsOnly("Results (TWh)");
+    assertThat(page.element("caption em")).hasText("TWh");
+    assertThat(page.element("th[scope=rowgroup] > a")).hasText("Trial");
+    assertThat(page.element("th > code")).hasText("n");
+  }
+
+  @Test
+  @DisplayName("a table without a caption is rejected, and a hidden caption still names it")
+  void captionIsRequired() {
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> DataTable.of(" ", sales))
+        .withMessageContaining("hideCaption()");
+
+    var page = renderMain(DataTable.of("Sales", sales).hideCaption());
+    assertThat(page.target(page.element("[role=region]"), "aria-labelledby"))
+        .hasTagName("caption")
+        .hasText("Sales");
+  }
+
+  @Test
   @DisplayName("each cell names its column, section and row headers without leaking across bodies")
   void associatesHeaders() {
     assertThat(headerTexts(cell("US"))).containsExactly("Americas");
@@ -96,6 +132,25 @@ class DataTableTest {
         .containsExactly("2026", "Q1", "Americas", "US", "West");
     assertThat(headerTexts(cell("8"))).containsExactly("2026", "Q1", "Europe", "DE", "Central");
     assertThat(headerTexts(cell("20"))).containsExactly("2026", "Q1", "Total");
+  }
+
+  @Test
+  @DisplayName("a flat table names its cells by header scope alone, unless it stacks into cards")
+  void flatTablesUseScopes() {
+    var grid =
+        TableGrid.of(
+            head(row(columnHeader("Region"), columnHeader("Sales"))),
+            body(row(rowHeader("East"), data("12"))));
+
+    var flat = renderMain(DataTable.of("Sales", grid));
+    assertThat(flat.elements("thead th[scope=col]")).hasSize(2);
+    assertThat(flat.elements("tbody th[scope=row]")).hasSize(1);
+    assertThat(flat.elements("table [headers], th[id]")).isEmpty();
+
+    var cards = renderMain(DataTable.of("Sales", grid).stackBelow(CssLength.rem(30)));
+    assertThat(cards.referenced(cards.element("tbody td"), "headers"))
+        .extracting(Element::text)
+        .containsExactly("Sales", "East");
   }
 
   @Test
@@ -170,9 +225,37 @@ class DataTableTest {
   }
 
   @Test
-  @DisplayName("stacked cards need a flat grid")
-  void rejectsStackingMergedGrid() {
-    assertThatIllegalArgumentException()
-        .isThrownBy(() -> DataTable.of("Sales", sales).stackBelow(CssLength.rem(36)));
+  @DisplayName("cards join the labels of stacked heads and of columns that a cell spans")
+  void labelsCardsOfGroupedHeads() {
+    var grouped =
+        TableGrid.of(
+            head(
+                row(cornerHeader("Region"), columnHeader("2026"), LEFT, columnHeader("Notes")),
+                row(UP, columnHeader("Q1"), columnHeader("Q2"), UP)),
+            body(
+                row(sectionHeader("Americas"), LEFT, LEFT, LEFT),
+                row(rowHeader("East"), data("12"), data("15"), data("Open")),
+                row(rowHeader("West"), data("No sales"), LEFT, empty())),
+            foot(row(rowHeader("Total"), data("12"), data("15"), empty())));
+    var cards = renderMain(DataTable.of("Sales", grouped).stackBelow(CssLength.rem(36)));
+
+    assertThat(cards.elements("tbody td").eachText())
+        .containsExactly(
+            "2026, Q1: 12", "2026, Q2: 15", "Notes: Open", "2026, Q1, Q2: No sales", "Notes:");
+    assertThat(cards.elements("tfoot td").eachText())
+        .containsExactly("2026, Q1: 12", "2026, Q2: 15", "Notes:");
+  }
+
+  @Test
+  @DisplayName("a grid does not stack when a cell spans body rows or a body has its own headers")
+  void rejectsStackingSharedCells() {
+    var ownHeaders =
+        TableGrid.of(
+            head(row(columnHeader("Region"), columnHeader("Sales"))),
+            body(row(columnHeader("Area"), columnHeader("Total")), row(data("East"), data("12"))));
+    for (var grid : List.of(sales, ownHeaders, TableGrid.of(body(row(data("12")))))) {
+      assertThatIllegalArgumentException()
+          .isThrownBy(() -> DataTable.of("Sales", grid).stackBelow(CssLength.rem(36)));
+    }
   }
 }

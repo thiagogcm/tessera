@@ -6,6 +6,7 @@ import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.StyleReport;
@@ -457,7 +458,9 @@ public final class StyleSheet {
             + within(host, "*::after")
             + "{box-sizing:border-box;margin:0;padding:0}";
     var media = within(host, "img,svg,video") + "{max-inline-size:100%;block-size:auto}";
-    return root + boxes + media;
+    // The browser spaces matrix cells and fraction bars by padding.
+    var math = within(host, "mfrac,mtd") + "{padding:revert}";
+    return root + boxes + media + math;
   }
 
   /// The base rules beneath `host`, an embedded root's selector, or of the whole document when
@@ -474,7 +477,8 @@ public final class StyleSheet {
         + Tokens.TEXT_PRIMARY.toCss()
         + ";line-height:"
         + Tokens.LINE_HEIGHT_BODY.toCss()
-        + "}"
+        // A long word, such as a URL, breaks at the edge of its box instead of widening the page.
+        + ";overflow-wrap:break-word}"
         + within(host, "button,input,select,textarea")
         // Browsers reset the font of form controls. Size and weight stay with each component.
         + "{font-family:inherit;font-stretch:inherit;font-optical-sizing:inherit;"
@@ -484,7 +488,13 @@ public final class StyleSheet {
         + Tokens.FONT_MONO.toCss()
         + ";font-size:1em}"
         + within(host, "dialog")
-        + "{margin:auto;overscroll-behavior:contain}";
+        + "{margin:auto;overscroll-behavior:contain}"
+        // The phrase a text fragment link leads to, which forced colors mark on their own.
+        + (host == null
+            ? "@media (forced-colors:none){::target-text{background-color:"
+                + Tint.HIGHLIGHT.fill(Tone.ACCENT).toCss()
+                + ";color:currentColor}}"
+            : "");
   }
 
   /// `selectors` as they apply beneath `host`, or as given for a whole document.

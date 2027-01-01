@@ -9,10 +9,12 @@ import static dev.nthings.tessera.support.SiteFixtures.documentationRoutes;
 
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Card;
+import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.MathTag;
 import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.document.components.Footnotes;
 import dev.nthings.tessera.document.components.SocialMeta;
@@ -202,7 +204,17 @@ class SiteArtifactsTest {
                 p().attr("data-search-ignore", "").text("Ignored"),
                 Elements.pre().text("Example"),
                 Section.of("one", "One").child(p("First")),
-                Section.of("two", "Two").child(p("Second")));
+                Section.of("two", "Two")
+                    .child(
+                        p("Energy is ")
+                            .child(
+                                Elements.el(MathTag.MATH)
+                                    .child(
+                                        Elements.el(MathTag.SEMANTICS)
+                                            .children(
+                                                Elements.el(MathTag.MI).text("E"),
+                                                Elements.el(MathTag.ANNOTATION)
+                                                    .text("\\mathrm{E}"))))));
     var route =
         SiteRoute.of("/café", PageDocument.of("Test", body))
             .withSearch(SearchMetadata.of("Example").withKeywords(List.of("a\"b", "tag")));
@@ -215,7 +227,22 @@ class SiteArtifactsTest {
     assertThat(entry.get("text").string()).isEqualTo("Intro");
     assertThat(entry.get("headings").list())
         .extracting(item -> item.get("text").string())
-        .containsExactly("First", "Second");
+        .containsExactly("First", "Energy is E");
+  }
+
+  @Test
+  @DisplayName("the text of closed tabs is indexed, except in a tab the reader cannot open")
+  void indexesClosedTabs() {
+    var tabs =
+        ContentTabs.of("Build tool")
+            .tab("maven", "Maven", p("Run verify"))
+            .tab("gradle", "Gradle", p("Run check"))
+            .disabledTab("bazel", "Bazel", p("Not supported yet"));
+    var page = PageDocument.of("Build", main(tabs));
+    var site = Compiler.forSite().compile(SiteDefinition.of(SiteRoute.of("/", page)));
+    var entry = Json.parse(site.searchIndexJson()).list().getFirst();
+
+    assertThat(entry.get("text").string()).isEqualTo("Run verify Run check");
   }
 
   @Test

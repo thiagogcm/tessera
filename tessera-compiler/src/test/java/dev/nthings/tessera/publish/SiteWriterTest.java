@@ -47,7 +47,7 @@ class SiteWriterTest {
             "/notes.html", "notes.html");
     pageFiles.forEach((route, file) ->
         assertThat(root.resolve(file))
-            .hasBinaryContent(site.pages().get(route).getBytes(StandardCharsets.UTF_8)));
+            .hasBinaryContent(site.page(route).html().getBytes(StandardCharsets.UTF_8)));
     site.assets()
         .forEach((path, file) ->
             assertThat(root.resolve(path.substring(1))).hasBinaryContent(file.content()));
@@ -62,7 +62,7 @@ class SiteWriterTest {
 
     SiteWriter.writeToDirectory(site, relative);
 
-    assertThat(target.resolve("index.html")).hasContent(site.pages().get("/"));
+    assertThat(target.resolve("index.html")).hasContent(site.page("/").html());
   }
 
   @Test
@@ -83,7 +83,7 @@ class SiteWriterTest {
     assertThat(out.resolve("old")).doesNotExist();
     assertThat(out.resolve("removed.html")).doesNotExist();
     assertThat(out.resolve(".git/HEAD")).hasContent("ref");
-    assertThat(out.resolve("index.html")).hasContent(site.pages().get("/"));
+    assertThat(out.resolve("index.html")).hasContent(site.page("/").html());
   }
 
   @Test
@@ -234,7 +234,7 @@ class SiteWriterTest {
 
     assertThat(elsewhere.resolve("guide/index.html")).hasContent("mine");
     assertThat(out.resolve("album")).doesNotExist();
-    assertThat(out.resolve("guide/index.html")).hasContent(site.pages().get("/guide"));
+    assertThat(out.resolve("guide/index.html")).hasContent(site.page("/guide").html());
   }
 
   @Test

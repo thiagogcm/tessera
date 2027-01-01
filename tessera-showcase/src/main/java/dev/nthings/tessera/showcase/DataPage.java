@@ -34,6 +34,9 @@ final class DataPage {
   record ServiceMetric(
       String service, String region, double latency, String throughput, String availability) {}
 
+  /// Just under the lower edge of the site header, so no row shows between them.
+  private static final CssLength BELOW_HEADER = CssLength.rem(5.9);
+
   private DataPage() {}
 
   static Page page() {
@@ -111,7 +114,7 @@ final class DataPage {
                 .table("services", "Service health by region", rows, latency.ascending())
                 .tableLayout(TableLayout.FIXED)
                 .stackBelow(CssLength.rem(36))
-                .stickyHead()
+                .stickyHead(BELOW_HEADER)
                 .stickyFirstColumn())
         .code(
             "var latency = TableColumn.of(\"P99 latency\", ServiceMetric::latency)",
@@ -161,7 +164,7 @@ final class DataPage {
                                     data("$10,800").withAlign(NUMERIC),
                                 data("$11,600").withAlign(NUMERIC),
                                     data("$22,400").withAlign(NUMERIC)))))
-                .stickyHead()
+                .stickyHead(BELOW_HEADER)
                 .stickyFirstColumn()
                 .scopeId("quarterly-spend"))
         .code(

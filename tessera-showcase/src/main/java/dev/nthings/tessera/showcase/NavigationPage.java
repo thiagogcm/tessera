@@ -98,8 +98,9 @@ final class NavigationPage {
             "content-tabs",
             "Content tabs",
             "In-page tab panels follow the ARIA tabs pattern with roving tabindex and arrow-key "
-                + "navigation. HTML has no tab widget, so a page script switches the panels.")
-        .features("role=tablist", "roving tabindex", "Arrow keys")
+                + "navigation. HTML has no tab widget, so a page script switches the panels. Find in "
+                + "page and links open the closed panel that holds their target.")
+        .features("role=tablist", "roving tabindex", "Arrow keys", "hidden=until-found")
         .example(
             ContentTabs.of("Pipeline stages")
                 .scopeId("demo-tabs")

@@ -75,13 +75,13 @@ public final class Keyframes {
   /// Step bodies by offset, ascending.
   private final SortedMap<Double, String> steps;
 
-  private final String rule;
+  // Only the completed definition usually reaches a stylesheet. A race may format it twice.
+  private volatile @Nullable String rule;
 
   private Keyframes(String name, SortedMap<Double, String> steps) {
     CssIdent.requirePlain(name, ANIMATION_KEYWORDS);
     this.name = name;
     this.steps = steps;
-    this.rule = rule(name, steps);
   }
 
   /// Keyframes named `name`, with no steps yet. Throws IllegalArgumentException if `name` is not a
@@ -137,28 +137,30 @@ public final class Keyframes {
 
   /// The complete `@keyframes` rule.
   String rule() {
-    return rule;
-  }
-
-  private static String rule(String name, SortedMap<Double, String> steps) {
+    var existing = rule;
+    if (existing != null) {
+      return existing;
+    }
     var sb = new StringBuilder("@keyframes ").append(name).append('{');
     steps.forEach(
         (offset, body) -> sb.append(Decimals.format(offset)).append("%{").append(body).append('}'));
-    return sb.append('}').toString();
+    var text = sb.append('}').toString();
+    rule = text;
+    return text;
   }
 
   @Override
   public boolean equals(@Nullable Object other) {
-    return other instanceof Keyframes keyframes && keyframes.rule.equals(rule);
+    return other instanceof Keyframes keyframes && keyframes.rule().equals(rule());
   }
 
   @Override
   public int hashCode() {
-    return rule.hashCode();
+    return rule().hashCode();
   }
 
   @Override
   public String toString() {
-    return rule;
+    return rule();
   }
 }

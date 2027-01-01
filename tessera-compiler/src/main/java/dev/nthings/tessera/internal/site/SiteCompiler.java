@@ -17,6 +17,7 @@ import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.SiteHead;
 import dev.nthings.tessera.internal.page.WarningPolicy;
 import dev.nthings.tessera.internal.resource.BundlePublication;
+import dev.nthings.tessera.internal.resource.FontRules;
 import dev.nthings.tessera.internal.resource.OutputPaths;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.page.CompilationException;
@@ -170,39 +171,35 @@ public final class SiteCompiler {
                     page.prepared(),
                     resources.forPage(page),
                     new SiteHead(basePath, site.icon(), preloads, speculation.inline(page))));
-    var html = new LinkedHashMap<String, String>();
-    var stylesheets = new LinkedHashMap<String, List<String>>();
-    var headers = new LinkedHashMap<String, Map<String, String>>();
+    var routes = new LinkedHashMap<String, CompiledSite.Route>();
     for (var i = 0; i < pages.size(); i++) {
       var page = pages.get(i);
-      html.put(page.path(), written.get(i).html());
-      stylesheets.put(page.path(), resources.forPage(page).stylesheets());
-      var own = policy.replaceIn(speculation.headers(written.get(i).headers()));
-      if (!own.isEmpty()) {
-        headers.put(page.path(), own);
-      }
+      var prepared = page.prepared();
+      var outputPage = written.get(i);
+      routes.put(
+          page.path(),
+          new CompiledSite.Route(
+              outputPage.html(),
+              resources.forPage(page).stylesheets(),
+              policy.replaceIn(speculation.headers(outputPage.headers())),
+              prepared.bundles(),
+              resources.common().workers(prepared.file(), prepared.workers()),
+              outputPage.embedded(),
+              prepared.warnings()));
     }
-    addMetadata(pages, headers, hashedFiles);
+    addMetadata(pages, routes, hashedFiles);
     return new CompiledSite(
         basePath.value(),
-        html,
-        stylesheets,
+        routes,
         paths.files(),
-        headers,
         site.headers(),
         site.redirects(),
-        pages.stream().flatMap(page -> page.prepared().bundles().stream()).toList(),
-        pages.stream()
-            .map(SitePage::prepared)
-            .flatMap(page -> resources.common().workers(page.file(), page.workers()).stream())
-            .toList(),
-        written.stream().flatMap(page -> page.embedded().stream()).toList(),
-        diagnostics);
+        diagnostics.stream().filter(diagnostic -> diagnostic.location().route() == null).toList());
   }
 
   /// Fills the reserved sitemap, search index and header rules.
   private void addMetadata(
-      List<SitePage> pages, Map<String, Map<String, String>> headers, Set<String> hashedFiles) {
+      List<SitePage> pages, Map<String, CompiledSite.Route> routes, Set<String> hashedFiles) {
     if (site.baseUrl() != null) {
       paths.fill(Asset.text(CompiledSite.SITEMAP_PATH, SiteArtifacts.generateSitemapXml(pages)));
     }
@@ -218,7 +215,7 @@ public final class SiteCompiler {
         Asset.text(
             CompiledSite.HEADERS_PATH,
             SiteArtifacts.generateHeadersFile(
-                site.headers(), hashedFiles, paths.claimed(), headers)));
+                site.headers(), hashedFiles, paths.claimed(), routes)));
   }
 
   private record SiteResources(
@@ -243,7 +240,7 @@ public final class SiteCompiler {
         (location, rule, message, fix) ->
             diagnostics.add(Diagnostic.error(rule, message, fix, location, null));
     var theme = settings.theme();
-    var faces = FontRules.css(site.fonts(), basePath);
+    var faces = FontRules.css(site.fonts(), file -> basePath.url(file.url()));
     if (output.stylesheets() == OutputMode.Stylesheets.SHARED) {
       var css = faces + CssUrls.publish(styles.render(theme), basePath);
       var common = PageResources.external(css, output, basePath, scripts, workers, report);

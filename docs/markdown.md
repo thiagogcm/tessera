@@ -24,7 +24,7 @@ var route =
         .withDescription(page.frontMatter().value("description").orElseThrow());
 ```
 
-`parse` returns a `MarkdownPage` with the front matter and the body as `Content`. Place the body in `DocLayout`, in `Prose.of(page.body())`, or in any other parent on a static page. `DocLayout` spaces paragraphs, lists, quotes and rules as `Prose` does.
+`parse` returns a `MarkdownPage` with the front matter and the body as `Content`. Place the body in `DocLayout`, in `Prose.of(page.body())`, or in any other parent on a static page. `DocLayout` sizes headings and spaces paragraphs, lists, quotes and rules as `Prose` does.
 
 `parse(Path)` reads UTF-8 and uses the supplied path in diagnostics. For synchronized content, `parse("otlp4j/public-api.md", text)` gives an in-memory source a stable name. `parse(text)` uses `<markdown>`. Source names stay out of the generated HTML. See [Markdown diagnostics](diagnostics.md#trace-markdown-diagnostics).
 
@@ -42,7 +42,7 @@ var intro = section(
     md("Redux helps you write applications that **behave consistently** and are *easy to test*."));
 ```
 
-`md` returns the same blocks as a page body, so a sentence becomes a `<p>`. Place it in a parent such as `section`, `div` or `li`, not in `p`. A diagnostic names the text by its first words, as in `md("Redux helps you write applications that ...")`.
+`md` returns the same blocks as a page body, so a sentence becomes a `<p>`. Place it in a parent such as `section`, `div` or `li`. In a `p` it reports [`invalid-nesting`](rules.md#invalid-nesting). A diagnostic names the text by its first words, as in `md("Redux helps you write applications that ...")`.
 
 ## Read front matter
 
@@ -67,13 +67,13 @@ Pass the tags to site search with `route.withSearch(route.search().withKeywords(
 | Paragraphs, emphasis, strong, inline code, line breaks | Native elements |
 | `~~strikethrough~~` | `<del>` |
 | Links, autolinks (`https://`, `www.`, email) | `<a href>`, checked by site link validation |
-| Images, with an optional size in pixels, `{width=640 height=480}` | `Image` with dimensions, or `unknownDimensions()` unless both are given |
+| Images, with an optional size in pixels, `{width=640 height=480}` | `Image` with dimensions, or `unknownDimensions()` unless both are given. Without alternative text, as in `![](wave.png)`, the image is decorative and gets `role="presentation"` |
 | Bullet and ordered lists, task lists `- [x]` | Lists; tight items drop their `<p>`; a task starts with a disabled, labelled checkbox |
 | Tables with `:---:` alignment | Native `<table>` with aligned cells in a keyboard-focusable scrolling box. Named headings use `th scope="col"`. Empty header cells use `td` to preserve alignment |
 | Fenced and indented code | `CodeBlock` with the fence's language, syntax-colored when `CodeBlock` knows it |
 | `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` | `Callout`; text after the marker becomes the title; alerts may nest |
 | `[^label]` footnotes and inline `^[notes]` | `Footnote` references and the page's footnotes list; notes may hold blocks and refer to other notes |
-| Raw HTML blocks and inline tags | Emitted as written with `Documents.rawHtml` |
+| Raw HTML blocks and inline tags | `Documents.rawHtml`, without escaping |
 | Blockquotes, thematic breaks | `<blockquote>`, `<hr>` |
 
 ## Use raw HTML
@@ -89,9 +89,20 @@ Raw HTML passes through unchanged, which suits tables with merged cells or custo
 Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search.
 ```
 
-Raw HTML bypasses escaping and validation, so parse only Markdown you trust. It works in any block, including headings and footnotes. The title of an alert keeps only its text.
+Raw HTML bypasses escaping, so parse only Markdown you trust. It works in any block, including headings and footnotes. The title of an alert keeps only its text.
 
-The compiler does not read the ids in raw HTML, so a link such as `[Jump](#here)` to `<a id="here"></a>` reports `missing-fragment`. Link to a heading instead.
+The compiler checks the links in raw HTML and accepts its ids as targets, so `[Jump](#here)` can lead to `<a id="here"></a>`. It does not check the rest, such as alternative text or nesting. `withUrlResolver` does not rewrite the links in raw HTML.
+
+## Place several texts on a page
+
+Two texts with a `## Setup` heading would give one page two `setup` ids, which reports `duplicate-id`. Give each text a prefix:
+
+```java
+var java = Markdown.of().withHeadingIdPrefix("java-").parse(javaGuide).body();
+var kotlin = Markdown.of().withHeadingIdPrefix("kotlin-").parse(kotlinGuide).body();
+```
+
+The headings become `java-setup` and `kotlin-setup`, and a link to `#setup` inside each text leads to its own heading. Links from elsewhere use the full id.
 
 ## Render fences with components
 
@@ -131,9 +142,9 @@ static MarkdownPage parse(Path root, Path file) throws IOException {
 
 The resolver receives the URL as written, so this method resolves it against the file that holds it. In `docs/guide.md`, `setup.md#install` becomes `/docs/setup/#install`. Links to other sites stay as they are.
 
-## Typography
+## Typography and added texts
 
-Two options adjust how prose renders:
+These options adjust how prose renders:
 
 ```java
 var markdown = Markdown.of().withHeadingPermalinks().withSmartPunctuation();
@@ -141,3 +152,15 @@ var markdown = Markdown.of().withHeadingPermalinks().withSmartPunctuation();
 
 - `withHeadingPermalinks()` calls `Heading.permalink()` on every heading from level 2 down, so each one ends with a link to its own anchor.
 - `withSmartPunctuation()` turns straight quotes into curly ones, `--` into an en dash, `---` into an em dash, and `...` into an ellipsis. Code spans, code blocks, bare URLs, and raw code elements such as `<kbd>` keep the source text. Heading ids come from the source text, so `## Don't panic` keeps the id `dont-panic`.
+
+Three more options put the texts that the module adds in the language of the page:
+
+```java
+var markdown =
+    Markdown.of()
+        .withHeadingPermalinks(title -> "Link para " + title)
+        .withTaskLabels("Feito", "A fazer")
+        .withAlertTitles(kind -> titles.get(kind));
+```
+
+Alerts with a title of their own keep it. To name the footnote links, place a [`Footnotes` list](documents.md#place-footnotes) on the page.

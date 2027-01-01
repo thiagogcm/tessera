@@ -2,7 +2,6 @@ package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.internal.live.EffectPlacement;
 import dev.nthings.tessera.internal.mount.LiveBehavior;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -23,7 +22,7 @@ public final class Live {
   /// IllegalArgumentException if `key` is blank.
   public static Content effect(String key, Effect effect) {
     return new LiveTree(
-            new EffectPlacement<>(
+            new EffectPlacement(
                 new LiveBehavior.Reaction(lifetime -> effect.start(new BrowserServices(lifetime)))),
             Elements::empty)
         .key(key);

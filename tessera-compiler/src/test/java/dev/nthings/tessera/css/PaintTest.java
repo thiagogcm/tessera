@@ -15,6 +15,19 @@ class PaintTest {
   private static final ImageLayer BASE = ImageLayer.of(CssImage.solid(WHITE));
 
   @Test
+  void aFallbackColorPreservesTheImageInEitherOrder() {
+    var gradient = CssImage.solid(CLEAR);
+    for (var box :
+        List.of(
+            div().bg(WHITE).backgroundImage(gradient), div().backgroundImage(gradient).bg(WHITE))) {
+      assertThat(renderMain(box).css())
+          .contains(
+              "background-color:#ffffff",
+              "background-image:linear-gradient(transparent, transparent)");
+    }
+  }
+
+  @Test
   void independentLayersOverOneFill() {
     var stripe =
         CssImage.repeatingLinearGradient(
@@ -34,8 +47,9 @@ class PaintTest {
     var page = renderMain(div().background(paint).shadow(Shadow.ring(CssLength.px(2), WHITE)));
     assertThat(page.ruleOf(page.element("main > div")))
         .contains(
-            "background:linear-gradient(#ffffff, #ffffff) center / auto no-repeat padding-box, "
-                + "repeating-linear-gradient(90deg, #ffffff 0px, transparent 4px) 10% 0px / 2rem 1rem repeat-x transparent",
+            "background:linear-gradient(#ffffff, #ffffff) center / auto no-repeat padding-box,"
+                + " repeating-linear-gradient(90deg, #ffffff 0px, transparent 4px) 10% 0px / 2rem"
+                + " 1rem repeat-x transparent",
             "box-shadow:0px 0px 0px 2px #ffffff");
     assertThat(BASE.toCss()).doesNotContain("padding-box");
     assertThatIllegalArgumentException().isThrownBy(() -> Background.over(WHITE));
@@ -47,6 +61,29 @@ class PaintTest {
     assertThatIllegalArgumentException().isThrownBy(() -> ImageLayer.of(stack));
     assertThatIllegalArgumentException()
         .isThrownBy(() -> ImageLayer.of(CssImage.lightDark(stack, CssImage.none())));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> ImageLayer.of(CssImage.lightDark(CssImage.none(), stack)));
+  }
+
+  @Test
+  void imagePairsCoverBothSchemesLayerByLayer() {
+    var day = CssImage.solid(WHITE);
+    var night = CssImage.solid(CLEAR);
+    var pair = CssImage.lightDark(day, night);
+    assertThat(pair.toCss())
+        .isEqualTo(
+            "light-dark(linear-gradient(#ffffff, #ffffff),"
+                + " linear-gradient(transparent, transparent))");
+    // Layers that do not depend on the scheme stay plain, and the shorter side ends in `none`.
+    assertThat(CssImage.of(CssImage.none(), pair).toCss()).isEqualTo("none, " + pair.toCss());
+    assertThat(CssImage.lightDark(CssImage.of(day, CssImage.of(day, night)), night).toCss())
+        .isEqualTo(
+            pair.toCss()
+                + ", light-dark("
+                + day.toCss()
+                + ", none), light-dark("
+                + night.toCss()
+                + ", none)");
   }
 
   @Test
@@ -90,7 +127,8 @@ class PaintTest {
                 + "linear-gradient(#ffffff, #ffffff) center / contain no-repeat",
             "mask-composite:exclude")
         .doesNotContain("subtract", "mask-size", "background-position", "background-color");
-    assertThat(style.noMask().bg(WHITE).toCssBlockBody()).isEqualTo("background:#ffffff;mask:none");
+    assertThat(style.noMask().bg(WHITE).toCssBlockBody())
+        .contains("background:linear-gradient(", "background-color:#ffffff", "mask:none");
   }
 
   @Test

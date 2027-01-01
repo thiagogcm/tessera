@@ -46,11 +46,13 @@ public final class Publications {
 
     private static @Nullable String note(Build build) {
       if (!build.sources()) {
-        return "Release output omits authoring locations and style history. Run prepare for source evidence.";
+        return "Release output omits authoring locations and style history. Run prepare for source"
+            + " evidence.";
       }
       return build.sourceProfile()
           ? null
-          : "The release classpath omits live image origins. Run prepare without --reuse to rebuild for inspection.";
+          : "The release classpath omits live image origins. Run prepare without --reuse to rebuild"
+              + " for inspection.";
     }
 
     public String describe() {
@@ -87,7 +89,8 @@ public final class Publications {
     return project
         .root()
         .resolve("target/tessera-snapshots")
-        .resolve(Packaged.BUILD.version() + "-" + Packaged.BUILD.revision())
+        .resolve(
+            Packaged.BUILD.version() + "-" + Packaged.BUILD.revision() + "-v" + SiteArchive.VERSION)
         .resolve(target.isEmpty() ? "_default" : target);
   }
 

@@ -22,6 +22,7 @@ final class SearchText {
           "template",
           "pre",
           "svg",
+          "annotation",
           "button",
           "search",
           "select",
@@ -67,7 +68,7 @@ final class SearchText {
     var name = tag.tag().tagName();
     var attrs = tag.attributes();
     if (SKIP.contains(name)
-        || attrs.containsKey("hidden")
+        || attrs.containsKey("hidden") && !"until-found".equals(attrs.get("hidden"))
         || attrs.containsKey("data-search-ignore")
         || "true".equals(attrs.get("aria-hidden"))) {
       return;

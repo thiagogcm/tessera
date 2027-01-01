@@ -19,12 +19,14 @@ import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.authoring.Interaction;
+import dev.nthings.tessera.internal.authoring.SchemePicker;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
 import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.document.MountAttributes;
+import dev.nthings.tessera.internal.document.RawHtml;
 import dev.nthings.tessera.internal.engine.ExpansionContext;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.Placement;
@@ -185,11 +187,11 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
 
   @Override
   protected @Nullable DocumentPayload interact(
-      Interaction interaction,
+      TagData element,
       @Nullable DocumentPayload payload,
       Location location,
       ExpansionContext context) {
-    if (!still) {
+    if (!still && element.interaction != Interaction.NONE) {
       reportLive("An element with a Java handler", location);
     }
     return payload;
@@ -220,11 +222,22 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
     }
   }
 
+  /// The start tags of raw HTML, located where it was created or else placed.
+  private static List<LinkedNode.RawTag> rawTags(DocumentTree.Leaf leaf, ExpansionContext context) {
+    return leaf.payload() instanceof DocumentPayload.Html(var html)
+        ? RawHtml.tags(
+            html,
+            context.location().components(),
+            leaf.source() != null ? leaf.source() : context.fallbackSource())
+        : List.of();
+  }
+
   @Override
   protected ViewNode<DocumentPayload> extension(
       Placement.Extension<DocumentContext, DocumentPayload> content, ExpansionContext context) {
     return switch ((DocumentTree.Special) content) {
-      case DocumentTree.Leaf leaf -> new LinkedNode.Special<>(leaf.payload(), leaf.readable());
+      case DocumentTree.Leaf leaf ->
+          new LinkedNode.Special<>(leaf.payload(), leaf.readable(), rawTags(leaf, context));
       case DocumentTree.Deferred deferred ->
           // Expanded first, so deferred elements nested in it are queued before it.
           defer(expand(deferred.child(), context.atDocumentEnd()), deferred.priority());
@@ -300,7 +313,13 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
         behavior,
         bundled -> {
           var name = bundled.script();
-          var script = PageScript.fromResource(name, DocumentPass.class, name + ".js");
+          var script =
+              bundled == BundledBehavior.COLOR_SCHEME
+                  ? PageScript.of(
+                      name,
+                      SchemePicker.INSTALL
+                          + "(document.documentElement.dataset.schemeChoices.split(' '));")
+                  : PageScript.fromResource(name, DocumentPass.class, name + ".js");
           return bundled.blocksRendering() ? script.withBlockingRender() : script;
         });
   }

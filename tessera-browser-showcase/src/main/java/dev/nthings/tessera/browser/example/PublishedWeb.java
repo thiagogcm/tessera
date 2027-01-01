@@ -90,6 +90,12 @@ public final class PublishedWeb implements SiteProject {
   private static SiteDefinition definition(Path build) {
     var demo = image(build, "tessera-demo");
     var second = image(build, "tessera-second");
+    var rates = image(build, "rates").worker();
+    DocumentComponent savings =
+        context -> {
+          context.contributeWorker(rates);
+          return mount("savings", demo, p("Loading projections."));
+        };
     var about = p("The application runs locally.").popover(PopoverMode.AUTO);
     var counter = mount("counter", second, p().text("Counter is unavailable."));
     return SiteDefinition.of(
@@ -146,6 +152,7 @@ public final class PublishedWeb implements SiteProject {
             page("/controls/live", "Live controls", mount("controls", demo, p("Loading."))),
             page("/threads", "Threads", mount("threads", demo, p("Loading."))),
             SiteRoute.of("/workers", sampler(demo)),
+            page("/savings", "Savings projections", savings),
             page(
                 "/activation",
                 "Activation",

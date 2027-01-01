@@ -7,6 +7,7 @@ import dev.nthings.tessera.internal.document.Integrity;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -87,6 +88,30 @@ public final class WasmBundle {
   /// Additional files by their entry-local name.
   public Map<String, Asset> dependencies() {
     return dependencies;
+  }
+
+  /// Publish this self-contained entry as a dedicated module worker under [#entry()]. Its main
+  /// method installs the message handler before queued requests are delivered.
+  public ScriptModule worker() {
+    if (!dependencies.isEmpty()) {
+      throw new IllegalStateException("A worker needs a self-contained Web Image");
+    }
+    var main =
+        """
+        import "./launcher.js";
+        const config = new GraalVM.Config();
+        const response=await fetch(new URL("./worker.wasm",import.meta.url));
+        if(!response.ok) throw new Error("Worker image request failed with HTTP "+response.status);
+        config.tesseraWasmBytes=await response.arrayBuffer();
+        await GraalVM.run([],config);
+        """;
+    return ScriptModule.of(
+        entry,
+        "/worker.js",
+        List.of(
+            Asset.text("/worker.js", main),
+            Asset.of("/launcher.js", launcher),
+            Asset.of("/worker.wasm", image)));
   }
 
   /// Uncompressed file bytes for one activation, excluding the page's shared bootstrap.

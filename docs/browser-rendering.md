@@ -731,6 +731,54 @@ Start the worker in an effect for a job that belongs to the current view. Change
 
 Try `/workers/` in the showcase. Choose **Keep refining**, then edit the measurements while the count advances. The histogram follows the draft. The worker continues to use its copy of the previous input. Choose **Estimate** to replace that run with a single batch. **Cancel** removes the effect, and **Reset sampler** closes the root and mounts a fresh sampler.
 
+### Partition a calculation across Java workers
+
+Publish one self-contained worker entry with `context.contributeWorker(GraalWebImage.read(path).worker())`.
+Each copy starts its own Java heap. In the worker's main method, install a calculation with
+`NumericWorkers.serve`. Tessera runs it on a virtual thread in that worker. Keep any evolving
+model in the worker between requests.
+
+```java
+NumericWorkers.serve(job -> {
+  double rate = job.input().column("rates").get(job.index());
+  double total = job.input().value("principal");
+  var balances = job.output().doubles("balances").reserve(job.steps());
+  for (int year = 0; year < job.steps(); year++) {
+    total *= 1 + rate;
+    balances.add(total);
+  }
+});
+```
+
+In the owning effect, choose the partition count. A submission consumes its input. All
+partitions receive a copy of the same input and the same step count. Each has its own
+zero-based index. Use zero steps for initialization or a calculation without iteration.
+
+```java
+var group = owner.numericWorkers("rates", 2, failure -> status = failure.message());
+var terms = new NumericFrame().put("principal", 1000);
+terms.doubles("rates").add(.02).add(.05);
+group.submit(10, terms, results -> {
+  difference = results.get(1).column("balances").get(9)
+      - results.get(0).column("balances").get(9);
+  root.invalidate();
+});
+```
+
+- A group accepts one batch at a time, even during startup. Wait for `group.available()` before
+  submitting again. Completion runs once with results in partition order. Use `root.invalidate()`
+  for a component update or a preview frame to paint directly.
+- Use `floats(name)` for single precision and `doubles(name)` for double precision. A column can
+  contain interleaved values. `put(name, value)` writes one double. Each name occurs once.
+- Typed arrays move from the worker to the page. Read them inside the callback. Copy readings
+  you need later. The next request returns the buffers to the same worker for reuse. Appending
+  Java values writes to browser storage through Web Image interop.
+- Startup, execution and reply errors stop all partitions and request a render after the failure
+  handler. Removing the effect or cancelling the group terminates the workers without a callback.
+
+Try the [savings calculator](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/SavingsDemo.java)
+at `/savings/` and its [calculation](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/CompoundInterest.java).
+
 ## Animate values without new rules
 
 Ordinary CSS declarations generate one content-addressed rule per distinct value. For values that change frequently across renders, wrap them in `live(...)`:

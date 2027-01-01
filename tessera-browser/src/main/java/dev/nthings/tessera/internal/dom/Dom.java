@@ -946,7 +946,7 @@ public final class Dom {
 
   @JS.Coerce
   @JS(
-      args = {"name", "ready", "receive"},
+      args = {"name", "ready", "numeric", "receive"},
       value =
           CHARACTERS
               + """
@@ -959,7 +959,9 @@ public final class Dom {
                 const worker = job.worker;
                 worker.onmessage = ({data}) => {
                   if (!active) return;
-                  if (typeof data === 'string') receive('text', data);
+                  if (numeric && data && typeof data === 'object') numeric(data);
+                  else if (numeric) receive('DECODE', 'Expected a numerical result from worker '+name);
+                  else if (typeof data === 'string') receive('text', data);
                   else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data))
                     receive('bytes', characters(data));
                   else receive('DECODE', 'Expected text or binary data from worker ' + name);
@@ -991,7 +993,10 @@ public final class Dom {
               };
               """)
   public static native JSObject worker(
-      String name, Consumer<JSObject> ready, BiConsumer<Object, Object> receive);
+      String name,
+      Consumer<JSObject> ready,
+      @Nullable Consumer<JSObject> numeric,
+      BiConsumer<Object, Object> receive);
 
   @JS.Coerce
   @JS(

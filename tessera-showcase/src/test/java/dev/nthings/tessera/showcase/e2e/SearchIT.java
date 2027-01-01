@@ -222,6 +222,37 @@ class SearchIT {
   }
 
   @BrowserTest
+  @DisplayName("the page keeps painting while the index of a large site is prepared")
+  void largeIndexLeavesThePageResponsive(Session session) {
+    var page = session.open("/fixtures/indexed/");
+    page.evaluate(
+        """
+        () => {
+          const text = "Résumé of a long guide. ".repeat(400);
+          const pages = Array.from({length: 300}, (_, i) => ({
+            url: "/" + i, title: "Item " + i, text, keywords: [], headings: []
+          }));
+          const query = document.querySelector("dialog[data-search-index] input");
+          const count = () => {
+            if (query.ariaBusy !== "true") return;
+            window.paints++;
+            requestAnimationFrame(count);
+          };
+          window.fetch = async () => ({ok: true, json: async () => {
+            window.paints = 0;
+            requestAnimationFrame(count);
+            return pages;
+          }});
+        }
+        """);
+    var dialog = session.openSearch();
+    dialog.getByRole(AriaRole.SEARCHBOX).fill("item 299");
+
+    assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName(Pattern.compile("Item 299"));
+    assertThat((Integer) page.evaluate("window.paints")).isPositive();
+  }
+
+  @BrowserTest
   @DisplayName("the shortcut does nothing while a dialog covers the page")
   void shortcutWaitsForTheOpenDialog(Session session) {
     var page = session.open("/overlays/");

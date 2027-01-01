@@ -1,5 +1,7 @@
 const NAVIGATION_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
 
+const panelOf = (tab) => tab.ariaControlsElements[0];
+
 class TesseraTabs extends HTMLElement {
   constructor() {
     super();
@@ -9,14 +11,29 @@ class TesseraTabs extends HTMLElement {
       if (this.#tabs.includes(tab) && !tab.disabled) this.#select(tab);
     });
     this.addEventListener("keydown", (event) => this.#navigate(event));
-    this.addEventListener("focusout", (event) => {
-      const tabs = this.#tabs;
-      if (!tabs.includes(event.relatedTarget)) this.#tabStop(tabs.find((tab) => tab.ariaSelected === "true"));
+    // The browser is about to show a closed panel: find in page or a link reached its content.
+    this.addEventListener("beforematch", (event) => {
+      const tab = this.#tabs.find((tab) => panelOf(tab) === event.target);
+      if (tab) this.#select(tab);
     });
+    this.addEventListener("focusout", (event) => {
+      if (!this.#tabs.includes(event.relatedTarget)) this.#tabStop(this.#selected);
+    });
+  }
+
+  connectedCallback() {
+    // A link may have reached a closed panel, and the browser shown it, before this module ran.
+    const reached = this.#tabs.find((tab) => tab.ariaSelected !== "true" && !panelOf(tab).hidden);
+    const selected = reached ?? this.#selected;
+    if (selected) this.#select(selected);
   }
 
   get #tabs() {
     return Array.from(this.querySelector(':scope > [role="tablist"]').children);
+  }
+
+  get #selected() {
+    return this.#tabs.find((tab) => tab.ariaSelected === "true");
   }
 
   #navigate(event) {
@@ -53,8 +70,13 @@ class TesseraTabs extends HTMLElement {
   #select(selected) {
     this.#tabStop(selected);
     for (const tab of this.#tabs) {
-      tab.ariaSelected = String(tab === selected);
-      tab.ariaControlsElements[0].hidden = tab !== selected;
+      const active = tab === selected;
+      const panel = panelOf(tab);
+      tab.ariaSelected = String(active);
+      panel.hidden = active ? false : tab.disabled ? true : "until-found";
+      panel.tabIndex = active ? 0 : -1;
+      // A findable panel keeps its box, which assistive technology would announce as empty.
+      panel.ariaHidden = active ? null : "true";
     }
   }
 }

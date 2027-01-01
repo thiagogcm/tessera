@@ -7,18 +7,36 @@ function indexPage(page) {
   const keywords = normalize([...page.keywords, page.category ?? ""].join(" "));
   const description = normalize(page.description ?? "");
   const pageTitle = normalize(page.title);
-  function entry(title, text, id) {
+  const texts = [page.text, ...page.headings.map(({ text }) => text)];
+  function entry(title, text, id, position) {
     const href = id ? url.href + "#" + encodeURIComponent(id) : url.href;
     return {
       href, title, text, description: page.description, category: page.category,
-      parent: id ? page.title : "", pageTitle,
+      parent: id ? page.title : "", pageTitle, texts, position,
       fields: [normalize(title), keywords, description, normalize(text)],
     };
   }
   return [
-    entry(page.title, page.text),
-    ...page.headings.map(({ title, text, id }) => entry(title, text, id)),
+    entry(page.title, page.text, "", 0),
+    ...page.headings.map(({ title, text, id }, i) => entry(title, text, id, i + 1)),
   ];
+}
+
+// Half a frame at 60 Hz, which leaves the browser the other half to handle input and paint.
+const SLICE_MS = 8;
+
+// Normalizing the text of a large site takes longer than a frame, so pause between pages.
+async function indexPages(pages) {
+  const entries = [];
+  let end = performance.now() + SLICE_MS;
+  for (const page of pages) {
+    entries.push(...indexPage(page));
+    if (performance.now() >= end) {
+      await scheduler.yield();
+      end = performance.now() + SLICE_MS;
+    }
+  }
+  return entries;
 }
 
 function score(entry, terms, weights) {
@@ -42,30 +60,72 @@ function score(entry, terms, weights) {
 // Only the best matches are rendered, so a short query stays cheap on a large site.
 const MAX_RESULTS = 50;
 
-function snippet(entry, terms) {
+// Where the first term found in the prose starts and ends, and the excerpt around it.
+function locate(entry, terms) {
   const body = entry.fields[3];
-  const match = terms.find(term => body.includes(term));
-  if (!match) return entry.description || entry.text.slice(0, 140);
-  const offset = body.indexOf(match);
-  // Normalization can change string length. Locate the match in the original text.
-  let start = 0;
-  let end = 0;
+  const term = terms.find(term => body.includes(term));
+  if (!term) return null;
+  const offset = body.indexOf(term);
+  const marks = [
+    offset - 50, offset, offset + term.length, offset + Math.max(90, term.length),
+  ];
+  // Normalization can change string length. Locate the marks in the original text.
+  const found = [];
   let position = 0;
+  let index = 0;
   for (const char of entry.text) {
-    if (position < offset - 50) start += char.length;
-    if (position >= offset + Math.max(90, match.length)) break;
-    end += char.length;
+    while (position >= marks[found.length]) found.push(index);
+    if (found.length === marks.length) break;
     // ASCII always occupies one normalized code unit, even when case changes.
     position += char.charCodeAt(0) < 128 ? 1 : normalize(char).length;
+    index += char.length;
   }
-  return (start ? "…" : "") + entry.text.slice(start, end) + (end < entry.text.length ? "…" : "");
+  while (found.length < marks.length) found.push(index);
+  const [from, start, end, to] = found;
+  return { from, start, end, to };
 }
 
+function snippet(entry, match) {
+  if (!match) return entry.description || entry.text.slice(0, 140);
+  const { from, to } = match;
+  return (from ? "…" : "") + entry.text.slice(from, to) + (to < entry.text.length ? "…" : "");
+}
+
+const words = new Intl.Segmenter(document.documentElement.lang || undefined, { granularity: "word" });
+
+// The words of the match and one neighbor on each side, as a text fragment. Browsers match whole
+// words only, and each part must lie in one block, which a single word always does.
+function textFragment(entry, { start, end }) {
+  const from = Math.max(0, start - 100);
+  const near = Array.from(words.segment(entry.text.slice(from, end + 100)))
+    .filter(({ segment }) => segment.trim());
+  const first = near.findLastIndex(({ index }) => from + index <= start);
+  const last = near.findLastIndex(({ index }) => from + index < end);
+  if (first < 0) return "";
+  const cut = (i, j) => entry.text.slice(from + near[i].index, from + near[j].index + near[j].segment.length);
+  // Punctuation there often ends another block, where the browser may not look for it.
+  const before = near[first - 1]?.isWordLike ? near[first - 1] : undefined;
+  const after = near[last + 1];
+  // The browser opens the first occurrence on the page, which must not precede this section.
+  const quote = cut(before ? first - 1 : first, after ? last + 1 : last);
+  for (let i = 0; i < entry.position; i++) {
+    if (entry.texts[i].includes(quote)) return "";
+  }
+  const encode = (text) => encodeURIComponent(text).replaceAll("-", "%2D");
+  return ":~:text=" + (before ? encode(before.segment) + "-," : "") + encode(cut(first, last)) +
+    (after ? ",-" + encode(after.segment) : "");
+}
+
+const HIGHLIGHT = "tessera-search-match";
+
+// The link of a result and, when its summary quotes the prose, the range of the match there.
 function resultLink(entry, terms) {
   const link = document.createElement("a");
   link.className = "palette-item";
   link.dataset.searchSource = "indexed";
-  link.href = entry.href;
+  const match = locate(entry, terms);
+  const fragment = match && textFragment(entry, match);
+  link.href = entry.href + (fragment ? (entry.href.includes("#") ? "" : "#") + fragment : "");
   const main = document.createElement("div");
   main.className = "palette-item-main";
   const title = document.createElement("span");
@@ -73,10 +133,16 @@ function resultLink(entry, terms) {
   title.textContent = [entry.category, entry.parent, entry.title].filter(Boolean).join(" › ");
   const summary = document.createElement("span");
   summary.className = "palette-item-desc";
-  summary.textContent = snippet(entry, terms);
+  summary.textContent = snippet(entry, match);
   main.append(title, summary);
   link.append(main);
-  return link;
+  if (!match) return { link };
+  const shift = match.from ? 1 - match.from : 0;
+  const range = new StaticRange({
+    startContainer: summary.firstChild, startOffset: match.start + shift,
+    endContainer: summary.firstChild, endOffset: match.end + shift,
+  });
+  return { link, range };
 }
 
 class TesseraSearch extends HTMLDialogElement {
@@ -128,7 +194,7 @@ class TesseraSearch extends HTMLDialogElement {
     try {
       const response = await fetch(url);
       if (!response.ok) return;
-      this.#index = (await response.json()).flatMap(indexPage);
+      this.#index = await indexPages(await response.json());
       this.#empty.before(this.#results);
     } catch {
       // Offline and invalid indexes leave the authored links searchable.
@@ -157,7 +223,10 @@ class TesseraSearch extends HTMLDialogElement {
       if (hide && link === document.activeElement) this.#input.focus();
       if (link.hidden !== hide) link.hidden = hide;
     }
-    this.#results.replaceChildren(...(indexed ? this.#search(terms) : []));
+    const results = indexed ? this.#search(terms) : [];
+    this.#results.replaceChildren(...results.map(({ link }) => link));
+    const ranges = results.map(({ range }) => range).filter(Boolean);
+    CSS.highlights.set(HIGHLIGHT, new Highlight(...ranges));
     this.#empty.hidden = this.#visible.length > 0;
   }
 
@@ -172,14 +241,14 @@ class TesseraSearch extends HTMLDialogElement {
       const bucket = buckets.get(rank);
       if (bucket.length < MAX_RESULTS) bucket.push(entry);
     }
-    const links = [];
+    const results = [];
     for (const rank of [...buckets.keys()].sort((a, b) => b - a)) {
       for (const entry of buckets.get(rank)) {
-        links.push(resultLink(entry, terms));
-        if (links.length === MAX_RESULTS) return links;
+        results.push(resultLink(entry, terms));
+        if (results.length === MAX_RESULTS) return results;
       }
     }
-    return links;
+    return results;
   }
 
   #navigate(event) {

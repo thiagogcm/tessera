@@ -29,8 +29,8 @@ public sealed interface OutputMode permits OutputMode.Inline, OutputMode.Externa
     ROUTE
   }
 
-  /// External output: the page links `<assetBase>/styles-<hash>.css` from `<head>` and loads each
-  /// page script from `<assetBase>/scripts/<sanitized id>-<hash>.js`. Vendored modules publish
+  /// External output: the page links `<assetBase>/styles/main-<hash>.css` from `<head>` and loads
+  /// each page script from `<assetBase>/scripts/<sanitized id>-<hash>.js`. Vendored modules publish
   /// under `<assetBase>/modules/`, dedicated workers under `<assetBase>/workers/` and Wasm bundles
   /// under `<assetBase>/wasm/`. Hashes derive from the content, so a changed file is never served
   /// stale from a cache. Every file is returned as an [Asset], which the caller must publish at its

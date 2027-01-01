@@ -172,6 +172,38 @@ class SearchIT {
   }
 
   @BrowserTest
+  @DisplayName("a result opens the matched phrase, even inside a closed tab")
+  void resultOpensTheMatchedPhrase(Session session) {
+    var page = session.open("/fixtures/indexed/");
+    var dialog = session.openSearch();
+    var query = dialog.getByRole(AriaRole.SEARCHBOX);
+    var links = dialog.getByRole(AriaRole.LINK);
+    query.fill("cafe");
+    assertThat(links)
+        .hasAttribute("href", Pattern.compile("#setup:~:text=Enable-,caf%C3%A9,-mode$"));
+    var marked =
+        page.evaluate(
+            """
+            Array.from(CSS.highlights.get("tessera-search-match"), (range) =>
+              range.startContainer.data.slice(range.startOffset, range.endOffset))
+            """);
+    assertThat(marked).isEqualTo(List.of("café"));
+
+    // The second section repeats this phrase, and the browser would open the first.
+    query.fill("restart");
+    assertThat(links).hasCount(2);
+    assertThat(links.first()).hasAttribute("href", Pattern.compile("#setup:~:text="));
+    assertThat(links.last()).hasAttribute("href", Pattern.compile("#settings$"));
+
+    query.fill("re-si");
+    assertThat(links).hasCount(1);
+    query.press("Enter");
+    assertThat(dialog).isHidden();
+    assertThat(session.text("Then re-sign the app.")).isInViewport();
+    assertThat(session.role(AriaRole.TAB, "macOS")).hasAttribute("aria-selected", "true");
+  }
+
+  @BrowserTest
   @DisplayName("the best match comes first, and equal matches keep the order of the index")
   void ranksBeforeLimitingAndKeepsIndexOrderOnTies(Session session) {
     var page = session.open("/fixtures/indexed/");
@@ -219,6 +251,37 @@ class SearchIT {
     assertThat(dialog.getByRole(AriaRole.LINK)).hasCount(0);
     query.fill("");
     assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName("Fallback");
+  }
+
+  @BrowserTest
+  @DisplayName("the page keeps painting while the index of a large site is prepared")
+  void largeIndexLeavesThePageResponsive(Session session) {
+    var page = session.open("/fixtures/indexed/");
+    page.evaluate(
+        """
+        () => {
+          const text = "Résumé of a long guide. ".repeat(400);
+          const pages = Array.from({length: 1500}, (_, i) => ({
+            url: "/" + i, title: "Item " + i, text, keywords: [], headings: []
+          }));
+          const query = document.querySelector("dialog[data-search-index] input");
+          const count = () => {
+            if (query.ariaBusy !== "true") return;
+            window.paints++;
+            requestAnimationFrame(count);
+          };
+          window.fetch = async () => ({ok: true, json: async () => {
+            window.paints = 0;
+            requestAnimationFrame(count);
+            return pages;
+          }});
+        }
+        """);
+    var dialog = session.openSearch();
+    dialog.getByRole(AriaRole.SEARCHBOX).fill("item 1499");
+
+    assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName(Pattern.compile("Item 1499"));
+    assertThat((Integer) page.evaluate("window.paints")).isPositive();
   }
 
   @BrowserTest

@@ -76,6 +76,11 @@ final class RasterImage {
             scaler = new Scaler(reader.read(0), orientation);
           }
           encoded = encode(scaler.scale(width, height), format);
+          if (width == sourceWidth && orientation == 1) {
+            // Encoding pixels that did not change can only lose quality, and often adds bytes.
+            var original = ImageMetadata.strip(bytes, format);
+            encoded = original.length <= encoded.length ? original : encoded;
+          }
           if (cache != null) {
             cache.write(width, encoded);
           }

@@ -4,6 +4,8 @@ import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.blockquote;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.core.Elements.el;
+import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.li;
@@ -23,18 +25,24 @@ import dev.nthings.tessera.components.ColorSchemeSelect;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.components.DataTable;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.components.Prose;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.components.StepList;
+import dev.nthings.tessera.components.TableGrid;
+import dev.nthings.tessera.components.TableGrid.Merge;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.MathTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Animation;
@@ -59,9 +67,11 @@ import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SearchMetadata;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /// Small sites for situations the showcase pages do not cover: two search palettes on one page,
 /// right-to-left content, fragment ids with unusual characters, inherited font settings,
@@ -120,6 +130,9 @@ final class Fixtures {
     sites.put("controls", site("External controls", controlsPage()));
     sites.put("ids", site("Fragment links", idsPage()));
     sites.put("text", site("Long-form text", textPage()));
+    sites.put("article", site("Headings in long text", articlePage()));
+    sites.put("tables", site("Wide and long tables", tablesPage()));
+    sites.put("handbook", site("A long handbook", handbookPage()));
     sites.put("font-settings", site("Font settings", fontSettingsPage()));
     sites.put("motion", motion());
     sites.put("density-regular", site(Theme.defaults(), "Regular density", densityPage()));
@@ -202,6 +215,60 @@ final class Fixtures {
         .child(Documents.deferred(search, 10));
   }
 
+  /// Two tables wider than the page, one of them with sticky headers and more rows than fit the
+  /// window, a long code line, and a table with grouped headers that becomes cards.
+  private static TagElement tablesPage() {
+    return main()
+        .child(
+            DocLayout.of(
+                h1("Wide and long tables"),
+                DataTable.of("Twenty columns", grid(20, 3)),
+                CodeBlock.of("var line = \"" + "long ".repeat(60) + "end\";"),
+                DataTable.of("Sixty rows", grid(20, 60))
+                    .stickyHead(CssLength.px(40))
+                    .stickyFirstColumn(),
+                DataTable.of("Sales by quarter", groupedSales()).stackBelow(CssLength.rem(36))));
+  }
+
+  private static TableGrid groupedSales() {
+    return TableGrid.of(
+        TableGrid.head(
+            TableGrid.row(
+                TableGrid.cornerHeader("Region"), TableGrid.columnHeader("2026"), Merge.LEFT),
+            TableGrid.row(Merge.UP, TableGrid.columnHeader("Q1"), TableGrid.columnHeader("Q2"))),
+        TableGrid.body(
+            TableGrid.row(TableGrid.sectionHeader("Americas"), Merge.LEFT, Merge.LEFT),
+            TableGrid.row(TableGrid.rowHeader("East"), TableGrid.data("12"), TableGrid.data("15"))),
+        TableGrid.foot(
+            TableGrid.row(
+                TableGrid.rowHeader("Total"), TableGrid.data("12"), TableGrid.data("15"))));
+  }
+
+  /// A grid whose cells read `row.column`, with one row header per row.
+  private static TableGrid grid(int columns, int rows) {
+    return TableGrid.of(
+        TableGrid.head(
+            new TableGrid.Row(
+                IntStream.range(0, columns)
+                    .<TableGrid.Entry>mapToObj(c -> TableGrid.columnHeader("Measurement " + c))
+                    .toList(),
+                null)),
+        new TableGrid.Section(
+            TableGrid.SectionKind.BODY,
+            IntStream.range(0, rows)
+                .mapToObj(r ->
+                    new TableGrid.Row(
+                        IntStream.range(0, columns)
+                            .<TableGrid.Entry>mapToObj(c ->
+                                c == 0
+                                    ? TableGrid.rowHeader("Row " + r)
+                                    : TableGrid.data(r + "." + c)
+                                        .withAlign(TableGrid.Align.NUMERIC))
+                            .toList(),
+                        null))
+                .toList()));
+  }
+
   /// The elements a Markdown body has, directly in each of the two containers for long text.
   private static TagElement textPage() {
     return main()
@@ -216,6 +283,45 @@ final class Fixtures {
         ul(li("Item"), li(span("Parent"), ol(li("Nested")))),
         blockquote(p("Quote"), ul(li("Quoted"))),
         StepList.of("Step"));
+  }
+
+  /// Every heading level between paragraphs, one of them with a word wider than a phone, then a
+  /// formula wider than a phone, in each of the two containers for long text.
+  private static TagElement articlePage() {
+    return main()
+        .child(DocLayout.of(article()).scopeId("layout"))
+        .child(Prose.of(article()).scopeId("prose"));
+  }
+
+  /// Sixty sections, more than an outline can list in one window.
+  private static TagElement handbookPage() {
+    return main()
+        .child(
+            DocLayout.of(h1("A long handbook"))
+                .children(
+                    IntStream.rangeClosed(1, 60)
+                        .mapToObj(i ->
+                            Section.of("rule-" + i, "Rule " + i)
+                                .child(p("What rule " + i + " asks for. ".repeat(40))))));
+  }
+
+  private static FragmentElement article() {
+    var article = fragment();
+    for (var level = 1; level <= 6; level++) {
+      article.children(
+          Heading.of(level, "Level " + level),
+          p("First paragraph at level " + level),
+          p("Second paragraph with " + "a".repeat(64) + " at level " + level));
+    }
+    // One row, because Firefox breaks lines between the children of the root.
+    var sum = el(MathTag.MROW);
+    for (var i = 1; i <= 20; i++) {
+      sum.children(
+          el(MathTag.MFRAC).children(el(MathTag.MN).text("1"), el(MathTag.MN).text("" + i)),
+          el(MathTag.MO).text("+"));
+    }
+    sum.child(el(MathTag.MI).text("x"));
+    return article.child(div(el(MathTag.MATH).attr("display", "block").child(sum)));
   }
 
   private static TagElement fontSettingsPage() {
@@ -331,14 +437,23 @@ final class Fixtures {
             .children(
                 palette.triggerButton(),
                 p("Installation overview"),
-                Section.of("setup", "Installation").child(p("Enable café mode for <widgets>.")),
-                Section.of("settings", "Settings").child(p("Configure shortcuts.")))
+                Section.of("setup", "Installation")
+                    .children(p("Enable café mode for <widgets>."), p("Restart the app.")),
+                Section.of("settings", "Settings")
+                    .children(
+                        p("Configure shortcuts."),
+                        p("Restart the app."),
+                        ContentTabs.of("System")
+                            .tab("linux", "Linux", p("Nothing else to do."))
+                            .tab("macos", "macOS", p("Then re-sign the app."))))
             .child(Documents.deferred(palette, 10));
     var route =
         SiteRoute.of("/", PageDocument.of("Guide", body))
             .withSearch(
                 SearchMetadata.of("Guide").withCategory("Docs").withKeywords(List.of("manual")));
-    return Compiler.forSite().compile(SiteDefinition.of(route));
+    // Results link to the published address, so the site has to know where it is served.
+    var address = URI.create("https://example.org/fixtures/indexed/");
+    return Compiler.forSite().compile(SiteDefinition.of(route).withBaseUrl(address));
   }
 
   /// Two independent palettes whose links point at headings on the same page.

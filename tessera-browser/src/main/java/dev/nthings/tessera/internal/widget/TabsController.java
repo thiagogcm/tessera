@@ -28,7 +28,7 @@ public final class TabsController extends WidgetController {
   }
 
   /// The committed elements of one tab.
-  private record Nodes(String key, JSObject button, JSObject panel) {}
+  private record Nodes(String key, boolean enabled, JSObject button, JSObject panel) {}
 
   private Binding binding;
   private List<Nodes> nodes = List.of();
@@ -44,6 +44,7 @@ public final class TabsController extends WidgetController {
     state = TabSelection.of(tabs(binding.parts()), binding.parts().selected());
     listen(node, "click", this::click);
     listen(node, "keydown", this::navigate);
+    listen(node, "beforematch", this::reveal);
     listen(
         node,
         "focusout",
@@ -73,11 +74,14 @@ public final class TabsController extends WidgetController {
     // Equal tabs render the same keyed elements with the same attributes, so the patch left them
     // as `apply` wrote them; a changed rendered selection means it rewrote the selection.
     if (shown == null
+        || ((Binding) next).controlled() != binding.controlled()
         || !tabs.equals(state.tabs())
         || !Objects.equals(parts.selected(), binding.parts().selected())) {
       nodes =
           parts.tabs().stream()
-              .map(tab -> new Nodes(tab.key(), root.resolve(tab.tab()), root.resolve(tab.panel())))
+              .map(tab ->
+                  new Nodes(
+                      tab.key(), tab.enabled(), root.resolve(tab.tab()), root.resolve(tab.panel())))
               .toList();
       shown = null;
     }
@@ -122,6 +126,15 @@ public final class TabsController extends WidgetController {
     }
   }
 
+  /// Selects the tab whose closed panel the browser is about to show, because find in page or a
+  /// link reached its content.
+  private void reveal(JSObject event) {
+    var target = itemAt(nodes, Nodes::panel, Dom.object(event, "target"));
+    if (target != null) {
+      select(target.key());
+    }
+  }
+
   private void navigate(JSObject event) {
     if (WidgetDom.skip(event)) {
       return;
@@ -158,7 +171,7 @@ public final class TabsController extends WidgetController {
     state = binding.controlled() ? state.withStop(key) : state.select(key);
     apply();
     if (changed) {
-      root.update(() -> binding.request().accept(key)).run();
+      root.update(() -> binding.request().accept(key));
     }
   }
 
@@ -172,7 +185,17 @@ public final class TabsController extends WidgetController {
       var active = tab.key().equals(state.selected());
       if (before == null || active != tab.key().equals(before.selected())) {
         Dom.attribute(tab.button(), "aria-selected", Boolean.toString(active));
-        WidgetDom.hidden(tab.panel(), !active);
+        Dom.attribute(tab.panel(), "tabindex", active ? "0" : "-1");
+        if (active) {
+          Dom.removeAttribute(tab.panel(), "hidden");
+          Dom.removeAttribute(tab.panel(), "aria-hidden");
+        } else {
+          // A findable panel keeps its box, which assistive technology would announce as empty.
+          Dom.attribute(tab.panel(), "aria-hidden", "true");
+          // The browser opens a findable panel by itself, which a bound selection may refuse.
+          Dom.attribute(
+              tab.panel(), "hidden", tab.enabled() && !binding.controlled() ? "until-found" : "");
+        }
       }
       var stop = tab.key().equals(state.stop());
       if (before == null || stop != tab.key().equals(before.stop())) {

@@ -20,13 +20,15 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntFunction;
+import org.jspecify.annotations.Nullable;
 
 /// Endnotes list for the page's [Footnote] definitions. Each note appears once and links back to
 /// every reference. Create one with [#of()] to place the list; without one, the list is appended at
 /// the end of the document. The list is filled after layout, so it may precede the references and
-/// still cover every one. Its heading is an `<h2>` and is not a document-outline heading. Link
-/// names such as "Back to reference 1" are fixed English. A second list on the page repeats every
-/// note and reports `duplicate-id`.
+/// still cover every one. Its heading is an `<h2>` and is not a document-outline heading.
+/// [#referenceLabels] and [#backlinkLabels] set the names of the links in both directions. A second
+/// list on the page repeats every note and reports `duplicate-id`.
 public final class Footnotes extends BuiltinDocumentComponent implements FluentBuilder<Footnotes> {
 
   /// One definition on the page, numbered by its first reference, with a marker for each
@@ -37,12 +39,24 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
   private static final class Registry {
     private final Map<Footnote, Entry> entries = new LinkedHashMap<>();
     private boolean sectionPlaced;
+    private IntFunction<String> referenceLabels = number -> "Footnote " + number;
   }
 
   private static final StateKey<Registry> REGISTRY =
       StateKey.of("footnotes", Registry.class, Registry::new);
 
+  /// Names the link back to one occurrence of a reference to a note.
+  @FunctionalInterface
+  public interface BacklinkLabel {
+    /// The accessible name for the reference `number`. `occurrence` counts from 1.
+    String of(int number, int occurrence);
+  }
+
   private String title = "Footnotes";
+  private @Nullable IntFunction<String> referenceLabels;
+  private BacklinkLabel backlinkLabels =
+      (number, occurrence) ->
+          "Back to reference " + number + (occurrence == 1 ? "" : ", occurrence " + occurrence);
 
   private Footnotes() {}
 
@@ -60,6 +74,25 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
   public Footnotes title(String title) {
     this.title = title;
     return this;
+  }
+
+  /// Sets the accessible name of every reference on the page by the number of its note, such as
+  /// `number -> "Nota " + number`. The default is `Footnote 1` for the first note.
+  public Footnotes referenceLabels(IntFunction<String> labels) {
+    this.referenceLabels = labels;
+    return this;
+  }
+
+  /// Sets the accessible names of the links back to the references. The defaults are `Back to
+  /// reference 1` and, for a repeated reference, `Back to reference 1, occurrence 2`.
+  public Footnotes backlinkLabels(BacklinkLabel labels) {
+    this.backlinkLabels = labels;
+    return this;
+  }
+
+  /// The accessible name of a reference to the note `number`, known once the body is expanded.
+  static String referenceLabel(DocumentContext context, int number) {
+    return context.state(REGISTRY).referenceLabels.apply(number);
   }
 
   /// Records one reference to `note`, whose marker is the entry's last. The first reference assigns
@@ -85,16 +118,21 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
   Content expand(DocumentContext context) {
     var registry = context.state(REGISTRY);
     registry.sectionPlaced = true;
+    if (referenceLabels != null) {
+      registry.referenceLabels = referenceLabels;
+    }
     var heading = title;
+    var labels = backlinkLabels;
     return Documents.late(_ ->
         registry.entries.isEmpty()
             ? Elements.empty()
-            : new EndnotesView(heading, registry.entries.values()));
+            : new EndnotesView(heading, labels, registry.entries.values()));
   }
 
   /// The endnotes list, a scope for its scoped styles. `entries` grows while it expands, because a
   /// note body may refer to further notes.
-  private record EndnotesView(String title, Collection<Entry> entries) implements DocumentScope {
+  private record EndnotesView(String title, BacklinkLabel labels, Collection<Entry> entries)
+      implements DocumentScope {
 
     @Override
     public String scopeId() {
@@ -125,12 +163,6 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
                       .textColor(Tokens.TEXT_PRIMARY));
     }
 
-    private static String backLabel(int number, int occurrence) {
-      return occurrence == 1
-          ? "Back to reference " + number
-          : "Back to reference " + number + ", occurrence " + occurrence;
-    }
-
     @Override
     public TagElement expand(DocumentContext context) {
       var heading = ElementRef.scoped("heading");
@@ -153,12 +185,12 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
       return batch.isEmpty()
           ? Elements.empty()
           : Elements.fragment(
-              Elements.fragment(batch.stream().map(EndnotesView::note)),
+              Elements.fragment(batch.stream().map(this::note)),
               Documents.late(_ -> notes(from + batch.size())));
     }
 
     /// The backlinks are resolved after the note bodies, which may refer to other notes.
-    private static Content note(Entry entry) {
+    private Content note(Entry entry) {
       return Elements.li()
           .id(entry.note())
           .scrollMarginBlockStart(CssLength.rem(7))
@@ -166,7 +198,7 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
           .child(Documents.late(_ -> backlinks(entry)));
     }
 
-    private static Content backlinks(Entry entry) {
+    private Content backlinks(Entry entry) {
       var links = Elements.fragment();
       var occurrence = 1;
       for (var marker : entry.markers()) {
@@ -175,7 +207,7 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
             .child(
                 Elements.a(marker)
                     .role(Role.DOC_BACKLINK)
-                    .ariaLabel(backLabel(entry.number(), occurrence))
+                    .ariaLabel(labels.of(entry.number(), occurrence))
                     .textColor(Tokens.ACCENT_TEXT)
                     .px(Tokens.SPACE_1)
                     .text("↩"));

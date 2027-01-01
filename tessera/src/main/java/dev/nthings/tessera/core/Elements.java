@@ -23,10 +23,10 @@ public final class Elements {
   }
 
   /// Creates an element for any tag, including those without a factory here, such as `HtmlTag.TIME`
-  /// or an SVG element such as `SvgTag.PATH`. An SVG element is written as inline SVG in static
-  /// output and created with its namespace in a browser root; start an icon with `Icon.svg(width,
-  /// height)`. Text children are HTML-escaped. Scripts are document content: create them with
-  /// `Documents.script`.
+  /// an SVG element such as `SvgTag.PATH`, or a MathML element such as `MathTag.MFRAC`. SVG and
+  /// MathML are written inline in static output and created with their namespace in a browser root;
+  /// start an icon with `Icon.svg(width, height)` and a formula with `el(MathTag.MATH)`. Text
+  /// children are HTML-escaped. Scripts are document content: create them with `Documents.script`.
   public static TagElement el(TagName tag) {
     return new TagElement(tag);
   }

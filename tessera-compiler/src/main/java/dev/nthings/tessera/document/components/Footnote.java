@@ -9,6 +9,7 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
+import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import org.jspecify.annotations.Nullable;
 
@@ -22,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 ///
 /// Set [#id(String)] before the note is referenced. It names the endnote in the footnotes scope
 /// (`fn-<id>`). Without it, the number is used. Reusing an id for two definitions reports
-/// `duplicate-id`. Link names such as "Footnote 1" are fixed English. This registry is a document
+/// `duplicate-id`. [Footnotes#referenceLabels] names the references. This registry is a document
 /// contribution, not a portable component.
 public final class Footnote implements FluentBuilder<Footnote> {
 
@@ -95,14 +96,21 @@ public final class Footnote implements FluentBuilder<Footnote> {
     @Override
     public Content expand(DocumentContext context) {
       var entry = Footnotes.reference(context, note);
-      var label = "[" + entry.number() + "]";
+      return Elements.sup()
+          .id(entry.markers().getLast())
+          .scrollMarginBlockStart(CssLength.rem(7))
+          // The list that names the references can follow them.
+          .child(Documents.late(late -> link(late, entry)));
+    }
+
+    private Content link(DocumentContext context, Footnotes.Entry entry) {
       var link =
           Elements.a(entry.note())
               .role(Role.DOC_NOTEREF)
-              .ariaLabel("Footnote " + entry.number())
+              .ariaLabel(Footnotes.referenceLabel(context, entry.number()))
               .textColor(Tokens.ACCENT_TEXT)
               .fontWeight(600)
-              .text(label);
+              .text("[" + entry.number() + "]");
       var preview = note.preview();
       if (preview != null) {
         link.tooltip(tip ->
@@ -113,10 +121,7 @@ public final class Footnote implements FluentBuilder<Footnote> {
                 .rounded(Tokens.RADIUS_LG)
                 .child(preview));
       }
-      return Elements.sup()
-          .id(entry.markers().getLast())
-          .scrollMarginBlockStart(CssLength.rem(7))
-          .child(link);
+      return link;
     }
   }
 }

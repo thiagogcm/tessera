@@ -31,20 +31,24 @@ import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.Footnote;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.commonmark.ext.footnotes.FootnoteDefinition;
@@ -91,8 +95,10 @@ final class MarkdownConverter {
 
   private final Markdown.Settings options;
   private final String name;
-  private final IdGenerator headingIds = IdGenerator.builder().defaultId("section").build();
-  private final Set<String> usedHeadingIds = new HashSet<>();
+
+  /// The id of each heading, without the prefix of the options.
+  private final Map<org.commonmark.node.Heading, String> headingIds = new HashMap<>();
+
   private final DefinitionMap<Footnote> footnotes = new DefinitionMap<>(Footnote.class);
 
   MarkdownConverter(Markdown.Settings options, String name) {
@@ -101,6 +107,8 @@ final class MarkdownConverter {
   }
 
   Content body(Document document) {
+    // Links can lead to a later heading.
+    nameHeadings(document);
     var content = content(document);
     document.accept(
         new AbstractVisitor() {
@@ -154,9 +162,13 @@ final class MarkdownConverter {
           options.code.apply(new Fence("", "", trimEnd(indented.getLiteral()), line(indented)));
       case ThematicBreak _ -> hr();
       case HtmlBlock html -> Documents.rawHtml(html.getLiteral());
-      // A table wider than its column scrolls on its own instead of widening the page.
+      // A table wider than its column scrolls on its own instead of widening the page. Paper cannot
+      // scroll, so there its words break instead.
       case TableBlock table ->
-          div(Elements.table().children(children(table))).tabIndex(0).overflowX(Overflow.AUTO);
+          div(Elements.table().children(children(table)))
+              .tabIndex(0)
+              .overflowX(Overflow.AUTO)
+              .on(Media.PRINT, s -> s.overflowX(Overflow.VISIBLE).overflowWrapAnywhere());
       case TableHead head -> thead().children(children(head));
       case TableBody rows -> tbody().children(children(rows));
       case TableRow row -> tr().children(children(row));
@@ -205,22 +217,34 @@ final class MarkdownConverter {
   }
 
   private Content heading(org.commonmark.node.Heading heading) {
-    var ref = ElementRef.page(headingId(plainText(heading, Text::getLiteral)));
-    return Heading.of(heading.getLevel(), plainText(heading, this::smart), new Content[0])
+    var ref =
+        ElementRef.page(options.headingIdPrefix + Objects.requireNonNull(headingIds.get(heading)));
+    var title = plainText(heading, this::smart);
+    var permalinks = heading.getLevel() > 1 ? options.permalinks : null;
+    return Heading.of(heading.getLevel(), title, new Content[0])
         .children(children(heading))
         .id(ref)
         .outline(ref)
-        .onlyIf(options.permalinks && heading.getLevel() > 1, Heading::permalink);
+        .ifPresent(permalinks, (element, name) -> element.permalink(name.apply(title)));
   }
 
-  /// The generator numbers repeats of one title, so `A`, `A`, `A-1` gives `a-1` twice.
-  private String headingId(String title) {
-    while (true) {
-      var id = headingIds.generateId(title);
-      if (usedHeadingIds.add(id)) {
-        return id;
-      }
-    }
+  /// Gives each heading an id from its title. The generator numbers repeats of one title, so `A`,
+  /// `A`, `A-1` gives `a-1` twice.
+  private void nameHeadings(Document document) {
+    var generator = IdGenerator.builder().defaultId("section").build();
+    var used = new HashSet<String>();
+    document.accept(
+        new AbstractVisitor() {
+          @Override
+          public void visit(org.commonmark.node.Heading heading) {
+            var title = plainText(heading, Text::getLiteral);
+            var id = generator.generateId(title);
+            while (!used.add(id)) {
+              id = generator.generateId(title);
+            }
+            headingIds.put(heading, id);
+          }
+        });
   }
 
   private static TagElement orderedList(OrderedList list) {
@@ -255,16 +279,37 @@ final class MarkdownConverter {
   }
 
   private Content alert(Alert alert) {
-    var callout = Callout.of(Callout.Kind.valueOf(alert.getType())).children(children(alert));
+    var kind = Callout.Kind.valueOf(alert.getType());
+    var callout = Callout.of(kind).children(children(alert));
     if (alert.getFirstChild() instanceof AlertTitle title) {
-      callout.title(plainText(title, this::smart));
+      return callout.title(plainText(title, this::smart));
     }
-    return callout;
+    return callout.ifPresent(
+        options.alertTitles, (element, titles) -> element.title(titles.apply(kind)));
   }
 
   private TagElement link(org.commonmark.node.Link link) {
-    return a(options.urlResolver.apply(link.getDestination()))
+    return a(options.urlResolver.apply(prefixed(link.getDestination())))
         .ifPresent(link.getTitle(), TagElement::title);
+  }
+
+  /// `url`, with the prefix of the heading ids if it leads to a heading of this text.
+  private String prefixed(String url) {
+    if (options.headingIdPrefix.isEmpty()
+        || !url.startsWith("#")
+        || !headingIds.containsValue(decoded(url.substring(1)))) {
+      return url;
+    }
+    return "#" + options.headingIdPrefix + url.substring(1);
+  }
+
+  /// The percent-encoded `fragment` as text, or as it is if its encoding is broken.
+  private static String decoded(String fragment) {
+    try {
+      return URLDecoder.decode(fragment.replace("+", "%2B"), StandardCharsets.UTF_8);
+    } catch (IllegalArgumentException malformed) {
+      return fragment;
+    }
   }
 
   private Content image(org.commonmark.node.Image node) {
@@ -285,9 +330,12 @@ final class MarkdownConverter {
             "Write the size as in `{width=640 height=480}`, or leave it out.");
       }
     }
+    var alt = plainText(node, this::smart);
     var image =
-        Image.of(source, plainText(node, this::smart))
-            .element(img -> img.ifPresent(node.getTitle(), TagElement::title));
+        Image.of(source, alt)
+            .element(img ->
+                img.ifPresent(node.getTitle(), TagElement::title)
+                    .onlyIf(alt.isEmpty(), decorative -> decorative.role(Role.PRESENTATION)));
     var width = size.get("width");
     var height = size.get("height");
     if (width != null && height != null) {
@@ -304,11 +352,11 @@ final class MarkdownConverter {
     };
   }
 
-  private static TagElement taskMarker(TaskListItemMarker marker) {
+  private TagElement taskMarker(TaskListItemMarker marker) {
     return input(InputType.CHECKBOX)
         .boolAttr("disabled")
         .initialChecked(marker.isChecked())
-        .ariaLabel(marker.isChecked() ? "Done" : "Not done");
+        .ariaLabel(marker.isChecked() ? options.doneLabel : options.notDoneLabel);
   }
 
   private String smart(Text text) {

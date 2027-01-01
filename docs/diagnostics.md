@@ -36,7 +36,7 @@ A fresh origin with the same label, the same filename or a value in front matter
 Keep the origin in host code and reuse it in both `SiteProject.compiler()` and `SiteProject.definition()`.
 A custom importer can mark each element as it builds it with `Elements.at(archive.at(file, line, column), () -> h3(title))`.
 An imported component also marks elements created during expansion. Prebuilt children keep their own origins.
-Java source tracking has no effect on the permission. Raw HTML still bypasses validation, so import only trusted documents.
+Java source tracking has no effect on the permission. Of raw HTML, the compiler checks only links, so import only trusted documents.
 
 `EditorialRule.HEADING_LEVEL_SKIP` is the only rule an origin can turn into a warning. Broken local links, unsafe URLs, duplicate IDs and missing accessible names still block publication. Use `tessera diagnose heading-level-skip` to see the rule and its eligibility.
 
@@ -157,7 +157,7 @@ Fix a failure by adjusting the named token for the reported scheme. For dual-sch
 
 ### Accessibility rules
 
-Use [typed roles and states](components.md#declare-roles-and-accessibility-states) to declare semantics. Role-specific checks apply to explicit roles and recognized native elements. Names are not required inside `aria-hidden` subtrees. A form field takes its name from a `<label>`, an ARIA label, or a `title`; a placeholder does not count, because it disappears once the field has a value. The outline rules (`landmark-name-unique`, `multiple-main`, and `heading-level-skip`) and `missing-fragment` apply only to static pages, and dialogs, popovers, and `aria-hidden` subtrees are not part of the page outline.
+Use [typed roles and states](components.md#declare-roles-and-accessibility-states) to declare semantics. Role-specific checks apply to explicit roles and recognized native elements. Names are not required inside `aria-hidden` subtrees. A form field takes its name from a `<label>`, an ARIA label, or a `title`; a placeholder does not count, because it disappears once the field has a value. An `aria-labelledby` counts only when an element it points to has readable text. The outline rules (`landmark-name-unique`, `multiple-main`, and `heading-level-skip`) and `missing-fragment` apply only to static pages, and dialogs, popovers, and `aria-hidden` subtrees are not part of the page outline.
 
 ## Trace Markdown diagnostics
 

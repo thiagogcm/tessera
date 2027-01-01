@@ -74,16 +74,18 @@ public final class TableColumns<R> {
         }
       }
     }
-    var ordered = rows;
-    if (order != null) {
+    List<Row> body;
+    if (order == null) {
+      body = new ArrayList<>();
+      for (var item : rows) {
+        body.add(row(item, null, null));
+      }
+    } else {
       if (sorted == null) {
         throw new IllegalArgumentException("Unknown table sort key: " + order.key());
       }
-      ordered = sorted.sorted(rows, order.descending());
-    }
-    var body = new ArrayList<Row>();
-    for (var item : ordered) {
-      body.add(row(item));
+      var by = sorted;
+      body = by.sorted(rows, order.descending(), (item, cell) -> row(item, by, cell));
     }
     var head = TableGrid.head(new Row(headings, null));
     var grid =
@@ -94,10 +96,10 @@ public final class TableColumns<R> {
     return sized ? table.columnWidths(widths) : table;
   }
 
-  private Row row(R item) {
+  private Row row(R item, @Nullable TableColumn<R, ?> sorted, TableGrid.@Nullable Cell reading) {
     var cells = new ArrayList<TableGrid.Entry>(columns.size());
     for (var column : columns) {
-      cells.add(column.cell(item));
+      cells.add(column == sorted ? Objects.requireNonNull(reading) : column.cell(item));
     }
     return new Row(cells, Objects.requireNonNull(key.apply(item)));
   }

@@ -19,11 +19,9 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
     return new LiveSearchPalette(palette);
   }
 
-  /// Creates the palette's native modal invoker. A browser root does not handle the palette's
-  /// shortcuts, so call [SearchPalette#shortcuts] without arguments to keep the button from
-  /// advertising them.
+  /// A native modal invoker without the static page script's shortcut hints.
   public TagElement triggerButton() {
-    return palette.triggerButton();
+    return WidgetBridge.get().searchTrigger(palette);
   }
 
   @Override

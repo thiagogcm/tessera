@@ -19,9 +19,28 @@ public class Monitor {
   private final LiveSeries<Distribution> live;
   private final SeriesView<Distribution> view;
   private final SeriesOverview<Distribution> overview;
-  private SeriesChart<Distribution> detail;
-  private Content distribution;
-  private Content rows;
+  private Prepared prepared;
+
+  private final class Prepared {
+    final BrowserRoot root;
+    final RegularSeries<Distribution> source;
+    final SeriesChart<Distribution> detail;
+    final Content distribution;
+    private Content rows;
+
+    Prepared(BrowserRoot root, RegularSeries<Distribution> source) {
+      this.root = root;
+      this.source = source;
+      detail = chart(source, "95th percentile per second", 140);
+      distribution = distribution(heatmap(source));
+    }
+
+    Content tableRows() {
+      if (rows == null) rows = rows(root, source.series());
+      return rows;
+    }
+  }
+
   private Optional<Sample<Distribution>> pinned = Optional.empty();
   private final TimeCursor cursor;
   private final ElementRef surface = ElementRef.scoped("latency");
@@ -92,13 +111,12 @@ public class Monitor {
   }
 
   private Content render(BrowserRoot root) {
-    var data = view.visible().series();
-    if (detail == null || detail.plot().series() != data) {
-      detail = chart(view.visible(), "95th percentile per second", 140);
-      distribution = distribution(heatmap(view.visible()));
-      rows = null;
+    var source = view.visible();
+    if (prepared == null || prepared.source != source || prepared.root != root) {
+      prepared = new Prepared(root, source);
     }
-    var chart = detail;
+    var chart = prepared.detail;
+    var data = source.series();
     var active = cursor.current(data);
     var range = overview.controls();
     var panel = div()
@@ -113,13 +131,12 @@ public class Monitor {
                 .tooltip((hint, report) -> hint.text(describe(report)).p(px(6)))
                 .plot(surface, chart.plot(), Monitor::describe)))
         .child(div(active.map(s -> "Time " + s.time() + " s").orElse("Waiting for observations")))
-        .child(distribution)
+        .child(prepared.distribution)
         .child(div(pinned.map(Monitor::describe).orElse("No pin")))
         .child(button(view.following() ? "Pause" : "Follow live")
             .onClick(live::toggle));
     if (!view.following()) {
-      if (rows == null) rows = rows(root, data);
-      panel.child(rows);
+      panel.child(prepared.tableRows());
     }
     data.latest().ifPresent(latest -> panel.child(button("Inspect latest report")
         .onClick(() -> {

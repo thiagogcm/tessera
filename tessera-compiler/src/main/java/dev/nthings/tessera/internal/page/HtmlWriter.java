@@ -5,6 +5,7 @@ import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentPayload;
+import dev.nthings.tessera.internal.document.RawHtml;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.UrlAttributes;
 import dev.nthings.tessera.internal.foundation.BasePath;
@@ -352,7 +353,7 @@ public final class HtmlWriter {
       case LinkedNode.Text(var content) -> HtmlEscape.content(content, out);
       case LinkedNode.Special<DocumentPayload> leaf -> {
         switch (leaf.payload()) {
-          case DocumentPayload.Html(var html) -> out.append(html);
+          case DocumentPayload.Html(var html) -> out.append(RawHtml.publish(html, site.basePath()));
           case DocumentPayload.Script(var type, var source) -> writeScript(type, source);
           case DocumentPayload.MountHost _ ->
               throw new IllegalStateException("A mount host is an element");

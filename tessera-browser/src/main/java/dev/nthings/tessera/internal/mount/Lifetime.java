@@ -104,12 +104,12 @@ public final class Lifetime {
 
     /// Runs a repeating callback and renders what it changed.
     public void update(Runnable callback) {
-      run(root.update(callback));
+      run(() -> root.update(callback));
     }
 
     /// Runs the final callback of one-shot work and renders what it changed.
     public void completeUpdate(Runnable callback) {
-      complete(root.update(callback));
+      complete(() -> root.update(callback));
     }
 
     /// Runs a repeating callback that requests its own renders.

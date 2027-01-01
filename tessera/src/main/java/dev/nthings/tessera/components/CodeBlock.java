@@ -15,6 +15,7 @@ import dev.nthings.tessera.css.Counter;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -292,6 +293,10 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
     scope.select(
         ":scope .code-line:is(.is-add, .is-del) [class^=\"tok-\"]",
         s -> s.textColor(CssColor.currentColor()));
+    // Paper cannot scroll to the end of a long line.
+    scope.on(
+        Media.PRINT,
+        p -> p.part(LINE, s -> s.whiteSpace(WhiteSpace.PRE_WRAP).overflowWrapAnywhere()));
   }
 
   @Override

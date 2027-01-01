@@ -78,7 +78,7 @@ public record ExpansionContext(
 
   /// Java placement can help explain an untracked child. A source of imported content can only mark
   /// elements that were actually built by that importer.
-  @Nullable SourceLocation fallbackSource() {
+  public @Nullable SourceLocation fallbackSource() {
     var source = location.source();
     return source != null && source.contentOrigin() == null ? source : null;
   }

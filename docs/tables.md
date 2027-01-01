@@ -109,9 +109,26 @@ var table = DataTable.of("Quarterly sales", grid).scopeId("sales").stickyHead().
 
 Grid construction validates topology immediately and throws `IllegalArgumentException` for ragged rows, missing merge neighbors, non-rectangular spans, or merges that cross row-group boundaries. Grid topology is immutable; individual cell contents follow the standard mutable element-builder contract.
 
+## Caption a table
+
+Every table needs a plain caption. It appears above the table and names the scroll region for assistive technology, so tables on one page need distinct captions.
+
+| Need | Call |
+| --- | --- |
+| Emphasis, a link or a line break in the caption | `.caption(text("Energy, in "), em("TWh"))` |
+| The same visible words above several tables | Distinct plain captions, with the shared words in `.caption(...)` |
+| No visible caption, because the text around the table introduces it | `.hideCaption()` |
+
+```java
+var first = DataTable.of("Results, 2025", grid2025).caption(text("Results"));
+var second = DataTable.of("Results, 2026", grid2026).caption(text("Results"));
+```
+
+Content passed to `caption` replaces what readers see. The plain caption keeps naming the region.
+
 ## Classify headers and align cells
 
-`TableGrid` distinguishes four header roles so `DataTable` can bind table-local IDs and emit accurate HTML `headers` attributes automatically:
+`TableGrid` distinguishes four header roles so `DataTable` can name each cell. A flat grid, with one head row, no merged cells and no section headers or foot, needs only the `scope` of its headers. Other grids, and tables in card mode, also get table-local IDs and accurate HTML `headers` attributes:
 
 | Cell factory | Role and header scope |
 | --- | --- |
@@ -121,7 +138,7 @@ Grid construction validates topology immediately and throws `IllegalArgumentExce
 | `cornerHeader(...)` | Marks the intersection of row and column headers without associating it with data cells |
 | `data(...)` | Standard table data cell |
 
-Data cells, column headers, and row headers accept plain text or any `Content`, including links, code spans, or nested tables. Section and corner headers accept plain text only. When a column header contains rich elements and the table uses card mode, pass `columnHeader(plainTextLabel, content)` so card labels remain readable plain text.
+Every cell factory accepts plain text or any `Content`, including links, code spans, or nested tables. When a column header contains rich elements and the table uses card mode, pass `columnHeader(plainTextLabel, content)` so card labels remain readable plain text.
 
 Control cell alignment with `cell.withAlign(TableGrid.Align)`:
 
@@ -148,20 +165,39 @@ and give the table a `scopeId`.
 
 ## Scroll, stick, and stack on narrow viewports
 
-`DataTable.of(caption, grid)` wraps the table in a labelled, keyboard-scrollable region that scrolls horizontally whenever columns exceed the container width.
+`DataTable.of(caption, grid)` wraps the table in a labelled, keyboard-scrollable region that scrolls horizontally whenever columns exceed the container width. A shadow marks each edge that hides columns.
 
 | Option | Behavior |
 | --- | --- |
-| `stickyHead()` | Pins the entire `head` group, including multi-row headers, during vertical scrolling |
+| `stickyHead()` | Keeps the entire `head` group, including multi-row headers, in view while the page scrolls past the table |
+| `stickyHead(CssLength)` | As above, at a distance from the top of the window, such as the height of a sticky page header |
 | `stickyFirstColumn()` | Pins row headers starting in logical column 0 while remaining columns scroll horizontally |
 | `stackBelow(CssLength)` | Switches body rows into labelled cards below the given container width |
 
-`stickyHead()` and `stickyFirstColumn()` are independent.
+`stickyHead()` and `stickyFirstColumn()` are independent. In Firefox the head scrolls with the table for now: see [Platform features](browser-support.md#platform-features).
 
-Card mode (`stackBelow`) applies only to flat grids and throws `IllegalArgumentException` otherwise. A flat grid has:
+To scroll a long table inside a box of its own, limit the height of its region. The head then sticks to the region in both browsers.
 
-1. Exactly one `head` row containing only column headers.
-2. No merged or spanned cells.
-3. No `foot` group, and `body` groups containing only data cells or row headers.
+```java
+table.stickyHead().scopeStyles(s -> s.root(r -> r.overflow(Overflow.AUTO).maxBlockSize(rem(30))));
+```
 
-In card mode, visible cell labels are hidden from assistive technology because the emitted `headers` attributes already name each cell. Stacking resets numeric alignment and sticky row headers so every card reads cleanly from inline start to end.
+In card mode every row below the head becomes a card, and a section header becomes the heading of the cards after it. Each value carries the labels of its column headers, joined when the head has several rows, as in `2026, Q1: 12`. Card mode needs a grid in which each row can stand alone:
+
+1. The `head` holds only column and corner headers, in one or more rows.
+2. The `body` and `foot` groups hold data, row headers and section headers. A cell may span columns.
+3. No cell below the head spans rows. Repeat the cell in each of those rows instead.
+
+`stackBelow` throws `IllegalArgumentException` for other grids.
+
+Visible cell labels are hidden from assistive technology because the emitted `headers` attributes already name each cell. Stacking resets numeric alignment and sticky row headers so every card reads cleanly from inline start to end.
+
+### Place wide tables beside an outline
+
+[`DocLayout`](documents.md) keeps text at a readable width. A table whose columns do not fit that width extends into the free space beside the text, up to the outline, and scrolls only after that. This applies to a table placed in the layout itself, in a plain `section()`, or in a `Section` whose surface is `GHOST` or `FLAT`. Tables with `stackBelow` keep the width of the text. To keep another table there too, set its limit: `scopeStyles(s -> s.root(r -> r.maxInlineSize(pct(100))))`.
+
+## Print a table
+
+Paper and PDF cannot scroll, so a printed table shows every column and repeats its head on each page. A table with more than six columns prints in smaller type and may shrink the whole page to fit. Words that still do not fit break across lines, while `NUMERIC` cells stay whole. For more than about 15 columns, print in landscape.
+
+Override the printed form like any other style, for example `scopeStyles(s -> s.on(Media.PRINT, p -> p.select(":scope > table", t -> t.fontSize(px(9)))))`.

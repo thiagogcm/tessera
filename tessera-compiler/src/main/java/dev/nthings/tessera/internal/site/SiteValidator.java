@@ -165,7 +165,8 @@ final class SiteValidator {
           + basePath.value()
           + ", which the compiler adds to every link of the site.";
     }
-    return "Register the destination route or asset, or correct the URL relative to this page's published URL."
+    return "Register the destination route or asset, declare an endpoint of your host with"
+        + " withDynamicRoutes, or correct the URL relative to this page's published URL."
         + Spelling.hint("path", path, claimed);
   }
 

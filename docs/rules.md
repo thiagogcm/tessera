@@ -56,6 +56,24 @@ An SVG shape sits outside `<svg>`, or an HTML element sits inside `<svg>`
 
 Place shapes inside SVG and move HTML outside the SVG namespace.
 
+## math-namespace
+
+A MathML element sits outside `<math>` or directly in an element for text such as `<mi>`, or another element sits in a formula outside those
+
+Start the formula with `el(MathTag.MATH)`. Put HTML inside `<mtext>` or outside the formula.
+
+## invalid-nesting
+
+An HTML parser would move, split or drop an element because of the elements around it: a block in a `<p>`, a form in a form, a heading in a heading, a list or description item in another, or content outside its place in a table
+
+Place the element in a parent that keeps it. For Markdown blocks, use a `<div>` or `<section>` in place of a `<p>`.
+
+## nesting-depth
+
+Content is nested more than 512 levels deep, counting elements, components and fragments
+
+Check whether the component named by the diagnostic places itself without an end. Flatten content that is deep on purpose.
+
 ## script-url
 
 A `javascript:` URL appears in `href`, `xlink:href`, `src`, `srcset`, `imagesrcset`, `action`, `formaction`, `poster`, or `data`, or an `<iframe>` `src` holds a `data:` URL (checked case-insensitively)
@@ -64,7 +82,7 @@ Remove executable URLs and use a trusted resource URL or a live event handler.
 
 ## invalid-url
 
-A URL in `href`, `src`, `poster`, `srcset` or `imagesrcset`, or on a site a root-relative one in `CssImage.url`, cannot be parsed
+A URL in `href`, `src`, `poster`, `action`, `formaction`, `srcset` or `imagesrcset`, or on a site a root-relative one in `CssImage.url`, cannot be parsed
 
 Check the URL syntax and percent-encode literal spaces and percent signs.
 
@@ -184,15 +202,15 @@ Choose one source of defaults and remove competing attributes or text.
 
 ## control-value
 
-A live value binding or change callback uses an incompatible host
+The host cannot handle a live value, or two bindings control its value
 
-Bind the value of a supported input, textarea or single select.
+Bind the value once on a supported input, textarea or single select.
 
 ## control-checked
 
-A checked binding or change callback uses an incompatible host
+The host cannot handle a checked state, or two bindings control that state
 
-Use `bindChecked` on a checkbox or radio input.
+Use `bindChecked` once on a checkbox or radio input.
 
 ## control-selection
 
@@ -280,7 +298,7 @@ Compare the page titles at both locations and change one normalized route path.
 
 ## file-path-collision
 
-Two outputs claim the same URL or file, or a file is also needed as a directory
+Two outputs claim the same URL or file, differ only in letter case, or need a path both as a file and as a directory
 
 Move one output and check each parent directory for competing file paths.
 
@@ -292,7 +310,7 @@ Start internal paths with `/` so they work at any depth.
 
 ## missing-route-or-asset
 
-An internal link or root-relative style image has no registered destination
+An internal link, form target or root-relative style image has no registered destination
 
 Check the resolved path against registered routes, assets and dynamic endpoints. Write it from the site root, without the path of the base URL.
 
@@ -372,7 +390,7 @@ Remove the unsupported state or use the appropriate native control.
 
 Repeated landmarks of the same kind lack distinct accessible names
 
-Give repeated landmarks distinct names using `.ariaLabel(...)` or `.ariaLabelledBy(...)`.
+Give repeated landmarks distinct names using `.ariaLabel(...)` or `.ariaLabelledBy(...)`. Tables are named by their [plain caption](tables.md#caption-a-table).
 
 ## multiple-main
 

@@ -201,8 +201,10 @@ public final class PageResources {
     return Objects.requireNonNull(scripts.modules.get(behavior), behavior.id()).path().value();
   }
 
+  /// Stylesheets have a directory of their own, so one cache rule covers those of all routes even
+  /// beside the site's own assets.
   public static Asset stylesheet(OutputMode.External output, String css) {
-    return Asset.text(hashedPath(output.assetBase(), "styles", css, ".css"), css);
+    return Asset.text(hashedPath(output.assetBase() + "/styles", "main", css, ".css"), css);
   }
 
   /// The distinct modules `behaviors` import, in first-import order.

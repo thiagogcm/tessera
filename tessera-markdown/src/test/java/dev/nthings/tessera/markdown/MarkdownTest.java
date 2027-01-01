@@ -8,7 +8,9 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.Documents;
@@ -353,6 +355,15 @@ class MarkdownTest {
     }
 
     @Test
+    @DisplayName("an image without alternative text is decorative")
+    void marksDecorativeImages() {
+      var image = first(render("![](wave.png){width=64 height=8}"), "img");
+
+      assertThat(image.attr("alt")).isEmpty();
+      assertThat(image.attr("role")).isEqualTo("presentation");
+    }
+
+    @Test
     @DisplayName("reports images without a source or with a size that is not in pixels")
     void rejectsUnusableImages() {
       var body = MARKDOWN.parse("page.md", "![Logo]()\n\n![Chart](a.png){width=50%}").body();
@@ -636,6 +647,27 @@ class MarkdownTest {
     }
 
     @Test
+    @DisplayName("links to its anchors, and reports its broken links at their position")
+    void checksLinksInHtml() {
+      var dom = render("See [the setup](#setup).\n\n<a name=\"setup\"></a>\n\nInstall it.");
+      assertThat(first(dom, "main > p a").attr("href")).isEqualTo("#setup");
+
+      var body =
+          MARKDOWN
+              .parse("guide.md", "Intro.\n\n<p align=\"center\"><img src=\"/gone.png\"></p>")
+              .body();
+      var site = SiteDefinition.of(SiteRoute.of("/", "Home", inMain(body)));
+      var failure =
+          assertThatExceptionOfType(CompilationException.class)
+              .isThrownBy(() -> Compiler.forSite().compile(site))
+              .actual();
+      assertThat(failure.diagnostics())
+          .extracting(d -> d.rule(), d -> d.location().tag(), d -> d.location().source())
+          .containsExactly(
+              tuple("missing-route-or-asset", "img", SourceLocation.diagnostic("guide.md", 3, 1)));
+    }
+
+    @Test
     @DisplayName("places raw HTML, footnotes and rendered fences inside headings and alerts")
     void placesDocumentContentInComponents() {
       var markdown = MARKDOWN.withFence("raw", fence -> Documents.rawHtml(fence.code()));
@@ -695,6 +727,41 @@ class MarkdownTest {
     void facesQuotes(String source, String expected) {
       assertThat(render(MARKDOWN.withSmartPunctuation(), source).select("main > p").text())
           .isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("the texts added to a document can be in its language")
+    void translatesAddedTexts() {
+      var markdown =
+          MARKDOWN
+              .withHeadingPermalinks(title -> "Link para " + title)
+              .withTaskLabels("Feito", "A fazer")
+              .withAlertTitles(kind -> kind == Callout.Kind.NOTE ? "Nota" : "Atenção");
+      var dom =
+          render(
+              markdown,
+              "## Início\n\n- [x] Um\n- [ ] Dois\n\n> [!NOTE]\n> Um\n\n> [!TIP] Dica\n> Dois");
+
+      assertThat(first(dom, "h2 a").attr("aria-label")).isEqualTo("Link para Início");
+      assertThat(dom.select("input").eachAttr("aria-label")).containsExactly("Feito", "A fazer");
+      assertThat(dom.select(".callout-title").eachText()).containsExactly("Nota", "Dica");
+    }
+
+    @Test
+    @DisplayName("a prefix lets texts with the same headings share a page, with their own links")
+    void prefixesHeadingIds() {
+      var source = "## Início\n\nVer [início](#in%C3%ADcio) ou [o índice](#index).\n\n## Início";
+      var dom =
+          render(
+              Elements.fragment(
+                  Elements.div().id(ElementRef.page("index")).text("Índice"),
+                  MARKDOWN.withHeadingIdPrefix("java-").parse(source).body(),
+                  MARKDOWN.withHeadingIdPrefix("kotlin-").parse(source).body()));
+
+      assertThat(dom.select("h2").eachAttr("id"))
+          .containsExactly("java-início", "java-início-1", "kotlin-início", "kotlin-início-1");
+      assertThat(dom.select("main > p a").eachAttr("href"))
+          .containsExactly("#java-in%C3%ADcio", "#index", "#kotlin-in%C3%ADcio", "#index");
     }
 
     @Test

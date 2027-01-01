@@ -6,7 +6,7 @@ This guide helps maintainers navigate module boundaries, placement types, identi
 
 ## Rendering paths
 
-Static compilation prepares complete HTML pages, shared stylesheets, and static assets. Browser rendering produces a linked `ViewSnapshot` for a single mounted root and reconciles it against the live DOM. Compile-time placement types guarantee that document-only content never reaches a browser root and live content never reaches the static compiler.
+Static compilation prepares complete HTML pages, shared stylesheets, and static assets. Browser rendering produces a linked `ViewSnapshot` for a single mounted root and reconciles it against the live DOM. Every kind of content shares the `Content` type, so diagnostics keep each kind in its place: [`document-only-content`](rules.md#document-only-content) keeps document content out of browser roots, and [`live-outside-root`](rules.md#live-outside-root) keeps event handlers out of static pages.
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,6 @@ The reactor defines four library artifacts, each a JPMS module, plus two showcas
 | `dev.nthings.tessera` | `components` | Public portable widgets |
 | `dev.nthings.tessera` | `internal.authoring`, `internal.diagnostic`, `internal.foundation` | Closed builder data, source capture, and the `DiagnosticSink` every check reports to, shared by the compiler and browser, and the `BasePath` that each backend adds to the URLs it emits. Only the compiler also uses the internal hashing and identifier helpers. Markdown imports content through the public `Elements.at` API |
 | `dev.nthings.tessera` | `internal.css`, `internal.components`, `internal.engine` | Shared `StyleSheet`, the `Tints` that components paint with and the `ContrastPairs` measured for them, structured SVG icons, the `LongForm` text styles of `Prose` and `DocLayout`, widget bridges, `Placement`, `ViewExpansion`, `ReferenceLinker`, `LinkedNode`, `ViewValidation`, and the `UrlAttributes` and `CssUrls` that find the URLs of a page; qualified-exported to `dev.nthings.tessera.compiler` and `dev.nthings.tessera.browser` |
-| `dev.nthings.tessera` | `internal.live` | Live rendering entry point (`ViewRenderer`, `EffectPlacement`, `ViewSnapshot`, `ViewException`); qualified-exported only to `dev.nthings.tessera.browser` |
 | `dev.nthings.tessera.compiler` (`tessera-compiler`) | `asset` | Public `Asset`, `OutputPath`, and `OutputMode`: published files, their paths, and whether a page links or holds them |
 | `dev.nthings.tessera.compiler` | `image` | Public `ImageVariants`: resolution variants of a local image and the component that shows them; the only package that uses `java.desktop` |
 | `dev.nthings.tessera.compiler` | `document`, `document.components` | Public document placement (`Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, and document-only components |
@@ -72,11 +71,11 @@ Inside `tessera`, the engine knows `core` and `css` but no built-in component, s
 ```mermaid
 flowchart TD
     accTitle: Package dependencies inside tessera
-    accDescr: Visualization uses components. Components use core, internal.components and internal.css. Internal.live uses internal.engine. The engine uses core, internal.authoring and internal.css. Core uses css. Css uses diagnostic and foundation.
+    accDescr: Visualization uses components. Components use core, internal.components and internal.css. The engine uses core, internal.authoring and internal.css. Core uses css. Css uses diagnostic and foundation.
     visualization --> components
     components --> core
     components --> icss["internal.css"]
-    live["internal.live"] --> engine["internal.engine"]
+    engine["internal.engine"]
     engine --> core
     engine --> icss
     core --> css
@@ -154,9 +153,9 @@ classDiagram
 ```
 
 - **Closed portable tree**: `Element` is sealed. Concrete builders (`TagElement`, `FragmentElement`) write into package-internal storage. Each package that keeps such data (`core`, `css`, `components`) opens it to the library through one accessor, implemented beside the data and registered at class load: `AuthoringAccess`, `CssAccess`, and `WidgetBridge`. These three pairs are the only packages that depend on each other in both directions. Public builders stay free of inspection escape hatches.
-- **Parameterized backend payloads**: Document lowering (`DocumentPass`) and live lowering (`ViewRenderer`) both extend `ViewExpansion<C, M>`, which expands every `Placement<C, M>`. `C` is the context the callbacks of the family receive, and `M` is backend-owned data. Each backend lowers only the placements that extend `Placement.Extension`. Document leaves carry trusted HTML or a script, and Wasm mount hosts their activation (`DocumentPayload`); live hosts carry event/control/widget bindings and live leaves carry effects.
+- **Parameterized backend payloads**: Document lowering (`DocumentPass`) and live lowering (`LivePass`) both extend `ViewExpansion<C, M>`, which expands every `Placement<C, M>`. `C` is the context the callbacks of the family receive, and `M` is backend-owned data. Each backend lowers only the placements that extend `Placement.Extension`. Document leaves carry trusted HTML or a script, and Wasm mount hosts their activation (`DocumentPayload`); live hosts carry event/control/widget bindings and live leaves carry effects.
 - **Content of one backend**: Content that only one backend lowers enters the shared tree as an opaque `internal.authoring.BackendContent`. `ViewExpansion` hands it to the backend where it appears, so shared components never see a backend type. The backend that owns it lowers it there. A browser root reports content of a document as `document-only-content`. A document shows the `still()` content that live content supplies, but only inside a mount fallback or `Documents.still`. Elsewhere it reports `live-outside-root`.
-- **Handlers on portable elements**: `TagElement` keeps its click handler and bound values in `internal.authoring.Interaction`. `ViewExpansion.interact` hands them to the backend. `LiveBackend` turns them into the same bindings that `LiveElement` creates, and `DocumentPass` leaves the element in its initial state.
+- **Handlers on portable elements**: `TagElement` keeps its click handler and bound values in `internal.authoring.Interaction`. `ViewExpansion.interact` hands them to the backend. `LivePass` turns them into the same bindings that `LiveElement` creates, and `DocumentPass` leaves the element in its initial state.
 - **Explicit scope hosts**: Every scope family returns its single authored host (`TagElement` or `LiveElement`). `ScopeDefinition` shares `scopeName()`, `scopeId()`, and `configureScope(ScopeStyle)`. Expansion stamps `data-scope` and `data-scope-id` directly onto the returned host without inserting wrapper elements or overwriting inner scopes.
 - **Context isolation and lifetime**: Every callback receives a context backed by `internal.engine.ExpansionContext`. Portable components always receive `ViewContext` even when expanded inside a document or live root, preventing cross-family leakage. `internal.engine.ViewState` owns `StateKey` state, bound identities, and diagnostics for one expansion (one compiled page or one attempted live render); rejected browser renders discard it. `internal.page.DocumentPass`, the document expansion, also holds static outline headings and head, document-end, and script contributions.
 

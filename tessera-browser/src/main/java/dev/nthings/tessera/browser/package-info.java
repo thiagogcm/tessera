@@ -13,9 +13,9 @@
 /// requests that end with the root or effect that owns them. [BrowserEntry] mounts the hosts a page
 /// declares for one compiled entry point.
 ///
-/// Rendering goes through `internal.live.ViewRenderer`, so a mounted view expands, links and
-/// validates portable content exactly like a compiled page. Bundled widget scripts that portable
-/// elements declare for documents are not loaded.
+/// Rendering goes through `LivePass`, so a mounted view expands, links and validates portable
+/// content exactly like a compiled page. Bundled widget scripts that portable elements declare for
+/// documents are not loaded.
 @NullMarked
 package dev.nthings.tessera.browser;
 

@@ -24,8 +24,32 @@ Special tags and namespaces follow strict validation rules:
 - **Custom elements**: Use `Elements.custom("my-widget")`. Names must begin with a lowercase ASCII letter, include a hyphen, and use only lowercase ASCII letters, digits, `.`, `_`, and `-`. Check additional reserved names against the HTML specification. Contribute its ES module from a document component as described in [Documents](documents.md#contribute-a-page-script).
 - **Generic attributes**: Attribute names allow only ASCII letters, digits, `-`, `_`, `.`, and `:`.
 - **Inline SVG**: Use `Icon.svg(width, height)` with `Elements.el(SvgTag.PATH)` children to build structured SVG nodes that work in both static HTML and DOM reconciliation. Place SVG shapes inside an `svg` root and keep HTML tags outside SVG; mismatches report `svg-namespace`. `SvgTag` covers `g`, shapes, `text`, `tspan` and `textPath`, `title` and `desc`, `defs`, `symbol` and `use`, gradients and `stop`, `clipPath`, `mask`, `pattern`, `marker`, and `filter` with common filter primitives.
+- **Formulas**: Build MathML from `Elements.el(MathTag.MATH)`, as in [Write a formula](#write-a-formula).
 - **Line icons**: `Icon.stroked(size, shapes...)` builds a Lucide-style icon on a 24-unit grid, stroked in `currentColor` and hidden from assistive technology, from `Icon.path`, `circle`, `ellipse`, `line`, `rect`, `polyline`, and `polygon`. Pass a Lucide icon's shapes to define your own set. Name an icon that carries meaning with `.ariaHidden(false).role(Role.IMG).ariaLabel(...)`.
 - **Script safety**: Portable builders have no `<script>` factory, reject inline event handlers (`on*`) and `srcdoc` attributes in any letter case, and report `javascript:` URLs as `script-url`.
+
+### Write a formula
+
+`MathTag` has the elements of MathML Core, which both browsers render without a script:
+
+```java
+import static dev.nthings.tessera.core.MathTag.*;
+
+var energy = div(el(MATH).attr("display", "block").children(
+    el(MI).text("E"), el(MO).text("="), el(MI).text("m"),
+    el(MSUP).children(el(MI).text("c"), el(MN).text("2"))));
+```
+
+| Need | Use |
+| --- | --- |
+| A formula within a sentence | `MATH` without `display` |
+| A formula on a line of its own | `display="block"`, in a `div` or `p` of its own. In `Prose` and `DocLayout`, that element scrolls when the formula is wider than the text |
+| A formula that Firefox must not break across lines | One `MROW` as the only child of `MATH` |
+| A name, a number, an operator or words | `MI`, `MN`, `MO` or `MTEXT`. Only these and `MS` may contain HTML, such as a link |
+| Several elements as one part, such as a numerator | `MROW` |
+| The TeX source beside the formula | `SEMANTICS` with the formula and an `ANNOTATION`. Browsers do not show it and site search skips it |
+
+Elements outside their place report `math-namespace`. Brackets and roots grow with their content only in a font with a mathematics table, such as Cambria Math or STIX Two Math. Publish one and set it on the formula with `fontFamily` if your readers' systems may lack it.
 
 ### Place any content in any parent
 
@@ -142,6 +166,24 @@ Across built-in components, shared conventions apply:
 - `label` sets an accessible name, `title` sets a visible heading, `description` supplies secondary text, and `actions(...)` adds footer actions.
 - Bundled icons are structured SVG; pass portable icons such as `Icon.stroked(...)` to slots like `Badge.icon(...)`.
 - Components that own a tag, such as `Image`, expose it through `element(...)` for custom styles, ARIA, or references.
+
+### Translate built-in texts
+
+Components that add text of their own use English. Replace it where the page is in another language:
+
+| Component | Methods |
+| --- | --- |
+| `Callout` | `title(...)` |
+| `Breadcrumbs`, `DocPager` | `label(...)`, and `linkContent(...)` for the hints of the pager |
+| `Heading` | `permalink(name)` |
+| `Carousel` | `controlLabels(previous, next, slide)`, before `previousButton()` and `nextButton()` |
+| `SearchPalette` | `label`, `inputLabel`, `resultsLabel`, `closeLabel`, `placeholder`, `triggerLabel`, `emptyContent`, `footerContent` |
+| `CopyButton` | `label`, `copiedLabel`, `failedLabel` |
+| `ColorSchemeSelect` | `labels(system, light, dark)` |
+| `CodeControls` | `copyButton(copy -> copy.label(...))`, `wrapButton(label)` |
+| `Footnotes` | `title(...)`, `referenceLabels(...)`, `backlinkLabels(...)` |
+
+Markdown has [settings for the texts it adds](markdown.md#typography-and-added-texts).
 
 ### Customize a scoped component
 
@@ -368,7 +410,7 @@ var palette = SearchPalette.of()
 
 Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link keeps its title, description and badge as its accessible name, as in the default layout. Searchable text is public in the generated page.
 
-`resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Use `SearchPalette.RESULT` for both kinds, `AUTHORED_RESULT` for the links you supply and `INDEXED_RESULT` for fetched links. Apply shared styles first, then the more specific refinements. Filtering always uses the authored group, title, description and badge. If a delayed index replaces a focused fallback link, focus returns to the search box. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
+`resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Use `SearchPalette.RESULT` for both kinds, `AUTHORED_RESULT` for the links you supply and `INDEXED_RESULT` for fetched links. Apply shared styles first, then the more specific refinements. Filtering always uses the authored group, title, description and badge. If a delayed index replaces a focused fallback link, focus returns to the search box. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout, and `MATCH` for the matched text in the description of a fetched link. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
 
 ## Style a field and its select
 
@@ -436,6 +478,8 @@ var close =
 | `Elements.dialog().closedBy(ClosedBy.ANY)` | Enables light dismissal on a native dialog; `CLOSE_REQUEST` and `NONE` restrict dismissal. `Modal` and `Drawer` always use `ANY` |
 
 `ContentTabs.of(label).tab(key, label, content)` incorporates each tab key into tab and panel IDs. Blank keys throw `IllegalArgumentException`, and duplicate keys report `duplicate-tab`. On static pages, its bundled module manages selection and keyboard focus; in browser roots, wrap it with [`LiveTabs`](browser-rendering.md#adapt-portable-widgets).
+
+The text of a closed tab stays within reach. Find in page, a link to an element in the panel, and a [text fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment/Text_fragments) each select the tab that holds their target, and the [search index](sites.md#add-navigation-and-search) includes its prose. The panel of a disabled tab stays out of all four.
 
 For a decorative icon before the visible label, use `tab(key, label, icon, content)` or `disabledTab(key, label, icon, content)`. The icon must be non-interactive. The text label names both the tab and its panel.
 
